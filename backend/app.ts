@@ -1550,7 +1550,7 @@ export function createBackendApp(): express.Express {
     res.json({ recorded: true });
   });
 
-        // Serve Vite frontend
+  // Serve Vite frontend
   const frontendPath = path.resolve(process.cwd(), 'dist');
 
   app.use(express.static(frontendPath));
@@ -1563,37 +1563,6 @@ export function createBackendApp(): express.Express {
     }
 
     res.sendFile(path.join(frontendPath, 'index.html'));
-  });
-      <!DOCTYPE html>
-      <html lang="en">
-        <head>
-          <meta charset="UTF-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>vexra.wtf</title>
-          <style>
-            body {
-              margin: 0;
-              min-height: 100vh;
-              display: grid;
-              place-items: center;
-              background: #08090d;
-              color: white;
-              font-family: Arial, sans-serif;
-              text-align: center;
-            }
-            h1 { font-size: 48px; }
-            span { color: #168BFF; }
-            p { color: #9299a8; }
-          </style>
-        </head>
-        <body>
-          <main>
-            <h1>vexra<span>.</span>wtf</h1>
-            <p>Your space. Your identity.</p>
-          </main>
-        </body>
-      </html>
-    `);
   });
 
   return app;
