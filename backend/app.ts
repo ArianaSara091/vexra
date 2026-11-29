@@ -1550,7 +1550,7 @@ export function createBackendApp(): express.Express {
     res.json({ recorded: true });
   });
 
-    app.get('/', (_req, res) => {
+      app.get('/', (_req, res) => {
     res.status(200).send(`
       <!DOCTYPE html>
       <html lang="en">
@@ -1585,5 +1585,4 @@ export function createBackendApp(): express.Express {
   });
 
   return app;
-}
 }
