@@ -1564,7 +1564,6 @@ export function createBackendApp(): express.Express {
 
     res.sendFile(path.join(frontendPath, 'index.html'));
   });
-    res.status(200).send(`
       <!DOCTYPE html>
       <html lang="en">
         <head>
