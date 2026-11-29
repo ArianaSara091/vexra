@@ -1550,7 +1550,20 @@ export function createBackendApp(): express.Express {
     res.json({ recorded: true });
   });
 
-      app.get('/', (_req, res) => {
+        // Serve Vite frontend
+  const frontendPath = path.resolve(process.cwd(), 'dist');
+
+  app.use(express.static(frontendPath));
+
+  // React Router fallback
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) {
+      next();
+      return;
+    }
+
+    res.sendFile(path.join(frontendPath, 'index.html'));
+  });
     res.status(200).send(`
       <!DOCTYPE html>
       <html lang="en">
