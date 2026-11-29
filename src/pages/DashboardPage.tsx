@@ -1,0 +1,346 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  BarChart3,
+  ExternalLink,
+  Image as ImageIcon,
+  LayoutDashboard,
+  Link2,
+  LogOut,
+  Monitor,
+  MousePointer,
+  Music,
+  Palette,
+  Save,
+  Settings,
+  Smartphone,
+  Type,
+  UserCog,
+} from 'lucide-react';
+import { api } from '../lib/api';
+import { useAuth } from '../lib/authContext';
+import { CustomButton, SocialLink } from '../types';
+import { ProfileConfig } from '../types/vexra';
+import { ProfileRenderer } from '../components/ProfileRenderer';
+import { OverviewPanel } from '../components/dashboard/OverviewPanel';
+import { ProfileEditorPanel } from '../components/dashboard/ProfileEditorPanel';
+import { AppearancePanel } from '../components/dashboard/AppearancePanel';
+import { MusicPanel } from '../components/dashboard/MusicPanel';
+import { BackgroundsPanel } from '../components/dashboard/BackgroundsPanel';
+import { CursorsPanel } from '../components/dashboard/CursorsPanel';
+import { FontsPanel } from '../components/dashboard/FontsPanel';
+import { SocialLinksPanel } from '../components/dashboard/SocialLinksPanel';
+import { AnalyticsPanel } from '../components/dashboard/AnalyticsPanel';
+import { SettingsPanel } from '../components/dashboard/SettingsPanel';
+
+interface Props {
+  onNavigate: (path: string) => void;
+}
+
+const TABS = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
+  { id: 'editor', label: 'Profile Editor', icon: UserCog, preview: true },
+  { id: 'appearance', label: 'Appearance', icon: Palette, preview: true },
+  { id: 'music', label: 'Music', icon: Music, preview: true },
+  { id: 'backgrounds', label: 'Backgrounds', icon: ImageIcon, preview: true },
+  { id: 'cursors', label: 'Cursors', icon: MousePointer, preview: true },
+  { id: 'fonts', label: 'Fonts', icon: Type, preview: true },
+  { id: 'links', label: 'Social Links', icon: Link2, preview: true },
+  { id: 'analytics', label: 'Analytics', icon: BarChart3, preview: false },
+  { id: 'settings', label: 'Settings', icon: Settings, preview: false },
+] as const;
+
+type TabId = (typeof TABS)[number]['id'];
+
+export function DashboardPage({ onNavigate }: Props) {
+  const { user, logout, setUserDirect } = useAuth();
+  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [profile, setProfile] = useState<ProfileConfig | null>(null);
+  const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
+  const [customButtons, setCustomButtons] = useState<CustomButton[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    try {
+      const bundle = await api.getDashboard();
+      setProfile(bundle.profile);
+      setSocialLinks(bundle.socialLinks);
+      setCustomButtons(bundle.customButtons);
+      setUserDirect(bundle.user);
+      setDirty(false);
+    } catch (err) {
+      setSaveFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Unable to load dashboard.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [setUserDirect]);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  const handleProfilePatch = (patch: Partial<ProfileConfig>) => {
+    setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
+    setDirty(true);
+    setSaveFeedback(null);
+  };
+
+  const handleUploadComplete = (patch: Partial<ProfileConfig>) => {
+    setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
+    setSaveFeedback({ type: 'ok', text: 'Uploaded and applied to your profile.' });
+  };
+
+  const handleSaveProfile = async () => {
+    if (!profile) return;
+    setSaving(true);
+    setSaveFeedback(null);
+    try {
+      const res = await api.updateProfile(profile);
+      setProfile(res.profile);
+      setUserDirect(res.user);
+      setDirty(false);
+      setSaveFeedback({ type: 'ok', text: 'Profile saved & published.' });
+    } catch (err) {
+      setSaveFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Failed to save changes.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    onNavigate('/');
+  };
+
+  const currentTabMeta = TABS.find((t) => t.id === activeTab) || TABS[0];
+
+  if (loading || !profile || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#080808] text-sm text-[#9EA6B5]">
+        Loading workspace...
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#080808] text-[#F8FAFC] lg:flex-row">
+      {/* Sidebar */}
+      <aside className="w-full shrink-0 border-b border-white/[0.06] bg-[#0B0C10] lg:w-64 lg:border-b-0 lg:border-r">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
+          <button
+            type="button"
+            onClick={() => onNavigate('/')}
+            className="font-display text-lg font-bold tracking-tight text-white cursor-pointer"
+          >
+            vexra.wtf
+          </button>
+          <span className="font-mono-tabular text-xs text-[#7D8596] truncate max-w-[120px]">
+            @{user.username}
+          </span>
+        </div>
+
+        <nav className="flex gap-1 overflow-x-auto p-3 lg:flex-col">
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#168BFF]/15 text-white border border-[#168BFF]/40'
+                    : 'text-[#9EA6B5] border border-transparent hover:bg-white/[0.04] hover:text-white'
+                }`}
+              >
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#168BFF]' : 'text-[#7D8596]'}`} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="hidden lg:block mt-auto border-t border-white/[0.06] p-4">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-[#9EA6B5] transition-colors hover:bg-white/[0.04] hover:text-white cursor-pointer"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] bg-[#080808]/90 px-6 py-3.5 backdrop-blur-md">
+          <div className="flex items-center gap-2 text-sm">
+            <span className="text-[#7D8596]">Dashboard</span>
+            <span className="text-[#4B5262]">/</span>
+            <span className="font-medium text-white">{currentTabMeta.label}</span>
+            {dirty && <span className="ml-2 text-xs text-amber-400">· Unsaved edits</span>}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {saveFeedback && (
+              <span
+                className={`text-xs ${
+                  saveFeedback.type === 'ok' ? 'text-emerald-400' : 'text-rose-400'
+                }`}
+              >
+                {saveFeedback.text}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate(`/${profile.username}`)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-[#E2E8F0] transition-colors hover:bg-white/[0.08] whitespace-nowrap cursor-pointer"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              View Public Page
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSaveProfile}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#168BFF] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#2A96FF] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {saving ? 'Saving...' : 'Save & Publish'}
+            </button>
+          </div>
+        </header>
+
+        {/* Workspace Body */}
+        <main className="flex-1 p-6">
+          <div
+            className={`mx-auto max-w-[1360px] ${
+              currentTabMeta.preview ? 'grid grid-cols-1 gap-6 xl:grid-cols-12' : ''
+            }`}
+          >
+            <div className={currentTabMeta.preview ? 'xl:col-span-7' : 'max-w-5xl'}>
+              {activeTab === 'overview' && (
+                <OverviewPanel
+                  user={user}
+                  profile={profile}
+                  socialLinks={socialLinks}
+                  customButtons={customButtons}
+                  onNavigateTab={(id) => setActiveTab(id as TabId)}
+                  onOpenPublicProfile={() => onNavigate(`/${profile.username}`)}
+                />
+              )}
+              {activeTab === 'editor' && (
+                <ProfileEditorPanel
+                  profile={profile}
+                  onChange={handleProfilePatch}
+                  onUploadComplete={handleUploadComplete}
+                />
+              )}
+              {activeTab === 'appearance' && (
+                <AppearancePanel profile={profile} onChange={handleProfilePatch} />
+              )}
+              {activeTab === 'music' && (
+                <MusicPanel
+                  profile={profile}
+                  onChange={handleProfilePatch}
+                  onUploadComplete={handleUploadComplete}
+                />
+              )}
+              {activeTab === 'backgrounds' && (
+                <BackgroundsPanel
+                  profile={profile}
+                  onChange={handleProfilePatch}
+                  onUploadComplete={handleUploadComplete}
+                />
+              )}
+              {activeTab === 'cursors' && (
+                <CursorsPanel
+                  profile={profile}
+                  onChange={handleProfilePatch}
+                  onUploadComplete={handleUploadComplete}
+                />
+              )}
+              {activeTab === 'fonts' && (
+                <FontsPanel profile={profile} onChange={handleProfilePatch} />
+              )}
+              {activeTab === 'links' && (
+                <SocialLinksPanel
+                  socialLinks={socialLinks}
+                  customButtons={customButtons}
+                  onSocialLinksChange={setSocialLinks}
+                  onCustomButtonsChange={setCustomButtons}
+                />
+              )}
+              {activeTab === 'analytics' && <AnalyticsPanel />}
+              {activeTab === 'settings' && <SettingsPanel user={user} onLogout={handleLogout} />}
+            </div>
+
+            {/* Live Preview Pane */}
+            {currentTabMeta.preview && (
+              <div className="xl:col-span-5">
+                <div className="sticky top-20 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-[#C4C9D4]">
+                      Live Preview · vexra.wtf/{profile.username}
+                    </span>
+                    <div className="inline-flex rounded-lg border border-white/10 bg-[#0F1116] p-1">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewDevice('desktop')}
+                        aria-label="Desktop preview"
+                        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                          previewDevice === 'desktop' ? 'bg-[#168BFF] text-white' : 'text-[#9EA6B5] hover:text-white'
+                        }`}
+                      >
+                        <Monitor className="h-3.5 w-3.5" />
+                        Desktop
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewDevice('mobile')}
+                        aria-label="Mobile preview"
+                        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                          previewDevice === 'mobile' ? 'bg-[#168BFF] text-white' : 'text-[#9EA6B5] hover:text-white'
+                        }`}
+                      >
+                        <Smartphone className="h-3.5 w-3.5" />
+                        Mobile
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`mx-auto overflow-hidden rounded-2xl border border-white/12 bg-[#080808] transition-all ${
+                      previewDevice === 'mobile' ? 'max-w-[390px]' : 'w-full'
+                    }`}
+                  >
+                    <ProfileRenderer
+                      profile={profile}
+                      socialLinks={socialLinks}
+                      customButtons={customButtons}
+                      isPreview
+                      mobileFrame={previewDevice === 'mobile'}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

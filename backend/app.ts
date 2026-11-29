@@ -1,0 +1,1554 @@
+import crypto from 'crypto';
+import express, { NextFunction, Request, Response } from 'express';
+import cors from 'cors';
+import rateLimit from 'express-rate-limit';
+import path from 'path';
+import { config } from './config';
+import { CustomButtonRow, db, ProfileRow, SocialLinkRow, UserRow } from './db';
+import { sendPasswordResetEmail, sendVerificationEmail } from './mailer';
+import {
+  generateOpaqueToken,
+  hashOpaqueToken,
+  hashPassword,
+  sanitizeUrl,
+  signSessionJwt,
+  validateEmail,
+  validateUsername,
+  verifyPassword,
+  verifySessionJwt,
+} from './security';
+import {
+  createUploadMiddleware,
+  deleteUploadedFileByUrl,
+  isValidCategory,
+  resolveSafeUploadPath,
+} from './storage';
+
+const ALLOWED_FONTS = new Set([
+  'Outfit',
+  'Plus Jakarta Sans',
+  'Syne',
+  'JetBrains Mono',
+  'Cormorant Garamond',
+  'Oswald',
+  'Space Mono',
+]);
+
+const ALLOWED_EFFECTS = new Set(['none', 'snow', 'rain', 'starfield', 'embers', 'scanlines']);
+const ALLOWED_CURSORS = new Set(['default', 'ring', 'dot', 'crosshair', 'spark', 'custom']);
+const ALLOWED_PLATFORMS = new Set([
+  'discord',
+  'x',
+  'github',
+  'instagram',
+  'youtube',
+  'tiktok',
+  'twitch',
+  'spotify',
+  'steam',
+  'telegram',
+  'soundcloud',
+  'linkedin',
+  'email',
+  'website',
+]);
+
+interface AuthedRequest extends Request {
+  authUser?: {
+    id: string;
+    username: string;
+    email: string;
+    emailVerified: boolean;
+    sessionId: string;
+    authSource: 'bearer' | 'cookie';
+  };
+}
+
+function parseCookies(cookieHeader: string | undefined): Record<string, string> {
+  if (!cookieHeader) return {};
+  const result: Record<string, string> = {};
+  for (const pair of cookieHeader.split(';')) {
+    const idx = pair.indexOf('=');
+    if (idx === -1) continue;
+    const key = pair.slice(0, idx).trim();
+    const val = pair.slice(idx + 1).trim();
+    if (key) {
+      try {
+        result[key] = decodeURIComponent(val);
+      } catch {
+        result[key] = val;
+      }
+    }
+  }
+  return result;
+}
+
+function setSessionCookie(res: Response, req: Request, token: string): void {
+  const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
+  const parts = [
+    `vexra_session=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    `Max-Age=${60 * 60 * 24 * 7}`,
+  ];
+  if (isHttps) {
+    parts.push('Secure', 'SameSite=None', 'Partitioned');
+  } else {
+    parts.push('SameSite=Lax');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearSessionCookie(res: Response, req: Request): void {
+  const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
+  const parts = ['vexra_session=', 'Path=/', 'HttpOnly', 'Max-Age=0'];
+  if (isHttps) {
+    parts.push('Secure', 'SameSite=None', 'Partitioned');
+  } else {
+    parts.push('SameSite=Lax');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function extractAuth(req: Request): { token: string; source: 'bearer' | 'cookie' } | null {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    if (token) return { token, source: 'bearer' };
+  }
+  const cookies = parseCookies(req.headers.cookie);
+  if (cookies.vexra_session) {
+    return { token: cookies.vexra_session, source: 'cookie' };
+  }
+  return null;
+}
+
+function verifyCsrfForCookie(req: Request): boolean {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
+    return true;
+  }
+  const origin = req.get('origin');
+  const host = req.get('x-forwarded-host') || req.get('host');
+  if (origin && host) {
+    try {
+      const originHost = new URL(origin).host;
+      if (originHost === host) return true;
+      if (config.allowedOrigins.includes(origin.replace(/\/+$/, ''))) return true;
+    } catch {
+      return false;
+    }
+  }
+  if (req.get('x-requested-with') === 'vexra-client') {
+    return true;
+  }
+  return false;
+}
+
+function resolveOptionalUser(req: AuthedRequest): AuthedRequest['authUser'] | undefined {
+  const extracted = extractAuth(req);
+  if (!extracted) return undefined;
+  const payload = verifySessionJwt(extracted.token);
+  if (!payload) return undefined;
+
+  const tokenHash = hashOpaqueToken(extracted.token);
+  const row = db
+    .prepare(
+      `SELECT s.id AS session_id, s.expires_at, u.id, u.username, u.email, u.email_verified
+       FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.id = ? AND s.token_hash = ?`
+    )
+    .get(payload.sid, tokenHash) as
+    | {
+        session_id: string;
+        expires_at: string;
+        id: string;
+        username: string;
+        email: string;
+        email_verified: number;
+      }
+    | undefined;
+
+  if (!row) return undefined;
+  if (new Date(row.expires_at).getTime() < Date.now()) {
+    db.prepare('DELETE FROM sessions WHERE id = ?').run(row.session_id);
+    return undefined;
+  }
+
+  return {
+    id: row.id,
+    username: row.username,
+    email: row.email,
+    emailVerified: Boolean(row.email_verified),
+    sessionId: row.session_id,
+    authSource: extracted.source,
+  };
+}
+
+function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): void {
+  const user = resolveOptionalUser(req);
+  if (!user) {
+    res.status(401).json({ error: 'Authentication required.' });
+    return;
+  }
+  if (user.authSource === 'cookie' && !verifyCsrfForCookie(req)) {
+    res.status(403).json({ error: 'Origin verification failed.' });
+    return;
+  }
+  req.authUser = user;
+  next();
+}
+
+function getRequestOrigin(req: Request): string {
+  const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+  const host = req.get('x-forwarded-host') || req.get('host');
+  if (host) return `${proto}://${host}`;
+  return config.appUrl;
+}
+
+function detectDeviceType(ua: string | undefined): 'desktop' | 'mobile' | 'tablet' {
+  if (!ua) return 'desktop';
+  const lower = ua.toLowerCase();
+  if (/ipad|tablet|playbook|silk/.test(lower)) return 'tablet';
+  if (/mobile|iphone|ipod|android|blackberry|opera mini|iemobile/.test(lower)) return 'mobile';
+  return 'desktop';
+}
+
+function normalizeReferrer(rawRef: unknown): string {
+  if (typeof rawRef !== 'string' || !rawRef.trim()) return 'Direct';
+  try {
+    const parsed = new URL(rawRef);
+    return parsed.hostname.replace(/^www\./, '') || 'Direct';
+  } catch {
+    return 'Direct';
+  }
+}
+
+function serializeProfile(user: Pick<UserRow, 'username' | 'email_verified' | 'created_at'>, profile: ProfileRow) {
+  return {
+    username: user.username,
+    emailVerified: Boolean(user.email_verified),
+    createdAt: user.created_at,
+    displayName: profile.display_name,
+    bio: profile.bio,
+    avatarUrl: profile.avatar_url,
+    backgroundUrl: profile.background_url,
+    backgroundType: profile.background_type,
+    backgroundBlur: profile.background_blur,
+    backgroundOpacity: profile.background_opacity,
+    musicUrl: profile.music_url,
+    musicTitle: profile.music_title,
+    musicArtist: profile.music_artist,
+    musicCoverUrl: profile.music_cover_url,
+    musicAutoplay: Boolean(profile.music_autoplay),
+    musicVisible: Boolean(profile.music_visible),
+    cursorPreset: profile.cursor_preset,
+    cursorUrl: profile.cursor_url,
+    cursorTrail: Boolean(profile.cursor_trail),
+    fontFamily: profile.font_family,
+    accentColor: profile.accent_color,
+    cardOpacity: profile.card_opacity,
+    cardBlur: profile.card_blur,
+    cardRadius: profile.card_radius,
+    cardBorderGlow: Boolean(profile.card_border_glow),
+    layoutAlign: profile.layout_align,
+    profileEffect: profile.profile_effect,
+    clickToEnter: Boolean(profile.click_to_enter),
+    enterText: profile.enter_text,
+    showViews: Boolean(profile.show_views),
+    isPublished: Boolean(profile.is_published),
+    viewsCount: profile.views_count,
+    updatedAt: profile.updated_at,
+  };
+}
+
+function serializeSocialLink(row: SocialLinkRow) {
+  return {
+    id: row.id,
+    platform: row.platform,
+    url: row.url,
+    label: row.label,
+    sortOrder: row.sort_order,
+    enabled: Boolean(row.enabled),
+    clicksCount: row.clicks_count,
+  };
+}
+
+function serializeCustomButton(row: CustomButtonRow) {
+  return {
+    id: row.id,
+    title: row.title,
+    subtitle: row.subtitle,
+    url: row.url,
+    icon: row.icon,
+    style: row.style,
+    sortOrder: row.sort_order,
+    enabled: Boolean(row.enabled),
+    clicksCount: row.clicks_count,
+  };
+}
+
+export function createBackendApp(): express.Express {
+  const app = express();
+  app.set('trust proxy', 1);
+
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        const normalized = origin.replace(/\/+$/, '');
+        if (config.allowedOrigins.includes(normalized) || normalized.endsWith('.run.app')) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error('CORS origin not allowed'));
+      },
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+    })
+  );
+
+  app.use(express.json({ limit: '1mb' }));
+
+  const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 40,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many authentication attempts. Please try again shortly.' },
+  });
+
+  const uploadLimiter = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 50,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Upload rate limit exceeded. Please wait a few minutes.' },
+  });
+
+  const publicEventLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+  // Serve uploaded media safely with path confinement
+  app.get('/uploads/:category/:filename', (req, res) => {
+    const { category, filename } = req.params;
+    if (!isValidCategory(category) || !/^[a-zA-Z0-9._-]+$/.test(filename)) {
+      res.status(400).json({ error: 'Invalid media path.' });
+      return;
+    }
+    const safePath = resolveSafeUploadPath(path.join(category, filename));
+    if (!safePath) {
+      res.status(403).json({ error: 'Access denied.' });
+      return;
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.sendFile(safePath, (err) => {
+      if (err && !res.headersSent) {
+        res.status(404).json({ error: 'Media not found.' });
+      }
+    });
+  });
+
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'vexra.wtf-api',
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Check username availability
+  app.get('/api/auth/check-username/:username', (req, res) => {
+    const check = validateUsername(req.params.username);
+    if (!check.valid) {
+      res.json({ available: false, normalized: check.normalized, error: check.error });
+      return;
+    }
+    const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(check.normalized);
+    res.json({
+      available: !existing,
+      normalized: check.normalized,
+      error: existing ? 'Username is already taken.' : undefined,
+    });
+  });
+
+  // Register
+  app.post('/api/auth/register', authLimiter, async (req, res) => {
+    try {
+      const { username, email, password, displayName } = req.body ?? {};
+      const userCheck = validateUsername(username);
+      if (!userCheck.valid) {
+        res.status(400).json({ error: userCheck.error });
+        return;
+      }
+      const emailCheck = validateEmail(email);
+      if (!emailCheck.valid) {
+        res.status(400).json({ error: emailCheck.error });
+        return;
+      }
+      if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+        res.status(400).json({ error: 'Password must be between 8 and 128 characters.' });
+        return;
+      }
+
+      const existingUser = db
+        .prepare('SELECT username, email FROM users WHERE username = ? OR email = ?')
+        .get(userCheck.normalized, emailCheck.normalized) as { username: string; email: string } | undefined;
+
+      if (existingUser) {
+        if (existingUser.username.toLowerCase() === userCheck.normalized) {
+          res.status(409).json({ error: 'This username is already claimed.' });
+          return;
+        }
+        res.status(409).json({ error: 'An account with this email already exists.' });
+        return;
+      }
+
+      const passwordHash = await hashPassword(password);
+      const userId = crypto.randomUUID();
+      const sessionId = crypto.randomUUID();
+      const now = new Date().toISOString();
+      const sessionExpires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+      const rawVerifyToken = generateOpaqueToken();
+      const verifyTokenHash = hashOpaqueToken(rawVerifyToken);
+      const verifyExpires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+      const token = signSessionJwt(userId, sessionId, userCheck.normalized);
+      const sessionTokenHash = hashOpaqueToken(token);
+      const cleanDisplayName =
+        typeof displayName === 'string' && displayName.trim()
+          ? displayName.trim().slice(0, 48)
+          : userCheck.normalized;
+
+      const createAccountTx = db.transaction(() => {
+        db.prepare(
+          `INSERT INTO users (id, username, email, password_hash, email_verified, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 0, ?, ?)`
+        ).run(userId, userCheck.normalized, emailCheck.normalized, passwordHash, now, now);
+
+        db.prepare(
+          `INSERT INTO profiles (user_id, display_name, bio, updated_at)
+           VALUES (?, ?, ?, ?)`
+        ).run(userId, cleanDisplayName, 'Minimalist digital space on vexra.wtf', now);
+
+        db.prepare(
+          `INSERT INTO email_tokens (id, user_id, token_hash, type, expires_at, created_at)
+           VALUES (?, ?, ?, 'verify', ?, ?)`
+        ).run(crypto.randomUUID(), userId, verifyTokenHash, verifyExpires, now);
+
+        db.prepare(
+          `INSERT INTO sessions (id, user_id, token_hash, user_agent, expires_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`
+        ).run(sessionId, userId, sessionTokenHash, String(req.get('user-agent') || '').slice(0, 200), sessionExpires, now);
+      });
+
+      createAccountTx();
+
+      const baseUrl = config.frontendUrl && config.frontendUrl !== 'https://vexra.wtf'
+        ? config.frontendUrl
+        : getRequestOrigin(req);
+      const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
+      const mailResult = await sendVerificationEmail(emailCheck.normalized, userCheck.normalized, verifyUrl);
+
+      setSessionCookie(res, req, token);
+      res.status(201).json({
+        token,
+        user: {
+          id: userId,
+          username: userCheck.normalized,
+          email: emailCheck.normalized,
+          emailVerified: false,
+          createdAt: now,
+        },
+        emailSent: mailResult.sent,
+        smtpConfigured: mailResult.configured,
+      });
+    } catch (err) {
+      console.error('[auth/register]', err);
+      res.status(500).json({ error: 'Unable to create account right now.' });
+    }
+  });
+
+  // Login
+  app.post('/api/auth/login', authLimiter, async (req, res) => {
+    try {
+      const { identifier, password } = req.body ?? {};
+      if (typeof identifier !== 'string' || typeof password !== 'string' || !identifier.trim() || !password) {
+        res.status(400).json({ error: 'Username or email and password are required.' });
+        return;
+      }
+
+      const normalized = identifier.trim().toLowerCase();
+      const user = db
+        .prepare('SELECT * FROM users WHERE username = ? OR email = ?')
+        .get(normalized, normalized) as UserRow | undefined;
+
+      if (!user) {
+        res.status(401).json({ error: 'Invalid credentials.' });
+        return;
+      }
+
+      const valid = await verifyPassword(password, user.password_hash);
+      if (!valid) {
+        res.status(401).json({ error: 'Invalid credentials.' });
+        return;
+      }
+
+      const sessionId = crypto.randomUUID();
+      const token = signSessionJwt(user.id, sessionId, user.username);
+      const tokenHash = hashOpaqueToken(token);
+      const now = new Date().toISOString();
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+      db.prepare(
+        `INSERT INTO sessions (id, user_id, token_hash, user_agent, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(sessionId, user.id, tokenHash, String(req.get('user-agent') || '').slice(0, 200), expiresAt, now);
+
+      setSessionCookie(res, req, token);
+      res.json({
+        token,
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          emailVerified: Boolean(user.email_verified),
+          createdAt: user.created_at,
+        },
+      });
+    } catch (err) {
+      console.error('[auth/login]', err);
+      res.status(500).json({ error: 'Unable to sign in.' });
+    }
+  });
+
+  // Current user
+  app.get('/api/auth/me', (req: AuthedRequest, res) => {
+    const user = resolveOptionalUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'Not authenticated.' });
+      return;
+    }
+    const row = db
+      .prepare('SELECT id, username, email, email_verified, created_at FROM users WHERE id = ?')
+      .get(user.id) as Pick<UserRow, 'id' | 'username' | 'email' | 'email_verified' | 'created_at'> | undefined;
+
+    if (!row) {
+      res.status(401).json({ error: 'Session invalid.' });
+      return;
+    }
+
+    res.json({
+      user: {
+        id: row.id,
+        username: row.username,
+        email: row.email,
+        emailVerified: Boolean(row.email_verified),
+        createdAt: row.created_at,
+      },
+    });
+  });
+
+  // Logout
+  app.post('/api/auth/logout', (req: AuthedRequest, res) => {
+    const user = resolveOptionalUser(req);
+    if (user) {
+      db.prepare('DELETE FROM sessions WHERE id = ?').run(user.sessionId);
+    }
+    clearSessionCookie(res, req);
+    res.json({ success: true });
+  });
+
+  // Resend email verification
+  app.post('/api/auth/resend-verification', authLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    const user = req.authUser!;
+    if (user.emailVerified) {
+      res.json({ success: true, alreadyVerified: true });
+      return;
+    }
+
+    const rawToken = generateOpaqueToken();
+    const tokenHash = hashOpaqueToken(rawToken);
+    const now = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+    db.prepare(`DELETE FROM email_tokens WHERE user_id = ? AND type = 'verify' AND used_at IS NULL`).run(user.id);
+    db.prepare(
+      `INSERT INTO email_tokens (id, user_id, token_hash, type, expires_at, created_at)
+       VALUES (?, ?, ?, 'verify', ?, ?)`
+    ).run(crypto.randomUUID(), user.id, tokenHash, expiresAt, now);
+
+    const baseUrl = getRequestOrigin(req);
+    const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(rawToken)}`;
+    const mailResult = await sendVerificationEmail(user.email, user.username, verifyUrl);
+
+    res.json({
+      success: mailResult.sent,
+      emailSent: mailResult.sent,
+      smtpConfigured: mailResult.configured,
+      message: mailResult.sent
+        ? 'Verification email sent from noreply@vexra.wtf.'
+        : 'SMTP_PASS is not configured on the server yet. Add SMTP_PASS in server secrets to deliver emails.',
+    });
+  });
+
+  // Verify email token
+  app.post('/api/auth/verify-email', authLimiter, (req, res) => {
+    const { token } = req.body ?? {};
+    if (typeof token !== 'string' || !token.trim()) {
+      res.status(400).json({ error: 'Verification token is required.' });
+      return;
+    }
+    const tokenHash = hashOpaqueToken(token.trim());
+    const row = db
+      .prepare(
+        `SELECT id, user_id, expires_at, used_at FROM email_tokens
+         WHERE token_hash = ? AND type = 'verify'`
+      )
+      .get(tokenHash) as { id: string; user_id: string; expires_at: string; used_at: string | null } | undefined;
+
+    if (!row || row.used_at || new Date(row.expires_at).getTime() < Date.now()) {
+      res.status(400).json({ error: 'Verification link is invalid or has expired.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    db.transaction(() => {
+      db.prepare('UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?').run(now, row.user_id);
+      db.prepare('UPDATE email_tokens SET used_at = ? WHERE id = ?').run(now, row.id);
+    })();
+
+    res.json({ success: true, message: 'Email verified successfully.' });
+  });
+
+  // Forgot password
+  app.post('/api/auth/forgot-password', authLimiter, async (req, res) => {
+    const emailCheck = validateEmail(req.body?.email);
+    if (!emailCheck.valid) {
+      res.status(400).json({ error: emailCheck.error });
+      return;
+    }
+
+    const user = db
+      .prepare('SELECT id, username, email FROM users WHERE email = ?')
+      .get(emailCheck.normalized) as { id: string; username: string; email: string } | undefined;
+
+    let smtpConfigured = Boolean(config.smtp.pass);
+    if (user) {
+      const rawToken = generateOpaqueToken();
+      const tokenHash = hashOpaqueToken(rawToken);
+      const now = new Date().toISOString();
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
+      db.prepare(`DELETE FROM email_tokens WHERE user_id = ? AND type = 'reset' AND used_at IS NULL`).run(user.id);
+      db.prepare(
+        `INSERT INTO email_tokens (id, user_id, token_hash, type, expires_at, created_at)
+         VALUES (?, ?, ?, 'reset', ?, ?)`
+      ).run(crypto.randomUUID(), user.id, tokenHash, expiresAt, now);
+
+      const baseUrl = getRequestOrigin(req);
+      const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
+      const mailResult = await sendPasswordResetEmail(user.email, user.username, resetUrl);
+      smtpConfigured = mailResult.configured;
+    }
+
+    res.json({
+      success: true,
+      smtpConfigured,
+      message: smtpConfigured
+        ? 'If an account matches that email, a password reset link was sent from noreply@vexra.wtf.'
+        : 'Reset token created, but SMTP_PASS is not configured on the server yet.',
+    });
+  });
+
+  // Reset password
+  app.post('/api/auth/reset-password', authLimiter, async (req, res) => {
+    const { token, newPassword } = req.body ?? {};
+    if (typeof token !== 'string' || !token.trim()) {
+      res.status(400).json({ error: 'Reset token is required.' });
+      return;
+    }
+    if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+      res.status(400).json({ error: 'New password must be between 8 and 128 characters.' });
+      return;
+    }
+
+    const tokenHash = hashOpaqueToken(token.trim());
+    const row = db
+      .prepare(
+        `SELECT id, user_id, expires_at, used_at FROM email_tokens
+         WHERE token_hash = ? AND type = 'reset'`
+      )
+      .get(tokenHash) as { id: string; user_id: string; expires_at: string; used_at: string | null } | undefined;
+
+    if (!row || row.used_at || new Date(row.expires_at).getTime() < Date.now()) {
+      res.status(400).json({ error: 'Reset link is invalid or has expired.' });
+      return;
+    }
+
+    const newHash = await hashPassword(newPassword);
+    const now = new Date().toISOString();
+
+    db.transaction(() => {
+      db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(newHash, now, row.user_id);
+      db.prepare('UPDATE email_tokens SET used_at = ? WHERE id = ?').run(now, row.id);
+      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(row.user_id);
+    })();
+
+    clearSessionCookie(res, req);
+    res.json({ success: true, message: 'Password updated. You can now sign in.' });
+  });
+
+  // Change password (authenticated)
+  app.post('/api/auth/change-password', authLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    const { currentPassword, newPassword } = req.body ?? {};
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+      res.status(400).json({ error: 'Current and new passwords are required.' });
+      return;
+    }
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      res.status(400).json({ error: 'New password must be between 8 and 128 characters.' });
+      return;
+    }
+
+    const user = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(req.authUser!.id) as
+      | { id: string; password_hash: string }
+      | undefined;
+
+    if (!user || !(await verifyPassword(currentPassword, user.password_hash))) {
+      res.status(401).json({ error: 'Current password is incorrect.' });
+      return;
+    }
+
+    const newHash = await hashPassword(newPassword);
+    const now = new Date().toISOString();
+    db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(newHash, now, user.id);
+    res.json({ success: true });
+  });
+
+  // Delete account
+  app.delete('/api/auth/account', authLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    const { password } = req.body ?? {};
+    if (typeof password !== 'string' || !password) {
+      res.status(400).json({ error: 'Password confirmation is required.' });
+      return;
+    }
+    const user = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(req.authUser!.id) as
+      | { id: string; password_hash: string }
+      | undefined;
+    if (!user || !(await verifyPassword(password, user.password_hash))) {
+      res.status(401).json({ error: 'Incorrect password.' });
+      return;
+    }
+
+    const files = db
+      .prepare('SELECT url FROM uploaded_files WHERE user_id = ?')
+      .all(user.id) as { url: string }[];
+    for (const f of files) {
+      deleteUploadedFileByUrl(f.url);
+    }
+
+    db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+    clearSessionCookie(res, req);
+    res.json({ success: true });
+  });
+
+  // Dashboard: Get full profile bundle
+  app.get('/api/dashboard/profile', requireAuth, (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const user = db
+      .prepare('SELECT id, username, email, email_verified, created_at FROM users WHERE id = ?')
+      .get(userId) as Pick<UserRow, 'id' | 'username' | 'email' | 'email_verified' | 'created_at'>;
+    const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as ProfileRow;
+    const socialLinks = db
+      .prepare('SELECT * FROM social_links WHERE user_id = ? ORDER BY sort_order ASC, created_at ASC')
+      .all(userId) as SocialLinkRow[];
+    const customButtons = db
+      .prepare('SELECT * FROM custom_buttons WHERE user_id = ? ORDER BY sort_order ASC, created_at ASC')
+      .all(userId) as CustomButtonRow[];
+    const uploadedFiles = db
+      .prepare(
+        'SELECT id, category, original_name, mime_type, size_bytes, url, created_at FROM uploaded_files WHERE user_id = ? ORDER BY created_at DESC'
+      )
+      .all(userId);
+
+    res.json({
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        emailVerified: Boolean(user.email_verified),
+        createdAt: user.created_at,
+      },
+      profile: serializeProfile(user, profile),
+      socialLinks: socialLinks.map(serializeSocialLink),
+      customButtons: customButtons.map(serializeCustomButton),
+      uploadedFiles,
+    });
+  });
+
+  // Dashboard: Update profile settings
+  app.put('/api/dashboard/profile', requireAuth, (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const body = req.body ?? {};
+    const now = new Date().toISOString();
+
+    const currentUser = db
+      .prepare('SELECT id, username, email, email_verified, created_at FROM users WHERE id = ?')
+      .get(userId) as Pick<UserRow, 'id' | 'username' | 'email' | 'email_verified' | 'created_at'>;
+    const currentProfile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as ProfileRow;
+
+    let nextUsername = currentUser.username;
+    if (typeof body.username === 'string' && body.username.trim().toLowerCase() !== currentUser.username.toLowerCase()) {
+      const check = validateUsername(body.username);
+      if (!check.valid) {
+        res.status(400).json({ error: check.error });
+        return;
+      }
+      const conflict = db
+        .prepare('SELECT id FROM users WHERE username = ? AND id != ?')
+        .get(check.normalized, userId);
+      if (conflict) {
+        res.status(409).json({ error: 'Username is already taken.' });
+        return;
+      }
+      nextUsername = check.normalized;
+    }
+
+    const clamp = (val: unknown, min: number, max: number, fallback: number) => {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(max, Math.max(min, Math.round(n)));
+    };
+
+    const avatarUrl =
+      body.avatarUrl !== undefined ? sanitizeUrl(body.avatarUrl, true) : currentProfile.avatar_url;
+    const backgroundUrl =
+      body.backgroundUrl !== undefined ? sanitizeUrl(body.backgroundUrl, true) : currentProfile.background_url;
+    const musicUrl =
+      body.musicUrl !== undefined ? sanitizeUrl(body.musicUrl, true) : currentProfile.music_url;
+    const musicCoverUrl =
+      body.musicCoverUrl !== undefined ? sanitizeUrl(body.musicCoverUrl, true) : currentProfile.music_cover_url;
+    const cursorUrl =
+      body.cursorUrl !== undefined ? sanitizeUrl(body.cursorUrl, true) : currentProfile.cursor_url;
+
+    if (
+      avatarUrl === null ||
+      backgroundUrl === null ||
+      musicUrl === null ||
+      musicCoverUrl === null ||
+      cursorUrl === null
+    ) {
+      res.status(400).json({ error: 'One or more media URLs use an unsupported protocol.' });
+      return;
+    }
+
+    const displayName =
+      typeof body.displayName === 'string'
+        ? body.displayName.trim().slice(0, 48)
+        : currentProfile.display_name;
+    const bio = typeof body.bio === 'string' ? body.bio.trim().slice(0, 280) : currentProfile.bio;
+    const backgroundType =
+      body.backgroundType === 'image' || body.backgroundType === 'video' || body.backgroundType === 'none'
+        ? body.backgroundType
+        : currentProfile.background_type;
+    const backgroundBlur = clamp(body.backgroundBlur, 0, 24, currentProfile.background_blur);
+    const backgroundOpacity = clamp(body.backgroundOpacity, 10, 100, currentProfile.background_opacity);
+    const musicTitle =
+      typeof body.musicTitle === 'string' ? body.musicTitle.trim().slice(0, 80) : currentProfile.music_title;
+    const musicArtist =
+      typeof body.musicArtist === 'string' ? body.musicArtist.trim().slice(0, 80) : currentProfile.music_artist;
+    const musicAutoplay =
+      typeof body.musicAutoplay === 'boolean' ? (body.musicAutoplay ? 1 : 0) : currentProfile.music_autoplay;
+    const musicVisible =
+      typeof body.musicVisible === 'boolean' ? (body.musicVisible ? 1 : 0) : currentProfile.music_visible;
+    const cursorPreset =
+      typeof body.cursorPreset === 'string' && ALLOWED_CURSORS.has(body.cursorPreset)
+        ? body.cursorPreset
+        : currentProfile.cursor_preset;
+    const cursorTrail =
+      typeof body.cursorTrail === 'boolean' ? (body.cursorTrail ? 1 : 0) : currentProfile.cursor_trail;
+    const fontFamily =
+      typeof body.fontFamily === 'string' && ALLOWED_FONTS.has(body.fontFamily)
+        ? body.fontFamily
+        : currentProfile.font_family;
+    const accentColor =
+      typeof body.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(body.accentColor.trim())
+        ? body.accentColor.trim().toUpperCase()
+        : currentProfile.accent_color;
+    const cardOpacity = clamp(body.cardOpacity, 20, 100, currentProfile.card_opacity);
+    const cardBlur = clamp(body.cardBlur, 0, 32, currentProfile.card_blur);
+    const cardRadius = clamp(body.cardRadius, 0, 28, currentProfile.card_radius);
+    const cardBorderGlow =
+      typeof body.cardBorderGlow === 'boolean' ? (body.cardBorderGlow ? 1 : 0) : currentProfile.card_border_glow;
+    const layoutAlign =
+      body.layoutAlign === 'center' || body.layoutAlign === 'left'
+        ? body.layoutAlign
+        : currentProfile.layout_align;
+    const profileEffect =
+      typeof body.profileEffect === 'string' && ALLOWED_EFFECTS.has(body.profileEffect)
+        ? body.profileEffect
+        : currentProfile.profile_effect;
+    const clickToEnter =
+      typeof body.clickToEnter === 'boolean' ? (body.clickToEnter ? 1 : 0) : currentProfile.click_to_enter;
+    const enterText =
+      typeof body.enterText === 'string'
+        ? (body.enterText.trim().slice(0, 40) || 'Click to enter')
+        : currentProfile.enter_text;
+    const showViews =
+      typeof body.showViews === 'boolean' ? (body.showViews ? 1 : 0) : currentProfile.show_views;
+    const isPublished =
+      typeof body.isPublished === 'boolean' ? (body.isPublished ? 1 : 0) : currentProfile.is_published;
+
+    db.transaction(() => {
+      if (nextUsername !== currentUser.username) {
+        db.prepare('UPDATE users SET username = ?, updated_at = ? WHERE id = ?').run(nextUsername, now, userId);
+      }
+      db.prepare(
+        `UPDATE profiles SET
+          display_name = ?, bio = ?, avatar_url = ?, background_url = ?, background_type = ?,
+          background_blur = ?, background_opacity = ?, music_url = ?, music_title = ?, music_artist = ?,
+          music_cover_url = ?, music_autoplay = ?, music_visible = ?, cursor_preset = ?, cursor_url = ?,
+          cursor_trail = ?, font_family = ?, accent_color = ?, card_opacity = ?, card_blur = ?,
+          card_radius = ?, card_border_glow = ?, layout_align = ?, profile_effect = ?,
+          click_to_enter = ?, enter_text = ?, show_views = ?, is_published = ?, updated_at = ?
+         WHERE user_id = ?`
+      ).run(
+        displayName,
+        bio,
+        avatarUrl,
+        backgroundUrl,
+        backgroundType,
+        backgroundBlur,
+        backgroundOpacity,
+        musicUrl,
+        musicTitle,
+        musicArtist,
+        musicCoverUrl,
+        musicAutoplay,
+        musicVisible,
+        cursorPreset,
+        cursorUrl,
+        cursorTrail,
+        fontFamily,
+        accentColor,
+        cardOpacity,
+        cardBlur,
+        cardRadius,
+        cardBorderGlow,
+        layoutAlign,
+        profileEffect,
+        clickToEnter,
+        enterText,
+        showViews,
+        isPublished,
+        now,
+        userId
+      );
+    })();
+
+    const updatedUser = db
+      .prepare('SELECT id, username, email, email_verified, created_at FROM users WHERE id = ?')
+      .get(userId) as Pick<UserRow, 'id' | 'username' | 'email' | 'email_verified' | 'created_at'>;
+    const updatedProfile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as ProfileRow;
+
+    res.json({
+      user: {
+        id: updatedUser.id,
+        username: updatedUser.username,
+        email: updatedUser.email,
+        emailVerified: Boolean(updatedUser.email_verified),
+        createdAt: updatedUser.created_at,
+      },
+      profile: serializeProfile(updatedUser, updatedProfile),
+    });
+  });
+
+  // Dashboard: Replace/save ordered social links
+  app.put('/api/dashboard/social-links', requireAuth, (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const links = req.body?.links;
+    if (!Array.isArray(links) || links.length > 30) {
+      res.status(400).json({ error: 'Invalid social links payload.' });
+      return;
+    }
+
+    const existingRows = db
+      .prepare('SELECT id, clicks_count, created_at FROM social_links WHERE user_id = ?')
+      .all(userId) as { id: string; clicks_count: number; created_at: string }[];
+    const existingMap = new Map(existingRows.map((r) => [r.id, r]));
+    const now = new Date().toISOString();
+
+    const sanitized: Array<{
+      id: string;
+      platform: string;
+      url: string;
+      label: string;
+      sortOrder: number;
+      enabled: number;
+      clicksCount: number;
+      createdAt: string;
+    }> = [];
+
+    for (let i = 0; i < links.length; i++) {
+      const item = links[i] ?? {};
+      const platform = typeof item.platform === 'string' && ALLOWED_PLATFORMS.has(item.platform) ? item.platform : 'website';
+      const cleanUrl = sanitizeUrl(item.url, false);
+      if (!cleanUrl) {
+        res.status(400).json({ error: `Invalid URL on social link #${i + 1}. Use https://, http://, or mailto:.` });
+        return;
+      }
+      const existing = typeof item.id === 'string' ? existingMap.get(item.id) : undefined;
+      sanitized.push({
+        id: existing ? existing.id : crypto.randomUUID(),
+        platform,
+        url: cleanUrl,
+        label: typeof item.label === 'string' ? item.label.trim().slice(0, 48) : '',
+        sortOrder: i,
+        enabled: item.enabled === false ? 0 : 1,
+        clicksCount: existing ? existing.clicks_count : 0,
+        createdAt: existing ? existing.created_at : now,
+      });
+    }
+
+    db.transaction(() => {
+      db.prepare('DELETE FROM social_links WHERE user_id = ?').run(userId);
+      const insert = db.prepare(
+        `INSERT INTO social_links (id, user_id, platform, url, label, sort_order, enabled, clicks_count, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const s of sanitized) {
+        insert.run(s.id, userId, s.platform, s.url, s.label, s.sortOrder, s.enabled, s.clicksCount, s.createdAt);
+      }
+    })();
+
+    const updated = db
+      .prepare('SELECT * FROM social_links WHERE user_id = ? ORDER BY sort_order ASC')
+      .all(userId) as SocialLinkRow[];
+    res.json({ socialLinks: updated.map(serializeSocialLink) });
+  });
+
+  // Dashboard: Replace/save ordered custom buttons
+  app.put('/api/dashboard/custom-buttons', requireAuth, (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const buttons = req.body?.buttons;
+    if (!Array.isArray(buttons) || buttons.length > 30) {
+      res.status(400).json({ error: 'Invalid custom buttons payload.' });
+      return;
+    }
+
+    const existingRows = db
+      .prepare('SELECT id, clicks_count, created_at FROM custom_buttons WHERE user_id = ?')
+      .all(userId) as { id: string; clicks_count: number; created_at: string }[];
+    const existingMap = new Map(existingRows.map((r) => [r.id, r]));
+    const now = new Date().toISOString();
+
+    const sanitized: Array<{
+      id: string;
+      title: string;
+      subtitle: string;
+      url: string;
+      icon: string;
+      style: 'glass' | 'solid' | 'outline';
+      sortOrder: number;
+      enabled: number;
+      clicksCount: number;
+      createdAt: string;
+    }> = [];
+
+    for (let i = 0; i < buttons.length; i++) {
+      const item = buttons[i] ?? {};
+      const title = typeof item.title === 'string' ? item.title.trim().slice(0, 60) : '';
+      if (!title) {
+        res.status(400).json({ error: `Button #${i + 1} requires a title.` });
+        return;
+      }
+      const cleanUrl = sanitizeUrl(item.url, false);
+      if (!cleanUrl) {
+        res.status(400).json({ error: `Button "${title}" requires a valid http(s) URL.` });
+        return;
+      }
+      const style = item.style === 'solid' || item.style === 'outline' ? item.style : 'glass';
+      const existing = typeof item.id === 'string' ? existingMap.get(item.id) : undefined;
+      sanitized.push({
+        id: existing ? existing.id : crypto.randomUUID(),
+        title,
+        subtitle: typeof item.subtitle === 'string' ? item.subtitle.trim().slice(0, 80) : '',
+        url: cleanUrl,
+        icon: typeof item.icon === 'string' ? item.icon.trim().slice(0, 24) : 'link',
+        style,
+        sortOrder: i,
+        enabled: item.enabled === false ? 0 : 1,
+        clicksCount: existing ? existing.clicks_count : 0,
+        createdAt: existing ? existing.created_at : now,
+      });
+    }
+
+    db.transaction(() => {
+      db.prepare('DELETE FROM custom_buttons WHERE user_id = ?').run(userId);
+      const insert = db.prepare(
+        `INSERT INTO custom_buttons (id, user_id, title, subtitle, url, icon, style, sort_order, enabled, clicks_count, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const b of sanitized) {
+        insert.run(b.id, userId, b.title, b.subtitle, b.url, b.icon, b.style, b.sortOrder, b.enabled, b.clicksCount, b.createdAt);
+      }
+    })();
+
+    const updated = db
+      .prepare('SELECT * FROM custom_buttons WHERE user_id = ? ORDER BY sort_order ASC')
+      .all(userId) as CustomButtonRow[];
+    res.json({ customButtons: updated.map(serializeCustomButton) });
+  });
+
+  // Dashboard: Upload media (avatar, background, music, music_cover, cursor)
+  app.post('/api/dashboard/upload/:category', uploadLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const category = req.params.category;
+    if (!isValidCategory(category)) {
+      res.status(400).json({ error: 'Invalid upload category.' });
+      return;
+    }
+
+    const upload = createUploadMiddleware(category).single('file');
+    upload(req, res, (err) => {
+      if (err) {
+        res.status(400).json({ error: err.message || 'Upload failed.' });
+        return;
+      }
+      const file = req.file;
+      if (!file) {
+        res.status(400).json({ error: 'No file uploaded.' });
+        return;
+      }
+
+      const userId = req.authUser!.id;
+      const url = `/uploads/${category}/${file.filename}`;
+      const fileId = crypto.randomUUID();
+      const now = new Date().toISOString();
+
+      db.prepare(
+        `INSERT INTO uploaded_files (id, user_id, category, filename, original_name, mime_type, size_bytes, url, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(fileId, userId, category, file.filename, file.originalname.slice(0, 120), file.mimetype, file.size, url, now);
+
+      const applyToProfile = req.query.apply !== 'false';
+      if (applyToProfile) {
+        if (category === 'avatar') {
+          db.prepare('UPDATE profiles SET avatar_url = ?, updated_at = ? WHERE user_id = ?').run(url, now, userId);
+        } else if (category === 'background') {
+          const bgType = file.mimetype.startsWith('video/') ? 'video' : 'image';
+          db.prepare('UPDATE profiles SET background_url = ?, background_type = ?, updated_at = ? WHERE user_id = ?').run(
+            url,
+            bgType,
+            now,
+            userId
+          );
+        } else if (category === 'music') {
+          const cleanTitle = path.basename(file.originalname, path.extname(file.originalname)).slice(0, 80);
+          db.prepare(
+            `UPDATE profiles
+             SET music_url = ?,
+                 music_title = CASE WHEN music_title = '' THEN ? ELSE music_title END,
+                 updated_at = ?
+             WHERE user_id = ?`
+          ).run(url, cleanTitle, now, userId);
+        } else if (category === 'music_cover') {
+          db.prepare('UPDATE profiles SET music_cover_url = ?, updated_at = ? WHERE user_id = ?').run(url, now, userId);
+        } else if (category === 'cursor') {
+          db.prepare("UPDATE profiles SET cursor_url = ?, cursor_preset = 'custom', updated_at = ? WHERE user_id = ?").run(
+            url,
+            now,
+            userId
+          );
+        }
+      }
+
+      res.status(201).json({
+        file: {
+          id: fileId,
+          category,
+          originalName: file.originalname,
+          mimeType: file.mimetype,
+          sizeBytes: file.size,
+          url,
+          createdAt: now,
+        },
+        url,
+      });
+    });
+  });
+
+  // Dashboard: Delete uploaded file
+  app.delete('/api/dashboard/files/:id', requireAuth, (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const row = db
+      .prepare('SELECT id, url FROM uploaded_files WHERE id = ? AND user_id = ?')
+      .get(req.params.id, userId) as { id: string; url: string } | undefined;
+
+    if (!row) {
+      res.status(404).json({ error: 'File not found.' });
+      return;
+    }
+
+    deleteUploadedFileByUrl(row.url);
+    db.prepare('DELETE FROM uploaded_files WHERE id = ?').run(row.id);
+    res.json({ success: true });
+  });
+
+  // Dashboard: Real Analytics
+  app.get('/api/dashboard/analytics', requireAuth, (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const rangeParam = String(req.query.range || '7d');
+    const days = rangeParam === '30d' ? 30 : rangeParam === 'all' ? 90 : 7;
+
+    const sinceDate = new Date(Date.now() - (days - 1) * 24 * 60 * 60 * 1000);
+    sinceDate.setUTCHours(0, 0, 0, 0);
+    const sinceIso = sinceDate.toISOString();
+
+    const profile = db.prepare('SELECT views_count FROM profiles WHERE user_id = ?').get(userId) as { views_count: number };
+    const socialLinks = db
+      .prepare('SELECT id, platform, label, url, clicks_count FROM social_links WHERE user_id = ? ORDER BY clicks_count DESC')
+      .all(userId) as Array<{ id: string; platform: string; label: string; url: string; clicks_count: number }>;
+    const customButtons = db
+      .prepare('SELECT id, title, url, clicks_count FROM custom_buttons WHERE user_id = ? ORDER BY clicks_count DESC')
+      .all(userId) as Array<{ id: string; title: string; url: string; clicks_count: number }>;
+
+    const totalClicksRow = db
+      .prepare(
+        `SELECT COUNT(*) AS count FROM analytics_events
+         WHERE user_id = ? AND event_type IN ('social_click', 'button_click')`
+      )
+      .get(userId) as { count: number };
+
+    const periodViewsRow = db
+      .prepare(
+        `SELECT COUNT(*) AS count FROM analytics_events
+         WHERE user_id = ? AND event_type = 'view' AND created_at >= ?`
+      )
+      .get(userId, sinceIso) as { count: number };
+
+    const periodClicksRow = db
+      .prepare(
+        `SELECT COUNT(*) AS count FROM analytics_events
+         WHERE user_id = ? AND event_type IN ('social_click', 'button_click') AND created_at >= ?`
+      )
+      .get(userId, sinceIso) as { count: number };
+
+    const dailyRows = db
+      .prepare(
+        `SELECT substr(created_at, 1, 10) AS day,
+                SUM(CASE WHEN event_type = 'view' THEN 1 ELSE 0 END) AS views,
+                SUM(CASE WHEN event_type IN ('social_click', 'button_click') THEN 1 ELSE 0 END) AS clicks
+         FROM analytics_events
+         WHERE user_id = ? AND created_at >= ?
+         GROUP BY day
+         ORDER BY day ASC`
+      )
+      .all(userId, sinceIso) as Array<{ day: string; views: number; clicks: number }>;
+
+    const dailyMap = new Map(dailyRows.map((r) => [r.day, r]));
+    const series: Array<{ date: string; views: number; clicks: number }> = [];
+    for (let i = 0; i < days; i++) {
+      const d = new Date(sinceDate.getTime() + i * 24 * 60 * 60 * 1000);
+      const key = d.toISOString().slice(0, 10);
+      const found = dailyMap.get(key);
+      series.push({
+        date: key,
+        views: found ? found.views : 0,
+        clicks: found ? found.clicks : 0,
+      });
+    }
+
+    const deviceRows = db
+      .prepare(
+        `SELECT device_type AS device, COUNT(*) AS count
+         FROM analytics_events
+         WHERE user_id = ? AND event_type = 'view' AND created_at >= ?
+         GROUP BY device_type`
+      )
+      .all(userId, sinceIso) as Array<{ device: string; count: number }>;
+
+    const referrerRows = db
+      .prepare(
+        `SELECT referrer, COUNT(*) AS count
+         FROM analytics_events
+         WHERE user_id = ? AND event_type = 'view' AND created_at >= ?
+         GROUP BY referrer
+         ORDER BY count DESC
+         LIMIT 8`
+      )
+      .all(userId, sinceIso) as Array<{ referrer: string; count: number }>;
+
+    const recentEvents = db
+      .prepare(
+        `SELECT id, event_type AS eventType, target_label AS targetLabel, referrer, device_type AS deviceType, created_at AS createdAt
+         FROM analytics_events
+         WHERE user_id = ?
+         ORDER BY id DESC
+         LIMIT 20`
+      )
+      .all(userId);
+
+    const totalViews = profile.views_count;
+    const totalClicks = totalClicksRow.count;
+    const ctr = totalViews > 0 ? Number(((totalClicks / totalViews) * 100).toFixed(1)) : 0;
+
+    const topTargets = [
+      ...socialLinks.map((l) => ({
+        id: l.id,
+        type: 'social' as const,
+        name: l.label || l.platform,
+        url: l.url,
+        clicks: l.clicks_count,
+      })),
+      ...customButtons.map((b) => ({
+        id: b.id,
+        type: 'button' as const,
+        name: b.title,
+        url: b.url,
+        clicks: b.clicks_count,
+      })),
+    ].sort((a, b) => b.clicks - a.clicks);
+
+    res.json({
+      range: rangeParam,
+      summary: {
+        totalViews,
+        totalClicks,
+        ctr,
+        periodViews: periodViewsRow.count,
+        periodClicks: periodClicksRow.count,
+      },
+      series,
+      topTargets,
+      devices: deviceRows,
+      referrers: referrerRows,
+      recentEvents,
+    });
+  });
+
+  // Dashboard: Export JSON
+  app.get('/api/dashboard/export', requireAuth, (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const user = db
+      .prepare('SELECT username, email_verified, created_at FROM users WHERE id = ?')
+      .get(userId) as Pick<UserRow, 'username' | 'email_verified' | 'created_at'>;
+    const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as ProfileRow;
+    const socialLinks = db
+      .prepare('SELECT * FROM social_links WHERE user_id = ? ORDER BY sort_order ASC')
+      .all(userId) as SocialLinkRow[];
+    const customButtons = db
+      .prepare('SELECT * FROM custom_buttons WHERE user_id = ? ORDER BY sort_order ASC')
+      .all(userId) as CustomButtonRow[];
+
+    res.json({
+      exportedAt: new Date().toISOString(),
+      profile: serializeProfile(user, profile),
+      socialLinks: socialLinks.map(serializeSocialLink),
+      customButtons: customButtons.map(serializeCustomButton),
+    });
+  });
+
+  // Public: Featured / published profiles directory (real DB profiles only)
+  app.get('/api/profiles/featured', (_req, res) => {
+    const rows = db
+      .prepare(
+        `SELECT u.username, u.email_verified, p.display_name, p.bio, p.avatar_url, p.accent_color, p.views_count
+         FROM users u
+         JOIN profiles p ON p.user_id = u.id
+         WHERE p.is_published = 1
+         ORDER BY p.views_count DESC, u.created_at DESC
+         LIMIT 12`
+      )
+      .all() as Array<{
+      username: string;
+      email_verified: number;
+      display_name: string;
+      bio: string;
+      avatar_url: string;
+      accent_color: string;
+      views_count: number;
+    }>;
+
+    res.json({
+      profiles: rows.map((r) => ({
+        username: r.username,
+        emailVerified: Boolean(r.email_verified),
+        displayName: r.display_name,
+        bio: r.bio,
+        avatarUrl: r.avatar_url,
+        accentColor: r.accent_color,
+        viewsCount: r.views_count,
+      })),
+    });
+  });
+
+  // Public: Fetch single profile by username
+  app.get('/api/profiles/:username', (req: AuthedRequest, res) => {
+    const check = validateUsername(req.params.username);
+    if (!check.valid) {
+      res.status(404).json({ error: 'Profile not found.' });
+      return;
+    }
+
+    const user = db
+      .prepare('SELECT id, username, email_verified, created_at FROM users WHERE username = ?')
+      .get(check.normalized) as Pick<UserRow, 'id' | 'username' | 'email_verified' | 'created_at'> | undefined;
+
+    if (!user) {
+      res.status(404).json({ error: 'Profile not found.' });
+      return;
+    }
+
+    const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(user.id) as ProfileRow | undefined;
+    if (!profile) {
+      res.status(404).json({ error: 'Profile not found.' });
+      return;
+    }
+
+    const viewer = resolveOptionalUser(req);
+    const isOwner = viewer?.id === user.id;
+
+    if (!profile.is_published && !isOwner) {
+      res.status(404).json({ error: 'Profile is currently private.' });
+      return;
+    }
+
+    const socialLinks = db
+      .prepare('SELECT * FROM social_links WHERE user_id = ? AND enabled = 1 ORDER BY sort_order ASC')
+      .all(user.id) as SocialLinkRow[];
+    const customButtons = db
+      .prepare('SELECT * FROM custom_buttons WHERE user_id = ? AND enabled = 1 ORDER BY sort_order ASC')
+      .all(user.id) as CustomButtonRow[];
+
+    res.json({
+      isOwnerPreview: isOwner && !profile.is_published,
+      profile: serializeProfile(user, profile),
+      socialLinks: socialLinks.map(serializeSocialLink),
+      customButtons: customButtons.map(serializeCustomButton),
+    });
+  });
+
+  // Public: Record real view
+  app.post('/api/profiles/:username/view', publicEventLimiter, (req: AuthedRequest, res) => {
+    const check = validateUsername(req.params.username);
+    if (!check.valid) {
+      res.status(404).json({ error: 'Profile not found.' });
+      return;
+    }
+
+    const row = db
+      .prepare(
+        `SELECT u.id, p.is_published, p.views_count
+         FROM users u JOIN profiles p ON p.user_id = u.id
+         WHERE u.username = ?`
+      )
+      .get(check.normalized) as { id: string; is_published: number; views_count: number } | undefined;
+
+    if (!row || !row.is_published) {
+      res.status(404).json({ error: 'Profile not found.' });
+      return;
+    }
+
+    const viewer = resolveOptionalUser(req);
+    if (viewer?.id === row.id) {
+      // Don't inflate view counts when owner previews their own page
+      res.json({ viewsCount: row.views_count, counted: false });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const referrer = normalizeReferrer(req.body?.referrer || req.get('referer'));
+    const deviceType = detectDeviceType(req.get('user-agent'));
+
+    db.transaction(() => {
+      db.prepare('UPDATE profiles SET views_count = views_count + 1 WHERE user_id = ?').run(row.id);
+      db.prepare(
+        `INSERT INTO analytics_events (user_id, event_type, target_id, target_label, referrer, device_type, created_at)
+         VALUES (?, 'view', '', '', ?, ?, ?)`
+      ).run(row.id, referrer, deviceType, now);
+    })();
+
+    res.json({ viewsCount: row.views_count + 1, counted: true });
+  });
+
+  // Public: Record real social or custom button click
+  app.post('/api/profiles/:username/click', publicEventLimiter, (req, res) => {
+    const check = validateUsername(req.params.username);
+    if (!check.valid) {
+      res.status(404).json({ error: 'Profile not found.' });
+      return;
+    }
+
+    const { type, id } = req.body ?? {};
+    if ((type !== 'social' && type !== 'button') || typeof id !== 'string' || !id) {
+      res.status(400).json({ error: 'Invalid click target.' });
+      return;
+    }
+
+    const user = db.prepare('SELECT id FROM users WHERE username = ?').get(check.normalized) as
+      | { id: string }
+      | undefined;
+    if (!user) {
+      res.status(404).json({ error: 'Profile not found.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const referrer = normalizeReferrer(req.body?.referrer || req.get('referer'));
+    const deviceType = detectDeviceType(req.get('user-agent'));
+
+    if (type === 'social') {
+      const link = db
+        .prepare('SELECT id, platform, label FROM social_links WHERE id = ? AND user_id = ?')
+        .get(id, user.id) as { id: string; platform: string; label: string } | undefined;
+      if (!link) {
+        res.status(404).json({ error: 'Link not found.' });
+        return;
+      }
+      db.transaction(() => {
+        db.prepare('UPDATE social_links SET clicks_count = clicks_count + 1 WHERE id = ?').run(link.id);
+        db.prepare(
+          `INSERT INTO analytics_events (user_id, event_type, target_id, target_label, referrer, device_type, created_at)
+           VALUES (?, 'social_click', ?, ?, ?, ?, ?)`
+        ).run(user.id, link.id, link.label || link.platform, referrer, deviceType, now);
+      })();
+      res.json({ recorded: true });
+      return;
+    }
+
+    const btn = db
+      .prepare('SELECT id, title FROM custom_buttons WHERE id = ? AND user_id = ?')
+      .get(id, user.id) as { id: string; title: string } | undefined;
+    if (!btn) {
+      res.status(404).json({ error: 'Button not found.' });
+      return;
+    }
+    db.transaction(() => {
+      db.prepare('UPDATE custom_buttons SET clicks_count = clicks_count + 1 WHERE id = ?').run(btn.id);
+      db.prepare(
+        `INSERT INTO analytics_events (user_id, event_type, target_id, target_label, referrer, device_type, created_at)
+         VALUES (?, 'button_click', ?, ?, ?, ?, ?)`
+      ).run(user.id, btn.id, btn.title, referrer, deviceType, now);
+    })();
+    res.json({ recorded: true });
+  });
+
+  return app;
+}
