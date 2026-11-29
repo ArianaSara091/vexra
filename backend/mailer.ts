@@ -47,7 +47,7 @@ export async function sendVerificationEmail(
 
   try {
     await transporter.sendMail({
-      from: `"vexra.wtf" <${config.smtp.user}>`,
+      from: `"vexra.wtf" <${config.smtp.from}>`,
       to: toEmail,
       subject: 'Verify your vexra.wtf account',
       text: `Hello ${username},\n\nConfirm your email address to activate verification on your vexra.wtf/@${username} profile:\n${verifyUrl}\n\nThis link expires in 24 hours.\n\n— vexra.wtf`,
