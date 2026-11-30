@@ -1,9 +1,34 @@
-import { config } from './config';
 import { createBackendApp } from './app';
+import { db, initDatabase } from './db';
+import { getSmtpStatus } from './mailer';
 
-const app = createBackendApp();
-const port = Number(process.env.PORT || 8080);
+async function startBackend() {
+  await initDatabase();
 
-app.listen(port, '0.0.0.0', () => {
-  console.log(`[vexra-backend] Listening on port ${port}`);
+  const app = createBackendApp();
+  const port = Number(process.env.PORT || 8080);
+
+  const server = app.listen(port, '0.0.0.0', () => {
+    const smtp = getSmtpStatus();
+    console.log(`[vexra-backend] Listening on port ${port}`);
+    console.log(
+      `[vexra-backend] SMTP configured=${smtp.configured} host=${smtp.host} port=${smtp.port} secure=${smtp.secure} from=${smtp.from}${
+        smtp.missingVars.length ? ` missing=${smtp.missingVars.join(',')}` : ''
+      }`
+    );
+  });
+
+  const shutdown = () => {
+    server.close(() => {
+      db.close();
+      process.exit(0);
+    });
+  };
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+}
+
+startBackend().catch((err) => {
+  console.error('[vexra-backend] Fatal startup error:', err);
+  process.exit(1);
 });

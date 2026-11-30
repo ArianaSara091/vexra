@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Copy, ExternalLink, MailWarning, MousePointerClick, Eye, Link2, Sparkles } from 'lucide-react';
-import { apiRequest } from '../../lib/api';
+import { api } from '../../lib/api';
+import { useAuth } from '../../lib/authContext';
 import { AuthUser, CustomButton, ProfileConfig, SocialLink } from '../../types/vexra';
 
 interface Props {
@@ -20,6 +21,7 @@ export function OverviewPanel({
   onNavigateTab,
   onOpenPublicProfile,
 }: Props) {
+  const { verificationDelivery, setVerificationDelivery, refreshUser } = useAuth();
   const [copied, setCopied] = useState(false);
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [resendMessage, setResendMessage] = useState('');
@@ -48,30 +50,82 @@ export function OverviewPanel({
     setResendState('sending');
     setResendMessage('');
     try {
-      await apiRequest('/api/auth/resend-verification', { method: 'POST' });
+      const res = await api.resendVerification();
+      if (res.alreadyVerified) {
+        setResendState('sent');
+        setResendMessage(res.message || 'Your email address is already verified.');
+        setVerificationDelivery(null);
+        await refreshUser();
+        return;
+      }
+      if (!res.emailSent) {
+        const errMsg = res.error || res.message || 'Unable to send verification email.';
+        setResendState('error');
+        setResendMessage(errMsg);
+        setVerificationDelivery({
+          emailSent: false,
+          smtpConfigured: res.smtpConfigured,
+          message: errMsg,
+          error: errMsg,
+        });
+        return;
+      }
+      const okMsg = res.message || `Verification link sent to ${user.email} from noreply@vexra.wtf.`;
       setResendState('sent');
-      setResendMessage(`Verification link sent to ${user.email} from noreply@vexra.wtf.`);
+      setResendMessage(okMsg);
+      setVerificationDelivery({
+        emailSent: true,
+        smtpConfigured: res.smtpConfigured,
+        message: okMsg,
+      });
     } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'Unable to send verification email.';
       setResendState('error');
-      setResendMessage(err instanceof Error ? err.message : 'Unable to send verification email.');
+      setResendMessage(errMsg);
+      setVerificationDelivery({
+        emailSent: false,
+        smtpConfigured: true,
+        message: errMsg,
+        error: errMsg,
+      });
     }
   };
+
+  const activeFeedback =
+    resendState !== 'idle' && resendMessage
+      ? { isError: resendState === 'error', text: resendMessage }
+      : verificationDelivery
+        ? {
+            isError: !verificationDelivery.emailSent,
+            text: verificationDelivery.emailSent
+              ? verificationDelivery.message
+              : verificationDelivery.error || verificationDelivery.message,
+          }
+        : null;
 
   return (
     <div className="space-y-6">
       {/* Email verification notice if unverified */}
       {!user.emailVerified && (
-        <div className="flex flex-col justify-between gap-4 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-4 sm:flex-row sm:items-center">
+        <div
+          className={`flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center ${
+            activeFeedback?.isError
+              ? 'border-rose-500/35 bg-rose-500/[0.06]'
+              : 'border-amber-500/30 bg-amber-500/[0.06]'
+          }`}
+        >
           <div className="flex items-start gap-3">
-            <MailWarning className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+            <MailWarning
+              className={`mt-0.5 h-5 w-5 shrink-0 ${activeFeedback?.isError ? 'text-rose-400' : 'text-amber-400'}`}
+            />
             <div>
               <h3 className="text-sm font-medium text-white">Verify your email address</h3>
               <p className="mt-0.5 text-xs text-[#A1A7B3]">
-                Check <span className="text-white">{user.email}</span> for a message from noreply@vexra.wtf to unlock your verified badge.
+                Confirm <span className="text-white">{user.email}</span> via the verification link sent from noreply@vexra.wtf to unlock your verified badge.
               </p>
-              {resendMessage && (
-                <p className={`mt-1.5 text-xs ${resendState === 'error' ? 'text-rose-400' : 'text-emerald-400'}`}>
-                  {resendMessage}
+              {activeFeedback && (
+                <p className={`mt-1.5 text-xs ${activeFeedback.isError ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  {activeFeedback.text}
                 </p>
               )}
             </div>
@@ -80,7 +134,7 @@ export function OverviewPanel({
             type="button"
             disabled={resendState === 'sending'}
             onClick={handleResendVerification}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-white/[0.1] disabled:opacity-50"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-white/[0.1] disabled:opacity-50 cursor-pointer"
           >
             {resendState === 'sending' ? 'Sending...' : 'Resend Email'}
           </button>

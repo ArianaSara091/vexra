@@ -53,7 +53,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    throw new Error(data.error || data.message || `Request failed (${res.status})`);
   }
   return data as T;
 }
@@ -73,6 +73,10 @@ export const api = {
       user: AuthUser;
       emailSent: boolean;
       smtpConfigured: boolean;
+      emailError?: string;
+      code?: string;
+      responseCode?: number;
+      message?: string;
     }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -95,10 +99,50 @@ export const api = {
   },
 
   resendVerification() {
-    return request<{ success: boolean; emailSent: boolean; smtpConfigured: boolean; message: string }>(
-      '/api/auth/resend-verification',
-      { method: 'POST' }
-    );
+    return request<{
+      success: boolean;
+      alreadyVerified?: boolean;
+      emailSent: boolean;
+      smtpConfigured: boolean;
+      message: string;
+      error?: string;
+      code?: string;
+      responseCode?: number;
+    }>('/api/auth/resend-verification', { method: 'POST' });
+  },
+
+  getSmtpStatus() {
+    return request<{
+      configured: boolean;
+      host: string;
+      port: number;
+      secure: boolean;
+      requireTls: boolean;
+      from: string;
+      hasUser: boolean;
+      hasPass: boolean;
+      missingVars: string[];
+    }>('/api/auth/smtp-status');
+  },
+
+  getSmtpDiagnostic() {
+    return request<{
+      ok: boolean;
+      configured: boolean;
+      host: string;
+      port: number;
+      secure: boolean;
+      requireTls: boolean;
+      from: string;
+      hasUser: boolean;
+      hasPass: boolean;
+      missingVars: string[];
+      error?: string;
+      code?: string;
+      responseCode?: number;
+      command?: string;
+      checkedAt: string;
+    }>('/api/dashboard/smtp-diagnostic');
   },
 
   verifyEmail(token: string) {
@@ -109,7 +153,13 @@ export const api = {
   },
 
   forgotPassword(email: string) {
-    return request<{ success: boolean; smtpConfigured: boolean; message: string }>('/api/auth/forgot-password', {
+    return request<{
+      success: boolean;
+      emailSent?: boolean;
+      smtpConfigured: boolean;
+      message: string;
+      error?: string;
+    }>('/api/auth/forgot-password', {
       method: 'POST',
       body: JSON.stringify({ email }),
     });

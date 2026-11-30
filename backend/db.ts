@@ -1,16 +1,206 @@
 import fs from 'fs';
 import path from 'path';
-import Database from 'better-sqlite3';
+import initSqlJs, { Database as SqlJsDatabase, SqlValue } from 'sql.js';
 import { config } from './config';
 
-fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
+let rawDb: SqlJsDatabase | null = null;
+let initPromise: Promise<void> | null = null;
+let txDepth = 0;
 
-export const db = new Database(config.dbPath);
+function ensureDb(): SqlJsDatabase {
+  if (!rawDb) {
+    throw new Error('Database is not initialized. Ensure initDatabase() completes before handling requests.');
+  }
+  return rawDb;
+}
 
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+function normalizeParams(args: unknown[]): SqlValue[] {
+  const flat = args.length === 1 && Array.isArray(args[0]) ? args[0] : args;
+  return flat.map((val) => {
+    if (val === undefined || val === null) return null;
+    if (typeof val === 'boolean') return val ? 1 : 0;
+    if (typeof val === 'number' || typeof val === 'string' || val instanceof Uint8Array) {
+      return val;
+    }
+    return String(val);
+  });
+}
 
-db.exec(`
+function persistToDisk(): void {
+  const instance = ensureDb();
+  const dir = path.dirname(config.dbPath);
+  fs.mkdirSync(dir, { recursive: true });
+  const data = Buffer.from(instance.export());
+  const tmpPath = `${config.dbPath}.${process.pid}.tmp`;
+  fs.writeFileSync(tmpPath, data);
+  fs.renameSync(tmpPath, config.dbPath);
+}
+
+class PreparedStatement {
+  private readonly sql: string;
+
+  constructor(sql: string) {
+    this.sql = sql;
+  }
+
+  get(...params: unknown[]): unknown {
+    const instance = ensureDb();
+    const stmt = instance.prepare(this.sql);
+    try {
+      const bound = normalizeParams(params);
+      if (bound.length > 0) {
+        stmt.bind(bound);
+      }
+      if (!stmt.step()) {
+        return undefined;
+      }
+      return stmt.getAsObject();
+    } finally {
+      stmt.free();
+    }
+  }
+
+  all(...params: unknown[]): unknown[] {
+    const instance = ensureDb();
+    const stmt = instance.prepare(this.sql);
+    try {
+      const bound = normalizeParams(params);
+      if (bound.length > 0) {
+        stmt.bind(bound);
+      }
+      const rows: unknown[] = [];
+      while (stmt.step()) {
+        rows.push(stmt.getAsObject());
+      }
+      return rows;
+    } finally {
+      stmt.free();
+    }
+  }
+
+  run(...params: unknown[]): { changes: number; lastInsertRowid: number } {
+    const instance = ensureDb();
+    const stmt = instance.prepare(this.sql);
+    try {
+      const bound = normalizeParams(params);
+      if (bound.length > 0) {
+        stmt.bind(bound);
+      }
+      stmt.step();
+    } finally {
+      stmt.free();
+    }
+
+    const changes = instance.getRowsModified();
+    let lastInsertRowid = 0;
+    const rowIdStmt = instance.prepare('SELECT last_insert_rowid() AS id');
+    try {
+      if (rowIdStmt.step()) {
+        const res = rowIdStmt.getAsObject() as { id?: unknown };
+        lastInsertRowid = typeof res.id === 'number' ? res.id : Number(res.id || 0);
+      }
+    } finally {
+      rowIdStmt.free();
+    }
+
+    if (txDepth === 0) {
+      persistToDisk();
+    }
+
+    return { changes, lastInsertRowid };
+  }
+}
+
+export const db = {
+  prepare(sql: string): PreparedStatement {
+    return new PreparedStatement(sql);
+  },
+
+  exec(sql: string): void {
+    const instance = ensureDb();
+    instance.exec(sql);
+    if (
+      txDepth === 0 &&
+      /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE|VACUUM)\b/i.test(sql)
+    ) {
+      persistToDisk();
+    }
+  },
+
+  pragma(pragmaStatement: string): unknown {
+    const instance = ensureDb();
+    const normalized = pragmaStatement.trim();
+    if (/^journal_mode\s*=/i.test(normalized)) {
+      // sql.js operates on single-file SQLite images without WAL sidecars
+      return 'memory';
+    }
+    const results = instance.exec(`PRAGMA ${normalized};`);
+    if (!results.length || !results[0].values.length) {
+      return undefined;
+    }
+    return results[0].values[0][0];
+  },
+
+  transaction<TArgs extends unknown[], TResult>(
+    fn: (...args: TArgs) => TResult
+  ): (...args: TArgs) => TResult {
+    return (...args: TArgs): TResult => {
+      const instance = ensureDb();
+      const depth = txDepth;
+      const savepointName = `sp_${depth}`;
+
+      if (depth === 0) {
+        instance.exec('BEGIN IMMEDIATE;');
+      } else {
+        instance.exec(`SAVEPOINT ${savepointName};`);
+      }
+
+      txDepth = depth + 1;
+      try {
+        const result = fn(...args);
+        if (depth === 0) {
+          instance.exec('COMMIT;');
+        } else {
+          instance.exec(`RELEASE SAVEPOINT ${savepointName};`);
+        }
+        txDepth = depth;
+        if (depth === 0) {
+          persistToDisk();
+        }
+        return result;
+      } catch (err) {
+        try {
+          if (depth === 0) {
+            instance.exec('ROLLBACK;');
+          } else {
+            instance.exec(`ROLLBACK TO SAVEPOINT ${savepointName};`);
+            instance.exec(`RELEASE SAVEPOINT ${savepointName};`);
+          }
+        } catch {
+          // Ignore secondary rollback errors
+        }
+        txDepth = depth;
+        throw err;
+      }
+    };
+  },
+
+  close(): void {
+    if (rawDb) {
+      try {
+        persistToDisk();
+      } catch {
+        // Ignore flush failure on shutdown
+      }
+      rawDb.close();
+      rawDb = null;
+      initPromise = null;
+      txDepth = 0;
+    }
+  },
+};
+
+const SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -136,7 +326,55 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_custom_buttons_user_id ON custom_buttons(user_id, sort_order);
   CREATE INDEX IF NOT EXISTS idx_analytics_user_created ON analytics_events(user_id, created_at);
   CREATE INDEX IF NOT EXISTS idx_uploaded_files_user ON uploaded_files(user_id, category);
-`);
+`;
+
+export function initDatabase(): Promise<void> {
+  if (rawDb) return Promise.resolve();
+  if (initPromise) return initPromise;
+
+  initPromise = (async () => {
+    fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
+
+    const SQL = await initSqlJs();
+    let existingBytes: Buffer | undefined;
+    let needsInitialPersist = false;
+
+    if (fs.existsSync(config.dbPath)) {
+      const stat = fs.statSync(config.dbPath);
+      if (stat.size > 0) {
+        const walPath = `${config.dbPath}-wal`;
+        if (fs.existsSync(walPath) && fs.statSync(walPath).size > 0) {
+          console.warn(
+            `[db] Detected non-empty WAL file at ${walPath}. Creating pre-migration backup and continuing cleanly; checkpoint WAL if transferring from an open WAL database.`
+          );
+          const backupPath = `${config.dbPath}.pre-migration.bak`;
+          if (!fs.existsSync(backupPath)) {
+            fs.copyFileSync(config.dbPath, backupPath);
+          }
+        }
+        existingBytes = fs.readFileSync(config.dbPath);
+      } else {
+        needsInitialPersist = true;
+      }
+    } else {
+      needsInitialPersist = true;
+    }
+
+    rawDb = existingBytes ? new SQL.Database(existingBytes) : new SQL.Database();
+    rawDb.exec('PRAGMA foreign_keys = ON;');
+    rawDb.exec('PRAGMA journal_mode = DELETE;');
+    rawDb.exec(SCHEMA_SQL);
+
+    if (needsInitialPersist) {
+      persistToDisk();
+    }
+  })().catch((err) => {
+    initPromise = null;
+    throw err;
+  });
+
+  return initPromise;
+}
 
 export interface UserRow {
   id: string;

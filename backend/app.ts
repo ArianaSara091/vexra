@@ -5,7 +5,7 @@ import rateLimit from 'express-rate-limit';
 import path from 'path';
 import { config } from './config';
 import { CustomButtonRow, db, ProfileRow, SocialLinkRow, UserRow } from './db';
-import { sendPasswordResetEmail, sendVerificationEmail } from './mailer';
+import { getSmtpStatus, sendPasswordResetEmail, sendVerificationEmail, verifySmtpConnection } from './mailer';
 import {
   generateOpaqueToken,
   hashOpaqueToken,
@@ -206,6 +206,19 @@ function getRequestOrigin(req: Request): string {
   return config.appUrl;
 }
 
+function getFrontendBaseUrl(req: Request): string {
+  const reqOrigin = req.get('origin')?.replace(/\/+$/, '');
+  if (reqOrigin) {
+    if (config.allowedOrigins.includes(reqOrigin) || /^https:\/\/[a-z0-9-]+\.run\.app$/i.test(reqOrigin)) {
+      return reqOrigin;
+    }
+  }
+  if (config.frontendUrl) {
+    return config.frontendUrl;
+  }
+  return getRequestOrigin(req);
+}
+
 function detectDeviceType(ua: string | undefined): 'desktop' | 'mobile' | 'tablet' {
   if (!ua) return 'desktop';
   const lower = ua.toLowerCase();
@@ -372,6 +385,17 @@ export function createBackendApp(): express.Express {
     });
   });
 
+  // Safe SMTP configuration presence check (never returns credentials)
+  app.get('/api/auth/smtp-status', (_req, res) => {
+    res.json(getSmtpStatus());
+  });
+
+  // Authenticated live SMTP connection check (runs STARTTLS/auth handshake without exposing secrets)
+  app.get('/api/dashboard/smtp-diagnostic', authLimiter, requireAuth, async (_req, res) => {
+    const result = await verifySmtpConnection();
+    res.json(result);
+  });
+
   // Check username availability
   app.get('/api/auth/check-username/:username', (req, res) => {
     const check = validateUsername(req.params.username);
@@ -460,9 +484,7 @@ export function createBackendApp(): express.Express {
 
       createAccountTx();
 
-      const baseUrl = config.frontendUrl && config.frontendUrl !== 'https://vexra.wtf'
-        ? config.frontendUrl
-        : getRequestOrigin(req);
+      const baseUrl = getFrontendBaseUrl(req);
       const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
       const mailResult = await sendVerificationEmail(emailCheck.normalized, userCheck.normalized, verifyUrl);
 
@@ -478,6 +500,12 @@ export function createBackendApp(): express.Express {
         },
         emailSent: mailResult.sent,
         smtpConfigured: mailResult.configured,
+        emailError: mailResult.sent ? undefined : mailResult.error,
+        code: mailResult.code,
+        responseCode: mailResult.responseCode,
+        message: mailResult.sent
+          ? `Verification email sent to ${emailCheck.normalized} from noreply@vexra.wtf.`
+          : mailResult.error || 'Account created, but verification email could not be delivered.',
       });
     } catch (err) {
       console.error('[auth/register]', err);
@@ -579,7 +607,13 @@ export function createBackendApp(): express.Express {
   app.post('/api/auth/resend-verification', authLimiter, requireAuth, async (req: AuthedRequest, res) => {
     const user = req.authUser!;
     if (user.emailVerified) {
-      res.json({ success: true, alreadyVerified: true });
+      res.json({
+        success: true,
+        alreadyVerified: true,
+        emailSent: false,
+        smtpConfigured: getSmtpStatus().configured,
+        message: 'Email address is already verified.',
+      });
       return;
     }
 
@@ -594,17 +628,39 @@ export function createBackendApp(): express.Express {
        VALUES (?, ?, ?, 'verify', ?, ?)`
     ).run(crypto.randomUUID(), user.id, tokenHash, expiresAt, now);
 
-    const baseUrl = getRequestOrigin(req);
+    const baseUrl = getFrontendBaseUrl(req);
     const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(rawToken)}`;
     const mailResult = await sendVerificationEmail(user.email, user.username, verifyUrl);
 
+    if (!mailResult.configured) {
+      res.status(503).json({
+        success: false,
+        emailSent: false,
+        smtpConfigured: false,
+        error: mailResult.error || 'SMTP credentials are not configured in the backend runtime.',
+        message: mailResult.error || 'SMTP credentials are not configured in the backend runtime.',
+      });
+      return;
+    }
+
+    if (!mailResult.sent) {
+      res.status(502).json({
+        success: false,
+        emailSent: false,
+        smtpConfigured: true,
+        error: mailResult.error || 'Failed to deliver verification email.',
+        code: mailResult.code,
+        responseCode: mailResult.responseCode,
+        message: mailResult.error || 'Failed to deliver verification email.',
+      });
+      return;
+    }
+
     res.json({
-      success: mailResult.sent,
-      emailSent: mailResult.sent,
-      smtpConfigured: mailResult.configured,
-      message: mailResult.sent
-        ? 'Verification email sent from noreply@vexra.wtf.'
-        : 'SMTP_PASS is not configured on the server yet. Add SMTP_PASS in server secrets to deliver emails.',
+      success: true,
+      emailSent: true,
+      smtpConfigured: true,
+      message: `Verification email sent to ${user.email} from noreply@vexra.wtf.`,
     });
   });
 
@@ -645,11 +701,21 @@ export function createBackendApp(): express.Express {
       return;
     }
 
+    const smtpStatus = getSmtpStatus();
+    if (!smtpStatus.configured) {
+      res.status(503).json({
+        success: false,
+        emailSent: false,
+        smtpConfigured: false,
+        error: `Email delivery unavailable: missing ${smtpStatus.missingVars.join(', ')} in the backend runtime.`,
+      });
+      return;
+    }
+
     const user = db
       .prepare('SELECT id, username, email FROM users WHERE email = ?')
       .get(emailCheck.normalized) as { id: string; username: string; email: string } | undefined;
 
-    let smtpConfigured = Boolean(config.smtp.pass);
     if (user) {
       const rawToken = generateOpaqueToken();
       const tokenHash = hashOpaqueToken(rawToken);
@@ -662,18 +728,28 @@ export function createBackendApp(): express.Express {
          VALUES (?, ?, ?, 'reset', ?, ?)`
       ).run(crypto.randomUUID(), user.id, tokenHash, expiresAt, now);
 
-      const baseUrl = getRequestOrigin(req);
+      const baseUrl = getFrontendBaseUrl(req);
       const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
       const mailResult = await sendPasswordResetEmail(user.email, user.username, resetUrl);
-      smtpConfigured = mailResult.configured;
+
+      if (!mailResult.sent) {
+        res.status(502).json({
+          success: false,
+          emailSent: false,
+          smtpConfigured: mailResult.configured,
+          error: mailResult.error || 'Failed to deliver password reset email.',
+          code: mailResult.code,
+          responseCode: mailResult.responseCode,
+        });
+        return;
+      }
     }
 
     res.json({
       success: true,
-      smtpConfigured,
-      message: smtpConfigured
-        ? 'If an account matches that email, a password reset link was sent from noreply@vexra.wtf.'
-        : 'Reset token created, but SMTP_PASS is not configured on the server yet.',
+      emailSent: Boolean(user),
+      smtpConfigured: true,
+      message: 'If an account matches that email, a password reset link was sent from noreply@vexra.wtf.',
     });
   });
 

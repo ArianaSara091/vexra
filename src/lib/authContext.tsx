@@ -2,15 +2,24 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { apiRequest, setAccessToken } from './api';
 import { AuthUser } from '../types/vexra';
 
+export interface VerificationDeliveryStatus {
+  emailSent: boolean;
+  smtpConfigured: boolean;
+  message: string;
+  error?: string;
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
+  verificationDelivery: VerificationDeliveryStatus | null;
+  setVerificationDelivery: React.Dispatch<React.SetStateAction<VerificationDeliveryStatus | null>>;
   login: (identifier: string, password: string) => Promise<AuthUser>;
   register: (
     username: string,
     email: string,
     password: string
-  ) => Promise<{ user: AuthUser; emailSent: boolean; smtpConfigured: boolean }>;
+  ) => Promise<{ user: AuthUser; emailSent: boolean; smtpConfigured: boolean; emailError?: string; message?: string }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   setUserDirect: React.Dispatch<React.SetStateAction<AuthUser | null>>;
@@ -21,12 +30,16 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [verificationDelivery, setVerificationDelivery] = useState<VerificationDeliveryStatus | null>(null);
 
   const refreshUser = useCallback(async () => {
     try {
       const res = await apiRequest<{ user: AuthUser; token?: string }>('/api/auth/me');
       if (res.token) setAccessToken(res.token);
       setUser(res.user);
+      if (res.user.emailVerified) {
+        setVerificationDelivery(null);
+      }
     } catch {
       setUser(null);
       setAccessToken(null);
@@ -46,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     setAccessToken(res.token);
     setUser(res.user);
+    setVerificationDelivery(null);
     return res.user;
   }, []);
 
@@ -55,16 +69,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user: AuthUser;
       emailSent: boolean;
       smtpConfigured: boolean;
+      emailError?: string;
+      message?: string;
     }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ username, email, password }),
     });
     setAccessToken(res.token);
     setUser(res.user);
+    setVerificationDelivery({
+      emailSent: Boolean(res.emailSent),
+      smtpConfigured: Boolean(res.smtpConfigured),
+      message:
+        res.message ||
+        (res.emailSent
+          ? `Verification email sent to ${res.user.email} from noreply@vexra.wtf.`
+          : res.emailError || 'Verification email could not be delivered.'),
+      error: res.emailError,
+    });
     return {
       user: res.user,
       emailSent: res.emailSent,
       smtpConfigured: res.smtpConfigured,
+      emailError: res.emailError,
+      message: res.message,
     };
   }, []);
 
@@ -76,6 +104,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setAccessToken(null);
       setUser(null);
+      setVerificationDelivery(null);
     }
   }, []);
 
@@ -84,6 +113,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         loading,
+        verificationDelivery,
+        setVerificationDelivery,
         login,
         register,
         logout,

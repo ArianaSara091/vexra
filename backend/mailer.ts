@@ -1,25 +1,133 @@
-import nodemailer from 'nodemailer';
-import { config } from './config';
+import nodemailer, { Transporter } from 'nodemailer';
+import { getSmtpConfig, SmtpRuntimeConfig } from './config';
 
 export interface MailResult {
   sent: boolean;
   configured: boolean;
   error?: string;
+  code?: string;
+  responseCode?: number;
+  messageId?: string;
 }
 
-function getTransporter() {
-  if (!config.smtp.pass) {
-    return null;
+export interface SmtpStatusSummary {
+  configured: boolean;
+  host: string;
+  port: number;
+  secure: boolean;
+  requireTls: boolean;
+  from: string;
+  hasUser: boolean;
+  hasPass: boolean;
+  missingVars: string[];
+}
+
+export interface SmtpDiagnosticResult extends SmtpStatusSummary {
+  ok: boolean;
+  error?: string;
+  code?: string;
+  responseCode?: number;
+  command?: string;
+  checkedAt: string;
+}
+
+function getMissingSmtpVars(smtp: SmtpRuntimeConfig): string[] {
+  const missing: string[] = [];
+  if (!smtp.host) missing.push('SMTP_HOST');
+  if (!smtp.user) missing.push('SMTP_USER');
+  if (!smtp.pass) missing.push('SMTP_PASS');
+  return missing;
+}
+
+export function getSmtpStatus(): SmtpStatusSummary {
+  const smtp = getSmtpConfig();
+  const missingVars = getMissingSmtpVars(smtp);
+  return {
+    configured: missingVars.length === 0,
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.secure,
+    requireTls: smtp.requireTls,
+    from: smtp.from,
+    hasUser: Boolean(smtp.user),
+    hasPass: Boolean(smtp.pass),
+    missingVars,
+  };
+}
+
+function sanitizeSmtpError(
+  err: unknown,
+  smtp: SmtpRuntimeConfig
+): { message: string; code?: string; responseCode?: number; command?: string } {
+  const raw = err as {
+    message?: string;
+    code?: string;
+    responseCode?: number;
+    command?: string;
+    response?: string;
+  } | null;
+
+  let msg =
+    raw && typeof raw.message === 'string' && raw.message.trim()
+      ? raw.message.trim()
+      : 'SMTP connection or delivery failed.';
+
+  if (smtp.pass) {
+    msg = msg.split(smtp.pass).join('[REDACTED]');
   }
-  return nodemailer.createTransport({
-    host: config.smtp.host,
-    port: config.smtp.port,
-    secure: config.smtp.secure,
+  if (smtp.user) {
+    msg = msg.split(smtp.user).join('[REDACTED_USER]');
+  }
+
+  // Strip any base64 auth payloads or secret-like key=value substrings
+  msg = msg.replace(/AUTH\s+(PLAIN|LOGIN)\s+[A-Za-z0-9+/=]+/gi, 'AUTH $1 [REDACTED]');
+  msg = msg.replace(/(pass(word)?|secret|token|api[-_]?key)\s*[:=]\s*\S+/gi, '$1=[REDACTED]');
+
+  if (raw?.responseCode === 525 || /unauthorized ip/i.test(msg)) {
+    msg = `${msg} (Brevo's Authorized IPs filter is blocking this server's outbound IP.)`;
+  }
+
+  if (msg.length > 260) {
+    msg = `${msg.slice(0, 257)}...`;
+  }
+
+  return {
+    message: msg,
+    code: typeof raw?.code === 'string' ? raw.code : undefined,
+    responseCode: typeof raw?.responseCode === 'number' ? raw.responseCode : undefined,
+    command: typeof raw?.command === 'string' ? raw.command : undefined,
+  };
+}
+
+function getTransporter(): {
+  transporter: Transporter | null;
+  smtp: SmtpRuntimeConfig;
+  missingVars: string[];
+} {
+  const smtp = getSmtpConfig();
+  const missingVars = getMissingSmtpVars(smtp);
+  if (missingVars.length > 0) {
+    return { transporter: null, smtp, missingVars };
+  }
+
+  const transporter = nodemailer.createTransport({
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.secure,
+    requireTLS: smtp.requireTls,
     auth: {
-      user: config.smtp.user,
-      pass: config.smtp.pass,
+      user: smtp.user,
+      pass: smtp.pass,
     },
+    tls: {
+      minVersion: 'TLSv1.2',
+    },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
   });
+
+  return { transporter, smtp, missingVars };
 }
 
 function escapeHtml(value: string): string {
@@ -31,26 +139,82 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+export async function verifySmtpConnection(): Promise<SmtpDiagnosticResult> {
+  const checkedAt = new Date().toISOString();
+  const { transporter, smtp, missingVars } = getTransporter();
+  const status: SmtpStatusSummary = {
+    configured: missingVars.length === 0,
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.secure,
+    requireTls: smtp.requireTls,
+    from: smtp.from,
+    hasUser: Boolean(smtp.user),
+    hasPass: Boolean(smtp.pass),
+    missingVars,
+  };
+
+  if (!transporter) {
+    return {
+      ...status,
+      ok: false,
+      error: `Missing SMTP environment variables in backend runtime: ${missingVars.join(', ')}.`,
+      checkedAt,
+    };
+  }
+
+  try {
+    await transporter.verify();
+    return {
+      ...status,
+      ok: true,
+      checkedAt,
+    };
+  } catch (err) {
+    const safe = sanitizeSmtpError(err, smtp);
+    console.error('[mailer] SMTP verify failed:', {
+      host: smtp.host,
+      port: smtp.port,
+      secure: smtp.secure,
+      code: safe.code,
+      responseCode: safe.responseCode,
+      command: safe.command,
+      error: safe.message,
+    });
+    return {
+      ...status,
+      ok: false,
+      error: safe.message,
+      code: safe.code,
+      responseCode: safe.responseCode,
+      command: safe.command,
+      checkedAt,
+    };
+  }
+}
+
 export async function sendVerificationEmail(
   toEmail: string,
   username: string,
   verifyUrl: string
 ): Promise<MailResult> {
-  const transporter = getTransporter();
+  const { transporter, smtp, missingVars } = getTransporter();
   if (!transporter) {
-    console.warn('[mailer] SMTP_PASS is not configured; verification email was not sent.');
-    return { sent: false, configured: false };
+    const error = `Missing SMTP environment variables in backend runtime: ${missingVars.join(', ')}.`;
+    console.warn(`[mailer] ${error}`);
+    return { sent: false, configured: false, error };
   }
 
   const safeUser = escapeHtml(username);
   const safeUrl = escapeHtml(verifyUrl);
 
   try {
-    await transporter.sendMail({
-      from: `"vexra.wtf" <${config.smtp.from}>`,
+    const info = await transporter.sendMail({
+      from: `"vexra.wtf" <${smtp.from}>`,
+      replyTo: smtp.from,
       to: toEmail,
       subject: 'Verify your vexra.wtf account',
-      text: `Hello ${username},\n\nConfirm your email address to activate verification on your vexra.wtf/@${username} profile:\n${verifyUrl}\n\nThis link expires in 24 hours.\n\n— vexra.wtf`,
+      text: `Hello ${username},\n\nConfirm your email address to activate verification on your vexra.wtf/${username} profile:\n${verifyUrl}\n\nThis link expires in 24 hours.\n\n— vexra.wtf`,
       html: `
         <div style="background:#080808;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:40px 24px;">
           <div style="max-width:480px;margin:0 auto;background:#111216;border:1px solid #222631;border-radius:14px;padding:32px;">
@@ -69,10 +233,35 @@ export async function sendVerificationEmail(
         </div>
       `,
     });
-    return { sent: true, configured: true };
+
+    if (Array.isArray(info.rejected) && info.rejected.length > 0 && (!info.accepted || info.accepted.length === 0)) {
+      console.error('[mailer] Verification email rejected by SMTP server');
+      return {
+        sent: false,
+        configured: true,
+        error: 'Verification email was rejected by the SMTP server.',
+      };
+    }
+
+    return { sent: true, configured: true, messageId: info.messageId };
   } catch (err) {
-    console.error('[mailer] Failed to send verification email:', err instanceof Error ? err.message : 'Unknown error');
-    return { sent: false, configured: true, error: 'Failed to deliver verification email.' };
+    const safe = sanitizeSmtpError(err, smtp);
+    console.error('[mailer] Failed to send verification email:', {
+      host: smtp.host,
+      port: smtp.port,
+      secure: smtp.secure,
+      code: safe.code,
+      responseCode: safe.responseCode,
+      command: safe.command,
+      error: safe.message,
+    });
+    return {
+      sent: false,
+      configured: true,
+      error: safe.message,
+      code: safe.code,
+      responseCode: safe.responseCode,
+    };
   }
 }
 
@@ -81,18 +270,20 @@ export async function sendPasswordResetEmail(
   username: string,
   resetUrl: string
 ): Promise<MailResult> {
-  const transporter = getTransporter();
+  const { transporter, smtp, missingVars } = getTransporter();
   if (!transporter) {
-    console.warn('[mailer] SMTP_PASS is not configured; password reset email was not sent.');
-    return { sent: false, configured: false };
+    const error = `Missing SMTP environment variables in backend runtime: ${missingVars.join(', ')}.`;
+    console.warn(`[mailer] ${error}`);
+    return { sent: false, configured: false, error };
   }
 
   const safeUser = escapeHtml(username);
   const safeUrl = escapeHtml(resetUrl);
 
   try {
-    await transporter.sendMail({
-      from: `"vexra.wtf" <${config.smtp.user}>`,
+    const info = await transporter.sendMail({
+      from: `"vexra.wtf" <${smtp.from}>`,
+      replyTo: smtp.from,
       to: toEmail,
       subject: 'Reset your vexra.wtf password',
       text: `Hello ${username},\n\nReset your vexra.wtf password using the link below:\n${resetUrl}\n\nThis link expires in 1 hour.\n\n— vexra.wtf`,
@@ -114,9 +305,34 @@ export async function sendPasswordResetEmail(
         </div>
       `,
     });
-    return { sent: true, configured: true };
+
+    if (Array.isArray(info.rejected) && info.rejected.length > 0 && (!info.accepted || info.accepted.length === 0)) {
+      console.error('[mailer] Password reset email rejected by SMTP server');
+      return {
+        sent: false,
+        configured: true,
+        error: 'Password reset email was rejected by the SMTP server.',
+      };
+    }
+
+    return { sent: true, configured: true, messageId: info.messageId };
   } catch (err) {
-    console.error('[mailer] Failed to send reset email:', err instanceof Error ? err.message : 'Unknown error');
-    return { sent: false, configured: true, error: 'Failed to deliver password reset email.' };
+    const safe = sanitizeSmtpError(err, smtp);
+    console.error('[mailer] Failed to send reset email:', {
+      host: smtp.host,
+      port: smtp.port,
+      secure: smtp.secure,
+      code: safe.code,
+      responseCode: safe.responseCode,
+      command: safe.command,
+      error: safe.message,
+    });
+    return {
+      sent: false,
+      configured: true,
+      error: safe.message,
+      code: safe.code,
+      responseCode: safe.responseCode,
+    };
   }
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Download, LogOut, Mail, Trash2 } from 'lucide-react';
+import { Activity, CheckCircle2, Download, LogOut, Mail, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { AuthUser } from '../../types/vexra';
 
@@ -14,8 +14,22 @@ export function SettingsPanel({ user, onLogout }: Props) {
   const [pwStatus, setPwStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [pwSaving, setPwSaving] = useState(false);
 
-  const [verifyMsg, setVerifyMsg] = useState('');
+  const [verifyStatus, setVerifyStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [verifySending, setVerifySending] = useState(false);
+
+  const [smtpDiagLoading, setSmtpDiagLoading] = useState(false);
+  const [smtpDiag, setSmtpDiag] = useState<{
+    ok: boolean;
+    configured: boolean;
+    host: string;
+    port: number;
+    secure: boolean;
+    from: string;
+    missingVars: string[];
+    error?: string;
+    code?: string;
+    responseCode?: number;
+  } | null>(null);
 
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState('');
@@ -42,14 +56,42 @@ export function SettingsPanel({ user, onLogout }: Props) {
 
   const handleResend = async () => {
     setVerifySending(true);
-    setVerifyMsg('');
+    setVerifyStatus(null);
     try {
       const res = await api.resendVerification();
-      setVerifyMsg(res.message);
+      if (res.alreadyVerified || res.emailSent) {
+        setVerifyStatus({ type: 'ok', text: res.message });
+      } else {
+        setVerifyStatus({ type: 'err', text: res.error || res.message || 'Failed to send verification email.' });
+      }
     } catch (err) {
-      setVerifyMsg(err instanceof Error ? err.message : 'Failed to send verification email.');
+      setVerifyStatus({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Failed to send verification email.',
+      });
     } finally {
       setVerifySending(false);
+    }
+  };
+
+  const handleRunSmtpDiagnostic = async () => {
+    setSmtpDiagLoading(true);
+    try {
+      const result = await api.getSmtpDiagnostic();
+      setSmtpDiag(result);
+    } catch (err) {
+      setSmtpDiag({
+        ok: false,
+        configured: false,
+        host: 'smtp-relay.brevo.com',
+        port: 587,
+        secure: false,
+        from: 'noreply@vexra.wtf',
+        missingVars: [],
+        error: err instanceof Error ? err.message : 'Diagnostic request failed.',
+      });
+    } finally {
+      setSmtpDiagLoading(false);
     }
   };
 
@@ -108,20 +150,68 @@ export function SettingsPanel({ user, onLogout }: Props) {
           </div>
         </div>
 
-        {!user.emailVerified && (
-          <div className="border-t border-white/[0.06] pt-4">
+        <div className="border-t border-white/[0.06] pt-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!user.emailVerified && (
+              <button
+                type="button"
+                disabled={verifySending}
+                onClick={handleResend}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-white hover:bg-white/[0.08] disabled:opacity-50 cursor-pointer"
+              >
+                <Mail className="h-3.5 w-3.5" />
+                {verifySending ? 'Sending...' : 'Send Verification Email'}
+              </button>
+            )}
             <button
               type="button"
-              disabled={verifySending}
-              onClick={handleResend}
-              className="inline-flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-white hover:bg-white/[0.08] disabled:opacity-50"
+              disabled={smtpDiagLoading}
+              onClick={handleRunSmtpDiagnostic}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-[#C4C9D4] hover:bg-white/[0.08] hover:text-white disabled:opacity-50 cursor-pointer"
             >
-              <Mail className="h-3.5 w-3.5" />
-              {verifySending ? 'Sending...' : 'Send Verification Email'}
+              <Activity className="h-3.5 w-3.5" />
+              {smtpDiagLoading ? 'Testing SMTP...' : 'Test SMTP Connection'}
             </button>
-            {verifyMsg && <p className="mt-2 text-xs text-[#C4C9D4]">{verifyMsg}</p>}
           </div>
-        )}
+          {verifyStatus && (
+            <p className={`text-xs ${verifyStatus.type === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>
+              {verifyStatus.text}
+            </p>
+          )}
+          {smtpDiag && (
+            <div
+              className={`rounded-lg border p-3 text-xs ${
+                smtpDiag.ok
+                  ? 'border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-300'
+                  : 'border-rose-500/30 bg-rose-500/[0.06] text-rose-300'
+              }`}
+            >
+              {smtpDiag.ok ? (
+                <p>
+                  SMTP connected: {smtpDiag.host}:{smtpDiag.port} ({smtpDiag.secure ? 'TLS' : 'STARTTLS'}) · Sender:{' '}
+                  {smtpDiag.from}
+                </p>
+              ) : (
+                <div className="space-y-1">
+                  <p className="font-medium">
+                    SMTP connection failed ({smtpDiag.host}:{smtpDiag.port}, sender {smtpDiag.from})
+                  </p>
+                  {smtpDiag.error && <p>{smtpDiag.error}</p>}
+                  {smtpDiag.missingVars.length > 0 && (
+                    <p className="text-amber-300">Missing runtime variables: {smtpDiag.missingVars.join(', ')}</p>
+                  )}
+                  {(smtpDiag.code || smtpDiag.responseCode) && (
+                    <p className="font-mono-tabular text-[11px] opacity-85">
+                      {smtpDiag.code ? `Code: ${smtpDiag.code}` : ''}
+                      {smtpDiag.code && smtpDiag.responseCode ? ' · ' : ''}
+                      {smtpDiag.responseCode ? `SMTP ${smtpDiag.responseCode}` : ''}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Password Update */}

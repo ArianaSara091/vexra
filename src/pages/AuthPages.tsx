@@ -101,6 +101,10 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
     setSuccessMsg('');
     try {
       const res = await api.forgotPassword(email);
+      if (!res.success) {
+        setError(res.error || res.message || 'Unable to send reset email.');
+        return;
+      }
       setSuccessMsg(res.message);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to process reset request.');
