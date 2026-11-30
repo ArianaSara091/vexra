@@ -1646,32 +1646,61 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   });
 
   if (options?.serveFrontend !== false) {
-    const frontendPath = resolveFrontendDistDir();
+    const staticOptions = {
+      index: false as const,
+      fallthrough: true,
+      setHeaders: (res: Response, filePath: string) => {
+        if (filePath.endsWith(`${path.sep}index.html`)) {
+          res.setHeader('Cache-Control', 'no-cache');
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      },
+    };
 
-    if (frontendPath) {
-      app.use(
-        express.static(frontendPath, {
-          index: false,
-          setHeaders: (res, filePath) => {
-            if (filePath.endsWith(`${path.sep}index.html`)) {
-              res.setHeader('Cache-Control', 'no-cache');
-            }
-          },
-        })
-      );
-    }
+    const staticHandlers = new Map<string, express.RequestHandler>();
 
-    // SPA React Router fallback (handles /, /login, /dashboard, /username, /john.doe)
+    app.use((req, res, next) => {
+      if (req.path === '/api' || req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) {
+        next();
+        return;
+      }
+
+      const frontendDistDir = resolveFrontendDistDir();
+      if (!frontendDistDir) {
+        next();
+        return;
+      }
+
+      let handler = staticHandlers.get(frontendDistDir);
+      if (!handler) {
+        handler = express.static(frontendDistDir, staticOptions);
+        staticHandlers.set(frontendDistDir, handler);
+      }
+
+      handler(req, res, next);
+    });
+
+    // SPA fallback: serve index.html strictly for extensionless frontend routes
     app.get('*', (req, res, next) => {
       if (req.path === '/api' || req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) {
         next();
         return;
       }
 
-      const activeDist = frontendPath || resolveFrontendDistDir();
-      const indexFile = activeDist ? path.join(activeDist, 'index.html') : null;
+      if (
+        req.path.startsWith('/assets/') ||
+        req.path.startsWith('/src/assets/') ||
+        path.posix.extname(req.path) !== ''
+      ) {
+        res.status(404).type('text/plain').send('Not Found');
+        return;
+      }
+
+      const frontendDistDir = resolveFrontendDistDir();
+      const indexFile = frontendDistDir ? path.join(frontendDistDir, 'index.html') : null;
       if (!indexFile || !fs.existsSync(indexFile)) {
-        res.status(404).send('Frontend build not found. Upload the dist/ folder alongside dist-backend/server.cjs.');
+        res.status(404).type('text/plain').send('Frontend build not found.');
         return;
       }
 
