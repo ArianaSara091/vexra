@@ -1,0 +1,21 @@
+{
+  "name": "vexra-backend",
+  "private": true,
+  "version": "1.0.0",
+  "main": "dist-backend/server.cjs",
+  "scripts": {
+    "start": "node dist-backend/server.cjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "express-rate-limit": "^8.7.5",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.1",
+    "sql.js": "^1.17.0"
+  }
+}

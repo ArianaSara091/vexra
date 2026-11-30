@@ -7,7 +7,7 @@ import { initDatabase } from './backend/db';
 
 async function startServer() {
   await initDatabase();
-  const app = createBackendApp();
+  const app = createBackendApp({ serveFrontend: false });
   const port = Number(process.env.PORT || 3000);
   const isProd = process.env.NODE_ENV === 'production';
 

@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import fs from 'fs';
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
@@ -301,7 +302,25 @@ function serializeCustomButton(row: CustomButtonRow) {
   };
 }
 
-export function createBackendApp(): express.Express {
+function resolveFrontendDistDir(): string | null {
+  const baseDir = typeof __dirname !== 'undefined' ? __dirname : process.cwd();
+  const candidates = [
+    process.env.FRONTEND_DIST_DIR ? path.resolve(process.cwd(), process.env.FRONTEND_DIST_DIR) : null,
+    path.resolve(process.cwd(), 'dist'),
+    path.resolve(baseDir, '../dist'),
+    path.resolve(baseDir, 'dist'),
+    path.resolve(process.cwd(), '../dist'),
+  ].filter((dir): dir is string => Boolean(dir));
+
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'index.html'))) {
+      return dir;
+    }
+  }
+  return null;
+}
+
+export function createBackendApp(options?: { serveFrontend?: boolean }): express.Express {
   const app = express();
   app.set('trust proxy', 1);
 
@@ -1626,20 +1645,40 @@ export function createBackendApp(): express.Express {
     res.json({ recorded: true });
   });
 
-  // Serve Vite frontend
-  const frontendPath = path.resolve(process.cwd(), 'dist');
+  if (options?.serveFrontend !== false) {
+    const frontendPath = resolveFrontendDistDir();
 
-  app.use(express.static(frontendPath));
-
-  // React Router fallback
-  app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) {
-      next();
-      return;
+    if (frontendPath) {
+      app.use(
+        express.static(frontendPath, {
+          index: false,
+          setHeaders: (res, filePath) => {
+            if (filePath.endsWith(`${path.sep}index.html`)) {
+              res.setHeader('Cache-Control', 'no-cache');
+            }
+          },
+        })
+      );
     }
 
-    res.sendFile(path.join(frontendPath, 'index.html'));
-  });
+    // SPA React Router fallback (handles /, /login, /dashboard, /username, /john.doe)
+    app.get('*', (req, res, next) => {
+      if (req.path === '/api' || req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) {
+        next();
+        return;
+      }
+
+      const activeDist = frontendPath || resolveFrontendDistDir();
+      const indexFile = activeDist ? path.join(activeDist, 'index.html') : null;
+      if (!indexFile || !fs.existsSync(indexFile)) {
+        res.status(404).send('Frontend build not found. Upload the dist/ folder alongside dist-backend/server.cjs.');
+        return;
+      }
+
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(indexFile);
+    });
+  }
 
   return app;
 }

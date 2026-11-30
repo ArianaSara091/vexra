@@ -23,6 +23,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 
 // backend/app.ts
 var import_crypto4 = __toESM(require("crypto"), 1);
+var import_fs3 = __toESM(require("fs"), 1);
 var import_express = __toESM(require("express"), 1);
 var import_cors = __toESM(require("cors"), 1);
 var import_express_rate_limit = __toESM(require("express-rate-limit"), 1);
@@ -1172,7 +1173,23 @@ function serializeCustomButton(row) {
     clicksCount: row.clicks_count
   };
 }
-function createBackendApp() {
+function resolveFrontendDistDir() {
+  const baseDir = typeof __dirname !== "undefined" ? __dirname : process.cwd();
+  const candidates = [
+    process.env.FRONTEND_DIST_DIR ? import_path4.default.resolve(process.cwd(), process.env.FRONTEND_DIST_DIR) : null,
+    import_path4.default.resolve(process.cwd(), "dist"),
+    import_path4.default.resolve(baseDir, "../dist"),
+    import_path4.default.resolve(baseDir, "dist"),
+    import_path4.default.resolve(process.cwd(), "../dist")
+  ].filter((dir) => Boolean(dir));
+  for (const dir of candidates) {
+    if (import_fs3.default.existsSync(import_path4.default.join(dir, "index.html"))) {
+      return dir;
+    }
+  }
+  return null;
+}
+function createBackendApp(options) {
   const app = (0, import_express.default)();
   app.set("trust proxy", 1);
   app.use((_req, res, next) => {
@@ -2171,15 +2188,35 @@ function createBackendApp() {
     })();
     res.json({ recorded: true });
   });
-  const frontendPath = import_path4.default.resolve(process.cwd(), "dist");
-  app.use(import_express.default.static(frontendPath));
-  app.get("*", (req, res, next) => {
-    if (req.path.startsWith("/api/") || req.path.startsWith("/uploads/")) {
-      next();
-      return;
+  if (options?.serveFrontend !== false) {
+    const frontendPath = resolveFrontendDistDir();
+    if (frontendPath) {
+      app.use(
+        import_express.default.static(frontendPath, {
+          index: false,
+          setHeaders: (res, filePath) => {
+            if (filePath.endsWith(`${import_path4.default.sep}index.html`)) {
+              res.setHeader("Cache-Control", "no-cache");
+            }
+          }
+        })
+      );
     }
-    res.sendFile(import_path4.default.join(frontendPath, "index.html"));
-  });
+    app.get("*", (req, res, next) => {
+      if (req.path === "/api" || req.path.startsWith("/api/") || req.path.startsWith("/uploads/")) {
+        next();
+        return;
+      }
+      const activeDist = frontendPath || resolveFrontendDistDir();
+      const indexFile = activeDist ? import_path4.default.join(activeDist, "index.html") : null;
+      if (!indexFile || !import_fs3.default.existsSync(indexFile)) {
+        res.status(404).send("Frontend build not found. Upload the dist/ folder alongside dist-backend/server.cjs.");
+        return;
+      }
+      res.setHeader("Cache-Control", "no-cache");
+      res.sendFile(indexFile);
+    });
+  }
   return app;
 }
 
