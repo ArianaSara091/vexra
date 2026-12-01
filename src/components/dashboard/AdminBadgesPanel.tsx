@@ -614,11 +614,15 @@ export function AdminBadgesPanel({ onBadgesChanged }: Props) {
                           </span>
                           {entry.isAdmin && (
                             <span className="rounded border border-[#168BFF]/40 bg-[#168BFF]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#7DC0FF]">
-                              Admin
+                              {entry.role === 'owner' ? 'Owner' : 'Admin'}
                             </span>
                           )}
                         </div>
-                        <div className="truncate text-xs text-[#6E7787]">{entry.email}</div>
+                        <div className="truncate text-xs text-[#6E7787]">
+                          {entry.role === 'owner' || !entry.email
+                            ? `@${entry.username} · ${entry.role === 'owner' ? 'Owner' : 'Protected account'}`
+                            : entry.email}
+                        </div>
                       </div>
                     </div>
 

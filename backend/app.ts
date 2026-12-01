@@ -105,6 +105,19 @@ function isUserAdmin(row: { email: string; role?: string; is_admin?: number; sta
   return role === 'owner' || role === 'admin';
 }
 
+function isProtectedAdminIdentity(row: {
+  email?: string;
+  role?: string;
+  is_admin?: number;
+  staff_role?: number;
+}): boolean {
+  const emailLower = (row.email || '').trim().toLowerCase();
+  if (emailLower && config.adminEmails.includes(emailLower)) {
+    return true;
+  }
+  return resolveUserRole({ email: emailLower, role: row.role, is_admin: row.is_admin, staff_role: row.staff_role }) === 'owner';
+}
+
 function serializeAuthUser(row: {
   id: string;
   username: string;
@@ -1508,7 +1521,6 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
 
     res.json({
       success: true,
-      emailSent: Boolean(user),
       smtpConfigured: true,
       message: 'If an account matches that email, a password reset link was sent from noreply@vexra.wtf.',
     });
@@ -2775,9 +2787,17 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     }
     const cleanIdent = typeof identifier === 'string' ? identifier.trim().toLowerCase().replace(/^@/, '') : '';
     if (!cleanIdent) return undefined;
-    return db
-      .prepare('SELECT * FROM users WHERE username = ? OR email = ?')
-      .get(cleanIdent, cleanIdent) as UserRow | undefined;
+
+    const byUsername = db.prepare('SELECT * FROM users WHERE username = ?').get(cleanIdent) as UserRow | undefined;
+    if (byUsername) {
+      return byUsername;
+    }
+
+    const byEmail = db.prepare('SELECT * FROM users WHERE email = ?').get(cleanIdent) as UserRow | undefined;
+    if (byEmail && isProtectedAdminIdentity(byEmail)) {
+      return undefined;
+    }
+    return byEmail;
   }
 
   function computePremiumExpiry(duration: unknown): { valid: boolean; label: string; durationDays: number | null; expiresAt: string | null } {
@@ -2882,7 +2902,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       recentUsers: recentUsers.map((u) => ({
         id: u.id,
         username: u.username,
-        email: u.email,
+        ...(isProtectedAdminIdentity(u) ? {} : { email: u.email }),
         displayName: u.display_name,
         avatarUrl: u.avatar_url,
         role: resolveUserRole(u),
@@ -2977,10 +2997,13 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     })();
 
     const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(target.id) as UserRow;
+    const serializedUpdated = serializeAuthUser(updated);
+    const { email: updatedEmail, ...safeUpdatedUser } = serializedUpdated;
     res.json({
       success: true,
       user: {
-        ...serializeAuthUser(updated),
+        ...safeUpdatedUser,
+        ...(isProtectedAdminIdentity(updated) ? {} : { email: updatedEmail }),
         entitlements: serializeEntitlements(updated),
         badges: getAwardedBadgesForUser(target.id),
       },
@@ -3083,7 +3106,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       members: staffRows.map((u) => ({
         id: u.id,
         username: u.username,
-        email: u.email,
+        ...(isProtectedAdminIdentity(u) ? {} : { email: u.email }),
         displayName: u.display_name,
         avatarUrl: u.avatar_url,
         role: resolveUserRole(u),
@@ -3192,7 +3215,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       members: rows.map((u) => ({
         id: u.id,
         username: u.username,
-        email: u.email,
+        ...(isProtectedAdminIdentity(u) ? {} : { email: u.email }),
         displayName: u.display_name,
         avatarUrl: u.avatar_url,
         role: resolveUserRole(u),
@@ -4132,7 +4155,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     if (rawQ) {
       const likePattern = `%${rawQ.replace(/[%_\\]/g, '\\$&')}%`;
       conditions.push(
-        "(LOWER(u.username) LIKE LOWER(?) ESCAPE '\\' OR LOWER(u.email) LIKE LOWER(?) ESCAPE '\\' OR LOWER(COALESCE(p.display_name, '')) LIKE LOWER(?) ESCAPE '\\')"
+        "(LOWER(u.username) LIKE LOWER(?) ESCAPE '\\' OR LOWER(COALESCE(p.display_name, '')) LIKE LOWER(?) ESCAPE '\\' OR (u.role != 'owner' AND LOWER(u.email) LIKE LOWER(?) ESCAPE '\\'))"
       );
       params.push(likePattern, likePattern, likePattern);
     }
@@ -4175,11 +4198,22 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       }
     >;
 
+    const rawQLower = rawQ.toLowerCase();
+    const visibleUsers = rawQLower
+      ? users.filter((u) => {
+          if (!isProtectedAdminIdentity(u)) return true;
+          return (
+            u.username.toLowerCase().includes(rawQLower) ||
+            (u.display_name || '').toLowerCase().includes(rawQLower)
+          );
+        })
+      : users;
+
     res.json({
-      users: users.map((u) => ({
+      users: visibleUsers.map((u) => ({
         id: u.id,
         username: u.username,
-        email: u.email,
+        ...(isProtectedAdminIdentity(u) ? {} : { email: u.email }),
         displayName: u.display_name,
         avatarUrl: u.avatar_url,
         emailVerified: Boolean(u.email_verified),
@@ -4248,9 +4282,10 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       giftedCount = Math.floor(n);
     }
 
+    const resolvedExistingRole = resolveUserRole(existing);
     const nextRole: UserRole =
-      existing.role === 'owner' || existing.role === 'admin'
-        ? existing.role
+      resolvedExistingRole === 'owner' || resolvedExistingRole === 'admin'
+        ? resolvedExistingRole
         : staffRole === 1
           ? 'staff'
           : 'user';
@@ -4319,7 +4354,8 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   app.get('/api/admin/badge-requests', requireAdmin, (_req, res) => {
     const rows = db
       .prepare(
-        `SELECT br.*, u.username, u.email, b.name AS badge_name, b.color AS badge_color, b.award_rule
+        `SELECT br.*, u.username, u.email, u.role, u.is_admin, u.staff_role,
+                b.name AS badge_name, b.color AS badge_color, b.award_rule
          FROM badge_requests br
          JOIN users u ON u.id = br.user_id
          JOIN badges b ON b.id = br.badge_id
@@ -4330,6 +4366,9 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       BadgeRequestRow & {
         username: string;
         email: string;
+        role: string;
+        is_admin: number;
+        staff_role: number;
         badge_name: string;
         badge_color: string;
         award_rule: string;
@@ -4341,7 +4380,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         id: r.id,
         userId: r.user_id,
         username: r.username,
-        email: r.email,
+        ...(isProtectedAdminIdentity(r) ? {} : { email: r.email }),
         badgeId: r.badge_id,
         badgeName: r.badge_name,
         badgeColor: r.badge_color,

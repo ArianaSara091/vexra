@@ -103,7 +103,7 @@ export interface BadgeRequestEntry {
   id: string;
   userId: string;
   username: string;
-  email: string;
+  email?: string;
   badgeId: string;
   badgeName: string;
   badgeColor: string;
@@ -122,7 +122,7 @@ export interface BadgeRequestEntry {
 export interface AdminUserBadgeEntry {
   id: string;
   username: string;
-  email: string;
+  email?: string;
   displayName: string;
   avatarUrl: string;
   emailVerified: boolean;
@@ -169,7 +169,7 @@ export interface AdminOverviewResponse {
   recentUsers: Array<{
     id: string;
     username: string;
-    email: string;
+    email?: string;
     displayName: string;
     avatarUrl: string;
     role: UserRole;
@@ -183,7 +183,7 @@ export interface AdminOverviewResponse {
 export interface AdminStaffMember {
   id: string;
   username: string;
-  email: string;
+  email?: string;
   displayName: string;
   avatarUrl: string;
   role: UserRole;
@@ -196,7 +196,7 @@ export interface AdminStaffMember {
 export interface AdminPremiumMember {
   id: string;
   username: string;
-  email: string;
+  email?: string;
   displayName: string;
   avatarUrl: string;
   role: UserRole;

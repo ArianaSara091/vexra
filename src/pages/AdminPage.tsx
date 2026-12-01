@@ -933,7 +933,11 @@ export function AdminPage({ onNavigate }: Props) {
                                     <span className="ml-2 text-amber-400">Premium</span>
                                   )}
                                 </p>
-                                <p className="mt-0.5 text-[11px] text-[#7D8596] truncate">{u.email}</p>
+                                <p className="mt-0.5 text-[11px] text-[#7D8596] truncate">
+                                  {u.role === 'owner' || !u.email
+                                    ? `${u.displayName} · ${formatRoleLabel(u.role)}`
+                                    : u.email}
+                                </p>
                               </div>
                               <div className="text-right shrink-0">
                                 <p className="text-xs font-medium text-[#C4C9D4]">{formatRoleLabel(u.role)}</p>
@@ -1048,7 +1052,10 @@ export function AdminPage({ onNavigate }: Props) {
                                 )}
                               </div>
                               <p className="text-xs text-[#9EA6B5] truncate">
-                                {entry.email} · {entry.viewsCount.toLocaleString()} views · Joined{' '}
+                                {entry.role === 'owner' || !entry.email
+                                  ? `${formatRoleLabel(entry.role)} (@${entry.username})`
+                                  : entry.email}{' '}
+                                · {entry.viewsCount.toLocaleString()} views · Joined{' '}
                                 {formatDateTime(entry.createdAt)}
                               </p>
                               {entry.accountStatus === 'suspended' && entry.statusReason && (
@@ -1182,7 +1189,10 @@ export function AdminPage({ onNavigate }: Props) {
                               </span>
                             </p>
                             <p className="mt-0.5 text-xs text-[#7D8596]">
-                              {member.email} · {member.staffBadgeAwarded ? 'Staff badge active' : 'Administrative role'}
+                              {member.role === 'owner' || !member.email
+                                ? `@${member.username} · ${formatRoleLabel(member.role)}`
+                                : member.email}{' '}
+                              · {member.staffBadgeAwarded ? 'Staff badge active' : 'Administrative role'}
                             </p>
                           </div>
                           <div className="shrink-0">
@@ -1314,7 +1324,9 @@ export function AdminPage({ onNavigate }: Props) {
                               </span>
                             </p>
                             <p className="mt-0.5 text-xs text-[#7D8596]">
-                              {member.email} · {formatRoleLabel(member.role)}
+                              {member.role === 'owner' || !member.email
+                                ? `@${member.username} · ${formatRoleLabel(member.role)}`
+                                : `${member.email} · ${formatRoleLabel(member.role)}`}
                             </p>
                           </div>
                           <button
