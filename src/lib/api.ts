@@ -3,13 +3,16 @@ import {
   AnalyticsResponse,
   AuthUser,
   AwardedBadge,
+  BadgeCatalogItem,
   BadgeDefinition,
+  BadgeRequestEntry,
   CustomButton,
   DashboardBundle,
   FeaturedProfile,
   ProfileData,
   SocialLink,
   UploadedFileItem,
+  UserEntitlements,
 } from '../types';
 
 const API_BASE = ((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL || '').replace(
@@ -285,10 +288,37 @@ export const api = {
     return request<{ badges: BadgeDefinition[] }>('/api/admin/badges');
   },
 
+  getBadgeCatalog() {
+    return request<{ entitlements: UserEntitlements; badges: BadgeCatalogItem[] }>('/api/badges');
+  },
+
+  triggerBadgeAction(
+    badgeId: string,
+    payload?: {
+      amountEur?: number;
+      recipientUsername?: string;
+      giftProduct?: 'premium' | 'image-host';
+      notes?: string;
+    }
+  ) {
+    return request<{ status: string; actionUrl?: string; message: string }>(
+      `/api/badges/${encodeURIComponent(badgeId)}/action`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      }
+    );
+  },
+
   createBadge(payload: {
     id?: string;
     name: string;
     description: string;
+    requirement?: string;
+    actionLabel?: string;
+    actionUrl?: string;
+    awardRule?: string;
+    awardText?: string;
     svgIcon: string;
     category: string;
     color: string;
@@ -304,6 +334,11 @@ export const api = {
     payload: {
       name: string;
       description: string;
+      requirement?: string;
+      actionLabel?: string;
+      actionUrl?: string;
+      awardRule?: string;
+      awardText?: string;
       svgIcon: string;
       category: string;
       color: string;
@@ -333,6 +368,37 @@ export const api = {
   searchAdminUsers(query: string) {
     const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
     return request<{ users: AdminUserBadgeEntry[] }>(`/api/admin/users${qs}`);
+  },
+
+  updateAdminUserEntitlements(userId: string, payload: Partial<UserEntitlements>) {
+    return request<{
+      userId: string;
+      entitlements: UserEntitlements;
+      newlyAwarded: string[];
+      badges: AwardedBadge[];
+      message: string;
+    }>(`/api/admin/users/${encodeURIComponent(userId)}/entitlements`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getAdminBadgeRequests() {
+    return request<{ requests: BadgeRequestEntry[] }>('/api/admin/badge-requests');
+  },
+
+  confirmBadgeRequest(requestId: string) {
+    return request<{ success: boolean; awardedBadges: string[]; message: string }>(
+      `/api/admin/badge-requests/${encodeURIComponent(requestId)}/confirm`,
+      { method: 'POST' }
+    );
+  },
+
+  rejectBadgeRequest(requestId: string) {
+    return request<{ success: boolean; message: string }>(
+      `/api/admin/badge-requests/${encodeURIComponent(requestId)}/reject`,
+      { method: 'POST' }
+    );
   },
 
   awardBadge(userId: string, badgeId: string) {

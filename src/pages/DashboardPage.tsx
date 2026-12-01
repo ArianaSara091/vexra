@@ -33,12 +33,13 @@ import { SocialLinksPanel } from '../components/dashboard/SocialLinksPanel';
 import { AnalyticsPanel } from '../components/dashboard/AnalyticsPanel';
 import { SettingsPanel } from '../components/dashboard/SettingsPanel';
 import { AdminBadgesPanel } from '../components/dashboard/AdminBadgesPanel';
+import { BadgesCatalogPanel } from '../components/dashboard/BadgesCatalogPanel';
 
 interface Props {
   onNavigate: (path: string) => void;
 }
 
-const BASE_TABS = [
+const TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
   { id: 'editor', label: 'Profile Editor', icon: UserCog, preview: true },
   { id: 'appearance', label: 'Appearance', icon: Palette, preview: true },
@@ -48,21 +49,16 @@ const BASE_TABS = [
   { id: 'fonts', label: 'Fonts', icon: Type, preview: true },
   { id: 'links', label: 'Social Links', icon: Link2, preview: true },
   { id: 'analytics', label: 'Analytics', icon: BarChart3, preview: false },
+  { id: 'badges', label: 'Badges', icon: Award, preview: false },
   { id: 'settings', label: 'Settings', icon: Settings, preview: false },
 ] as const;
 
-const ADMIN_BADGES_TAB = {
-  id: 'badges',
-  label: 'Badges',
-  icon: Award,
-  preview: false,
-} as const;
-
-type TabId = (typeof BASE_TABS)[number]['id'] | 'badges';
+type TabId = (typeof TABS)[number]['id'];
 
 export function DashboardPage({ onNavigate }: Props) {
   const { user, logout, setUserDirect } = useAuth();
   const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [badgesView, setBadgesView] = useState<'catalog' | 'admin'>('catalog');
   const [profile, setProfile] = useState<ProfileConfig | null>(null);
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
   const [customButtons, setCustomButtons] = useState<CustomButton[]>([]);
@@ -108,12 +104,7 @@ export function DashboardPage({ onNavigate }: Props) {
     loadDashboard();
   }, [loadDashboard]);
 
-  const visibleTabs = useMemo(() => {
-    if (user?.isAdmin) {
-      return [...BASE_TABS.slice(0, 9), ADMIN_BADGES_TAB, BASE_TABS[9]];
-    }
-    return [...BASE_TABS];
-  }, [user?.isAdmin]);
+  const visibleTabs = useMemo(() => [...TABS], []);
 
   const handleProfilePatch = (patch: Partial<ProfileConfig>) => {
     setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -314,8 +305,40 @@ export function DashboardPage({ onNavigate }: Props) {
                 />
               )}
               {activeTab === 'analytics' && <AnalyticsPanel />}
-              {activeTab === 'badges' && user.isAdmin && (
-                <AdminBadgesPanel onBadgesChanged={() => loadDashboard(true)} />
+              {activeTab === 'badges' && (
+                <div className="space-y-6">
+                  {user.isAdmin && (
+                    <div className="inline-flex rounded-xl border border-white/10 bg-[#0F1116] p-1">
+                      <button
+                        type="button"
+                        onClick={() => setBadgesView('catalog')}
+                        className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                          badgesView === 'catalog'
+                            ? 'bg-[#168BFF] text-white'
+                            : 'text-[#9EA6B5] hover:text-white'
+                        }`}
+                      >
+                        Available Badges
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBadgesView('admin')}
+                        className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                          badgesView === 'admin'
+                            ? 'bg-[#168BFF] text-white'
+                            : 'text-[#9EA6B5] hover:text-white'
+                        }`}
+                      >
+                        Admin Management
+                      </button>
+                    </div>
+                  )}
+                  {user.isAdmin && badgesView === 'admin' ? (
+                    <AdminBadgesPanel onBadgesChanged={() => loadDashboard(true)} />
+                  ) : (
+                    <BadgesCatalogPanel onBadgesChanged={() => loadDashboard(true)} />
+                  )}
+                </div>
               )}
               {activeTab === 'settings' && (
                 <SettingsPanel
@@ -325,6 +348,7 @@ export function DashboardPage({ onNavigate }: Props) {
                     setUserDirect(claimedUser);
                     setCanClaimFirstAdmin(false);
                     setActiveTab('badges');
+                    setBadgesView('admin');
                   }}
                   onLogout={handleLogout}
                 />

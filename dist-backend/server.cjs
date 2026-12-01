@@ -75,6 +75,8 @@ var config = {
     return getSmtpConfig();
   },
   adminEmails: (process.env.ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),
+  discordInviteUrl: cleanEnv(process.env.DISCORD_INVITE_URL) || "https://discord.gg/vexra",
+  paymentWebhookSecret: cleanEnv(process.env.PAYMENT_WEBHOOK_SECRET),
   allowedOrigins: Array.from(
     new Set(
       [
@@ -271,6 +273,13 @@ var SCHEMA_SQL = `
     password_hash TEXT NOT NULL,
     email_verified INTEGER NOT NULL DEFAULT 0,
     is_admin INTEGER NOT NULL DEFAULT 0,
+    staff_role INTEGER NOT NULL DEFAULT 0,
+    helper_eligible INTEGER NOT NULL DEFAULT 0,
+    has_premium INTEGER NOT NULL DEFAULT 0,
+    creator_verified INTEGER NOT NULL DEFAULT 0,
+    donated_eur REAL NOT NULL DEFAULT 0,
+    gifted_count INTEGER NOT NULL DEFAULT 0,
+    has_image_host INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
@@ -388,9 +397,15 @@ var SCHEMA_SQL = `
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
+    requirement TEXT NOT NULL DEFAULT '',
+    action_label TEXT NOT NULL DEFAULT '',
+    action_url TEXT NOT NULL DEFAULT '',
+    award_rule TEXT NOT NULL DEFAULT 'manual',
+    award_text TEXT NOT NULL DEFAULT '',
     svg_icon TEXT NOT NULL,
     category TEXT NOT NULL DEFAULT 'general',
     color TEXT NOT NULL DEFAULT '#168BFF',
+    sort_order INTEGER NOT NULL DEFAULT 100,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
@@ -406,6 +421,24 @@ var SCHEMA_SQL = `
     FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS badge_requests (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    badge_id TEXT NOT NULL,
+    request_type TEXT NOT NULL,
+    amount_eur REAL NOT NULL DEFAULT 0,
+    recipient_username TEXT NOT NULL DEFAULT '',
+    gift_product TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'rejected')),
+    reviewed_by TEXT NOT NULL DEFAULT '',
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
+  );
+
   CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
   CREATE INDEX IF NOT EXISTS idx_email_tokens_user_id ON email_tokens(user_id);
   CREATE INDEX IF NOT EXISTS idx_social_links_user_id ON social_links(user_id, sort_order);
@@ -415,7 +448,109 @@ var SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_badges_category ON badges(category);
   CREATE INDEX IF NOT EXISTS idx_user_badges_user ON user_badges(user_id, awarded_at);
   CREATE INDEX IF NOT EXISTS idx_user_badges_badge ON user_badges(badge_id);
+  CREATE INDEX IF NOT EXISTS idx_badge_requests_user ON badge_requests(user_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_badge_requests_status ON badge_requests(status, created_at);
 `;
+var OFFICIAL_BADGES_SEED = [
+  {
+    id: "staff",
+    name: "Staff",
+    description: "Be a part of the Vexra staff team.",
+    requirement: "Be an active member of the Vexra staff team.",
+    action_label: "",
+    action_url: "",
+    award_rule: "staff_role",
+    award_text: "Automatically when assigned the Staff role.",
+    category: "staff",
+    color: "#168BFF",
+    sort_order: 1,
+    svg_icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#168BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>'
+  },
+  {
+    id: "helper",
+    name: "Helper",
+    description: "Be active and help users in the community.",
+    requirement: "Actively help and support members of the Vexra community.",
+    action_label: "Join Discord",
+    action_url: config.discordInviteUrl,
+    award_rule: "helper_eligibility",
+    award_text: "Automatically after eligibility is verified.",
+    category: "community",
+    color: "#34D399",
+    sort_order: 2,
+    svg_icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>'
+  },
+  {
+    id: "premium",
+    name: "Premium",
+    description: "Purchase the Premium package.",
+    requirement: "Successfully purchase a Premium subscription.",
+    action_label: "Purchase",
+    action_url: "",
+    award_rule: "premium_purchase",
+    award_text: "Automatically after payment confirmation.",
+    category: "supporter",
+    color: "#FBBF24",
+    sort_order: 3,
+    svg_icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>'
+  },
+  {
+    id: "verified",
+    name: "Verified",
+    description: "Purchase or be a recognized content creator.",
+    requirement: "Be approved as a recognized content creator or meet the configured verification requirements.",
+    action_label: "Unlock",
+    action_url: "",
+    award_rule: "verified_approval",
+    award_text: "Automatically after verification approval.",
+    category: "verified",
+    color: "#38BDF8",
+    sort_order: 4,
+    svg_icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></svg>'
+  },
+  {
+    id: "donor",
+    name: "Donor",
+    description: "Donate at least \u20AC10 to Vexra.",
+    requirement: "Make confirmed donations totaling at least \u20AC10.",
+    action_label: "Donate",
+    action_url: "",
+    award_rule: "donor_threshold",
+    award_text: "Automatically after donation confirmation.",
+    category: "supporter",
+    color: "#FB7185",
+    sort_order: 5,
+    svg_icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FB7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>'
+  },
+  {
+    id: "gifter",
+    name: "Gifter",
+    description: "Gift a Vexra product to another user.",
+    requirement: "Successfully purchase and send a gift to another user.",
+    action_label: "Gift",
+    action_url: "",
+    award_rule: "gift_confirmation",
+    award_text: "Automatically after gift confirmation.",
+    category: "community",
+    color: "#A78BFA",
+    sort_order: 6,
+    svg_icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>'
+  },
+  {
+    id: "image-host",
+    name: "Image Host",
+    description: "Purchase the Image Host.",
+    requirement: "Successfully purchase the Image Host package.",
+    action_label: "Purchase",
+    action_url: "",
+    award_rule: "image_host_purchase",
+    award_text: "Automatically after payment confirmation.",
+    category: "supporter",
+    color: "#F97316",
+    sort_order: 7,
+    svg_icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>'
+  }
+];
 function initDatabase() {
   if (rawDb) return Promise.resolve();
   if (initPromise) return initPromise;
@@ -448,13 +583,68 @@ function initDatabase() {
     rawDb.exec("PRAGMA foreign_keys = ON;");
     rawDb.exec("PRAGMA journal_mode = DELETE;");
     rawDb.exec(SCHEMA_SQL);
-    const userColsResult = rawDb.exec("PRAGMA table_info(users);");
-    const userColNames = new Set(
-      (userColsResult[0]?.values || []).map((row) => String(row[1] || "").toLowerCase())
+    const ensureColumns = (table, cols) => {
+      const info = rawDb.exec(`PRAGMA table_info(${table});`);
+      const existing = new Set(
+        (info[0]?.values || []).map((row) => String(row[1] || "").toLowerCase())
+      );
+      for (const [colName, ddl] of cols) {
+        if (!existing.has(colName.toLowerCase())) {
+          rawDb.exec(`ALTER TABLE ${table} ADD COLUMN ${colName} ${ddl};`);
+          needsInitialPersist = true;
+        }
+      }
+    };
+    ensureColumns("users", [
+      ["is_admin", "INTEGER NOT NULL DEFAULT 0"],
+      ["staff_role", "INTEGER NOT NULL DEFAULT 0"],
+      ["helper_eligible", "INTEGER NOT NULL DEFAULT 0"],
+      ["has_premium", "INTEGER NOT NULL DEFAULT 0"],
+      ["creator_verified", "INTEGER NOT NULL DEFAULT 0"],
+      ["donated_eur", "REAL NOT NULL DEFAULT 0"],
+      ["gifted_count", "INTEGER NOT NULL DEFAULT 0"],
+      ["has_image_host", "INTEGER NOT NULL DEFAULT 0"]
+    ]);
+    ensureColumns("badges", [
+      ["requirement", "TEXT NOT NULL DEFAULT ''"],
+      ["action_label", "TEXT NOT NULL DEFAULT ''"],
+      ["action_url", "TEXT NOT NULL DEFAULT ''"],
+      ["award_rule", "TEXT NOT NULL DEFAULT 'manual'"],
+      ["award_text", "TEXT NOT NULL DEFAULT ''"],
+      ["sort_order", "INTEGER NOT NULL DEFAULT 100"]
+    ]);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const seedStmt = rawDb.prepare(
+      `INSERT OR IGNORE INTO badges
+       (id, name, description, requirement, action_label, action_url, award_rule, award_text, svg_icon, category, color, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
-    if (!userColNames.has("is_admin")) {
-      rawDb.exec("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;");
-      needsInitialPersist = true;
+    try {
+      for (const b of OFFICIAL_BADGES_SEED) {
+        seedStmt.bind([
+          b.id,
+          b.name,
+          b.description,
+          b.requirement,
+          b.action_label,
+          b.action_url,
+          b.award_rule,
+          b.award_text,
+          b.svg_icon,
+          b.category,
+          b.color,
+          b.sort_order,
+          now,
+          now
+        ]);
+        seedStmt.step();
+        seedStmt.reset();
+        if (rawDb.getRowsModified() > 0) {
+          needsInitialPersist = true;
+        }
+      }
+    } finally {
+      seedStmt.free();
     }
     if (needsInitialPersist) {
       persistToDisk();
@@ -1067,6 +1257,16 @@ var ALLOWED_BADGE_CATEGORIES = /* @__PURE__ */ new Set([
   "creator",
   "achievement"
 ]);
+var ALLOWED_AWARD_RULES = /* @__PURE__ */ new Set([
+  "manual",
+  "staff_role",
+  "helper_eligibility",
+  "premium_purchase",
+  "verified_approval",
+  "donor_threshold",
+  "gift_confirmation",
+  "image_host_purchase"
+]);
 var svgUploadMiddleware = (0, import_multer2.default)({
   storage: import_multer2.default.memoryStorage(),
   limits: { fileSize: 128 * 1024 },
@@ -1300,13 +1500,20 @@ function serializeCustomButton(row) {
   };
 }
 function serializeBadge(row) {
+  const effectiveActionUrl = row.award_rule === "helper_eligibility" && !row.action_url ? config.discordInviteUrl : row.action_url || "";
   return {
     id: row.id,
     name: row.name,
     description: row.description,
+    requirement: row.requirement || "",
+    actionLabel: row.action_label || "",
+    actionUrl: effectiveActionUrl,
+    awardRule: row.award_rule || "manual",
+    awardText: row.award_text || "",
     svgIcon: row.svg_icon,
     category: row.category,
     color: row.color,
+    sortOrder: row.sort_order ?? 100,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     ...typeof row.awarded_count === "number" ? { awardedCount: row.awarded_count } : {}
@@ -1314,22 +1521,82 @@ function serializeBadge(row) {
 }
 function getAwardedBadgesForUser(userId) {
   const rows = db.prepare(
-    `SELECT b.id, b.name, b.description, b.svg_icon, b.category, b.color, b.created_at, b.updated_at, ub.awarded_at
+    `SELECT b.id, b.name, b.description, b.requirement, b.action_label, b.action_url,
+              b.award_rule, b.award_text, b.svg_icon, b.category, b.color, b.sort_order,
+              b.created_at, b.updated_at, ub.awarded_at
        FROM user_badges ub
        JOIN badges b ON b.id = ub.badge_id
        WHERE ub.user_id = ?
-       ORDER BY ub.awarded_at DESC, b.name ASC`
+       ORDER BY b.sort_order ASC, ub.awarded_at DESC, b.name ASC`
   ).all(userId);
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
     description: row.description,
+    requirement: row.requirement || "",
+    actionLabel: row.action_label || "",
+    actionUrl: row.action_url || "",
+    awardRule: row.award_rule || "manual",
+    awardText: row.award_text || "",
     svgIcon: row.svg_icon,
     category: row.category,
     color: row.color,
     createdAt: row.created_at,
     awardedAt: row.awarded_at
   }));
+}
+function serializeEntitlements(row) {
+  return {
+    staffRole: Boolean(row.staff_role),
+    helperEligible: Boolean(row.helper_eligible),
+    hasPremium: Boolean(row.has_premium),
+    creatorVerified: Boolean(row.creator_verified),
+    donatedEur: Number(row.donated_eur || 0),
+    giftedCount: Number(row.gifted_count || 0),
+    hasImageHost: Boolean(row.has_image_host)
+  };
+}
+function doesUserQualifyForRule(rule, ent) {
+  switch (rule) {
+    case "staff_role":
+      return ent.staffRole;
+    case "helper_eligibility":
+      return ent.helperEligible;
+    case "premium_purchase":
+      return ent.hasPremium;
+    case "verified_approval":
+      return ent.creatorVerified;
+    case "donor_threshold":
+      return ent.donatedEur >= 10;
+    case "gift_confirmation":
+      return ent.giftedCount >= 1;
+    case "image_host_purchase":
+      return ent.hasImageHost;
+    default:
+      return false;
+  }
+}
+function syncAutomaticBadgesForUser(userId, awardedBy = "system") {
+  const userRow = db.prepare(
+    `SELECT id, staff_role, helper_eligible, has_premium, creator_verified, donated_eur, gifted_count, has_image_host
+       FROM users WHERE id = ?`
+  ).get(userId);
+  if (!userRow) return [];
+  const ent = serializeEntitlements(userRow);
+  const badges = db.prepare("SELECT id, award_rule FROM badges").all();
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const newlyAwarded = [];
+  for (const badge of badges) {
+    if (!doesUserQualifyForRule(badge.award_rule, ent)) continue;
+    const res = db.prepare(
+      `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at)
+         VALUES (?, ?, ?, ?, ?)`
+    ).run(import_crypto4.default.randomUUID(), userId, badge.id, awardedBy, now);
+    if (res.changes > 0) {
+      newlyAwarded.push(badge.id);
+    }
+  }
+  return newlyAwarded;
 }
 function resolveFrontendDistDir() {
   const baseDir = typeof __dirname !== "undefined" ? __dirname : process.cwd();
@@ -2223,6 +2490,318 @@ function createBackendApp(options) {
       badges
     });
   });
+  app.get("/api/badges", requireAuth, (req, res) => {
+    const userId = req.authUser.id;
+    const userRow = db.prepare(
+      `SELECT staff_role, helper_eligible, has_premium, creator_verified, donated_eur, gifted_count, has_image_host
+         FROM users WHERE id = ?`
+    ).get(userId);
+    const allBadges = db.prepare("SELECT * FROM badges ORDER BY sort_order ASC, created_at ASC").all();
+    const earnedRows = db.prepare("SELECT badge_id, awarded_at FROM user_badges WHERE user_id = ?").all(userId);
+    const earnedMap = new Map(earnedRows.map((r) => [r.badge_id, r.awarded_at]));
+    const reqRows = db.prepare(
+      `SELECT badge_id, status, amount_eur, recipient_username, gift_product, updated_at
+         FROM badge_requests
+         WHERE user_id = ?
+         ORDER BY created_at DESC`
+    ).all(userId);
+    const latestRequestByBadge = /* @__PURE__ */ new Map();
+    for (const r of reqRows) {
+      if (!latestRequestByBadge.has(r.badge_id)) {
+        latestRequestByBadge.set(r.badge_id, {
+          status: r.status,
+          amountEur: Number(r.amount_eur || 0),
+          recipientUsername: r.recipient_username,
+          giftProduct: r.gift_product,
+          updatedAt: r.updated_at
+        });
+      }
+    }
+    res.json({
+      entitlements: serializeEntitlements(userRow || {}),
+      badges: allBadges.map((b) => {
+        const awardedAt = earnedMap.get(b.id) || null;
+        const latestReq = latestRequestByBadge.get(b.id);
+        return {
+          ...serializeBadge(b),
+          earned: Boolean(awardedAt),
+          awardedAt,
+          requestStatus: awardedAt ? "confirmed" : latestReq?.status || "none",
+          latestRequest: latestReq || null
+        };
+      })
+    });
+  });
+  app.post("/api/badges/:id/action", authLimiter, requireAuth, (req, res) => {
+    const idCheck = validateBadgeId(req.params.id);
+    if (!idCheck.valid) {
+      res.status(400).json({ error: "Invalid badge identifier." });
+      return;
+    }
+    const badge = db.prepare("SELECT * FROM badges WHERE id = ?").get(idCheck.normalized);
+    if (!badge) {
+      res.status(404).json({ error: "Badge not found." });
+      return;
+    }
+    if (!badge.action_label) {
+      res.status(400).json({
+        error: `The ${badge.name} badge cannot be requested manually. ${badge.award_text || "Assigned automatically by role."}`
+      });
+      return;
+    }
+    const userId = req.authUser.id;
+    const alreadyEarned = db.prepare("SELECT id FROM user_badges WHERE user_id = ? AND badge_id = ?").get(userId, badge.id);
+    if (alreadyEarned && badge.award_rule !== "donor_threshold" && badge.award_rule !== "gift_confirmation") {
+      res.status(409).json({ error: `You have already unlocked the ${badge.name} badge.` });
+      return;
+    }
+    const existingPending = db.prepare("SELECT id FROM badge_requests WHERE user_id = ? AND badge_id = ? AND status = 'pending'").get(userId, badge.id);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 300) : "";
+    if (badge.award_rule === "helper_eligibility") {
+      const actionUrl = badge.action_url || config.discordInviteUrl;
+      if (!existingPending) {
+        db.prepare(
+          `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
+           VALUES (?, ?, ?, 'helper_eligibility', ?, 'pending', ?, ?)`
+        ).run(import_crypto4.default.randomUUID(), userId, badge.id, notes, now, now);
+      }
+      res.json({
+        status: "pending",
+        actionUrl,
+        message: "Your Helper eligibility check has been submitted. The Helper badge will be awarded automatically once verified."
+      });
+      return;
+    }
+    if (badge.award_rule === "premium_purchase") {
+      if (existingPending) {
+        res.json({
+          status: "pending",
+          message: "Your Premium subscription payment is awaiting confirmation. The Premium badge will be awarded automatically once confirmed."
+        });
+        return;
+      }
+      db.prepare(
+        `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
+         VALUES (?, ?, ?, 'premium_purchase', ?, 'pending', ?, ?)`
+      ).run(import_crypto4.default.randomUUID(), userId, badge.id, notes, now, now);
+      res.status(201).json({
+        status: "pending",
+        message: "Premium purchase initiated and awaiting payment confirmation. The Premium badge will be awarded automatically after confirmation."
+      });
+      return;
+    }
+    if (badge.award_rule === "image_host_purchase") {
+      if (existingPending) {
+        res.json({
+          status: "pending",
+          message: "Your Image Host package payment is awaiting confirmation. The Image Host badge will be awarded automatically once confirmed."
+        });
+        return;
+      }
+      db.prepare(
+        `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
+         VALUES (?, ?, ?, 'image_host_purchase', ?, 'pending', ?, ?)`
+      ).run(import_crypto4.default.randomUUID(), userId, badge.id, notes, now, now);
+      res.status(201).json({
+        status: "pending",
+        message: "Image Host purchase initiated and awaiting payment confirmation. The Image Host badge will be awarded automatically after confirmation."
+      });
+      return;
+    }
+    if (badge.award_rule === "verified_approval") {
+      if (existingPending) {
+        res.json({
+          status: "pending",
+          message: "Your verification request is already pending review. The Verified badge will be awarded automatically after approval."
+        });
+        return;
+      }
+      db.prepare(
+        `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
+         VALUES (?, ?, ?, 'verified_approval', ?, 'pending', ?, ?)`
+      ).run(import_crypto4.default.randomUUID(), userId, badge.id, notes, now, now);
+      res.status(201).json({
+        status: "pending",
+        message: "Verification request submitted. The Verified badge will be awarded automatically after verification approval."
+      });
+      return;
+    }
+    if (badge.award_rule === "donor_threshold") {
+      const rawAmount = req.body?.amountEur !== void 0 ? Number(req.body.amountEur) : 10;
+      if (!Number.isFinite(rawAmount) || rawAmount < 1 || rawAmount > 1e4) {
+        res.status(400).json({ error: "Please enter a valid donation amount between \u20AC1 and \u20AC10,000." });
+        return;
+      }
+      const amountEur = Math.round(rawAmount * 100) / 100;
+      db.prepare(
+        `INSERT INTO badge_requests (id, user_id, badge_id, request_type, amount_eur, notes, status, created_at, updated_at)
+         VALUES (?, ?, ?, 'donor_threshold', ?, ?, 'pending', ?, ?)`
+      ).run(import_crypto4.default.randomUUID(), userId, badge.id, amountEur, notes, now, now);
+      res.status(201).json({
+        status: "pending",
+        message: `Donation of \u20AC${amountEur.toFixed(2)} recorded and awaiting confirmation. The Donor badge is awarded automatically once confirmed donations total at least \u20AC10.`
+      });
+      return;
+    }
+    if (badge.award_rule === "gift_confirmation") {
+      const recipientCheck = validateUsername(req.body?.recipientUsername);
+      if (!recipientCheck.valid) {
+        res.status(400).json({ error: "Please enter a valid recipient username." });
+        return;
+      }
+      if (recipientCheck.normalized === req.authUser.username.toLowerCase()) {
+        res.status(400).json({ error: "Please enter another user account to send a gift." });
+        return;
+      }
+      const recipient = db.prepare("SELECT id, username FROM users WHERE username = ?").get(recipientCheck.normalized);
+      if (!recipient) {
+        res.status(404).json({ error: `User @${recipientCheck.normalized} was not found.` });
+        return;
+      }
+      const rawProduct = typeof req.body?.giftProduct === "string" ? req.body.giftProduct.trim().toLowerCase() : "premium";
+      const giftProduct = rawProduct === "image-host" ? "image-host" : "premium";
+      db.prepare(
+        `INSERT INTO badge_requests (id, user_id, badge_id, request_type, recipient_username, gift_product, notes, status, created_at, updated_at)
+         VALUES (?, ?, ?, 'gift_confirmation', ?, ?, ?, 'pending', ?, ?)`
+      ).run(import_crypto4.default.randomUUID(), userId, badge.id, recipient.username, giftProduct, notes, now, now);
+      res.status(201).json({
+        status: "pending",
+        message: `Gift order for @${recipient.username} recorded and awaiting confirmation. The Gifter badge will be awarded automatically after gift confirmation.`
+      });
+      return;
+    }
+    if (existingPending) {
+      res.json({
+        status: "pending",
+        message: `Your request for ${badge.name} is already pending review.`
+      });
+      return;
+    }
+    db.prepare(
+      `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
+       VALUES (?, ?, ?, 'manual', ?, 'pending', ?, ?)`
+    ).run(import_crypto4.default.randomUUID(), userId, badge.id, notes, now, now);
+    res.status(201).json({
+      status: "pending",
+      message: `Request submitted for ${badge.name}.`
+    });
+  });
+  app.post("/api/webhooks/payment", (req, res) => {
+    const secret = config.paymentWebhookSecret;
+    if (!secret) {
+      res.status(503).json({ error: "Payment webhook secret is not configured." });
+      return;
+    }
+    const provided = String(req.get("x-webhook-secret") || "");
+    const expectedBuf = Buffer.from(secret);
+    const providedBuf = Buffer.from(provided);
+    if (expectedBuf.length !== providedBuf.length || !import_crypto4.default.timingSafeEqual(expectedBuf, providedBuf)) {
+      res.status(401).json({ error: "Invalid webhook signature." });
+      return;
+    }
+    const { requestId, userId, eventType, amountEur, recipientUsername, giftProduct } = req.body ?? {};
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    let targetUserId = typeof userId === "string" ? userId.trim() : "";
+    let awarded = [];
+    try {
+      db.transaction(() => {
+        if (typeof requestId === "string" && requestId.trim()) {
+          const reqRow = db.prepare("SELECT * FROM badge_requests WHERE id = ?").get(requestId.trim());
+          if (!reqRow) {
+            throw new Error("Request not found.");
+          }
+          if (reqRow.status === "confirmed") {
+            targetUserId = reqRow.user_id;
+            return;
+          }
+          targetUserId = reqRow.user_id;
+          db.prepare(
+            "UPDATE badge_requests SET status = 'confirmed', reviewed_by = 'webhook', reviewed_at = ?, updated_at = ? WHERE id = ?"
+          ).run(now, now, reqRow.id);
+          if (reqRow.request_type === "premium_purchase") {
+            db.prepare("UPDATE users SET has_premium = 1, updated_at = ? WHERE id = ?").run(now, reqRow.user_id);
+          } else if (reqRow.request_type === "image_host_purchase") {
+            db.prepare("UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?").run(now, reqRow.user_id);
+          } else if (reqRow.request_type === "donor_threshold") {
+            db.prepare("UPDATE users SET donated_eur = donated_eur + ?, updated_at = ? WHERE id = ?").run(
+              Number(reqRow.amount_eur || 0),
+              now,
+              reqRow.user_id
+            );
+          } else if (reqRow.request_type === "gift_confirmation") {
+            db.prepare("UPDATE users SET gifted_count = gifted_count + 1, updated_at = ? WHERE id = ?").run(
+              now,
+              reqRow.user_id
+            );
+            if (reqRow.recipient_username) {
+              const rec = db.prepare("SELECT id FROM users WHERE username = ?").get(reqRow.recipient_username);
+              if (rec) {
+                if (reqRow.gift_product === "image-host") {
+                  db.prepare("UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?").run(now, rec.id);
+                } else {
+                  db.prepare("UPDATE users SET has_premium = 1, updated_at = ? WHERE id = ?").run(now, rec.id);
+                }
+                syncAutomaticBadgesForUser(rec.id, "webhook");
+              }
+            }
+          } else if (reqRow.request_type === "verified_approval") {
+            db.prepare("UPDATE users SET creator_verified = 1, updated_at = ? WHERE id = ?").run(now, reqRow.user_id);
+          } else if (reqRow.request_type === "helper_eligibility") {
+            db.prepare("UPDATE users SET helper_eligible = 1, updated_at = ? WHERE id = ?").run(now, reqRow.user_id);
+          }
+          awarded = syncAutomaticBadgesForUser(reqRow.user_id, "webhook");
+          return;
+        }
+        if (!targetUserId) {
+          throw new Error("userId or requestId is required.");
+        }
+        const userExists = db.prepare("SELECT id FROM users WHERE id = ?").get(targetUserId);
+        if (!userExists) {
+          throw new Error("Target user not found.");
+        }
+        if (eventType === "premium") {
+          db.prepare("UPDATE users SET has_premium = 1, updated_at = ? WHERE id = ?").run(now, targetUserId);
+        } else if (eventType === "image_host") {
+          db.prepare("UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?").run(now, targetUserId);
+        } else if (eventType === "verified") {
+          db.prepare("UPDATE users SET creator_verified = 1, updated_at = ? WHERE id = ?").run(now, targetUserId);
+        } else if (eventType === "helper") {
+          db.prepare("UPDATE users SET helper_eligible = 1, updated_at = ? WHERE id = ?").run(now, targetUserId);
+        } else if (eventType === "donation") {
+          const amt = Number(amountEur || 0);
+          if (!Number.isFinite(amt) || amt <= 0) throw new Error("Valid positive amountEur is required.");
+          db.prepare("UPDATE users SET donated_eur = donated_eur + ?, updated_at = ? WHERE id = ?").run(
+            amt,
+            now,
+            targetUserId
+          );
+        } else if (eventType === "gift") {
+          db.prepare("UPDATE users SET gifted_count = gifted_count + 1, updated_at = ? WHERE id = ?").run(
+            now,
+            targetUserId
+          );
+          if (typeof recipientUsername === "string" && recipientUsername.trim()) {
+            const rec = db.prepare("SELECT id FROM users WHERE username = ?").get(recipientUsername.trim().toLowerCase());
+            if (rec) {
+              if (giftProduct === "image-host") {
+                db.prepare("UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?").run(now, rec.id);
+              } else {
+                db.prepare("UPDATE users SET has_premium = 1, updated_at = ? WHERE id = ?").run(now, rec.id);
+              }
+              syncAutomaticBadgesForUser(rec.id, "webhook");
+            }
+          }
+        } else {
+          throw new Error("Unsupported eventType.");
+        }
+        awarded = syncAutomaticBadgesForUser(targetUserId, "webhook");
+      })();
+      res.json({ success: true, awardedBadges: awarded });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : "Unable to process payment webhook." });
+    }
+  });
   app.get("/api/admin/status", requireAuth, (req, res) => {
     const adminCountRow = db.prepare("SELECT COUNT(*) AS count FROM users WHERE is_admin = 1").get();
     const canClaimFirstAdmin = !req.authUser.isAdmin && adminCountRow.count === 0 && config.adminEmails.length === 0;
@@ -2289,7 +2868,7 @@ function createBackendApp(options) {
          FROM badges b
          LEFT JOIN user_badges ub ON ub.badge_id = b.id
          GROUP BY b.id
-         ORDER BY b.created_at DESC, b.name ASC`
+         ORDER BY b.sort_order ASC, b.created_at ASC, b.name ASC`
     ).all();
     res.json({
       badges: rows.map(serializeBadge)
@@ -2319,14 +2898,39 @@ function createBackendApp(options) {
       return;
     }
     const description = typeof body.description === "string" ? body.description.trim().slice(0, 240) : "";
+    const requirement = typeof body.requirement === "string" ? body.requirement.trim().slice(0, 240) : "";
+    const actionLabel = typeof body.actionLabel === "string" ? body.actionLabel.trim().slice(0, 32) : "";
+    const rawActionUrl = body.actionUrl !== void 0 ? sanitizeUrl(body.actionUrl, true) : "";
+    if (rawActionUrl === null) {
+      res.status(400).json({ error: "Action URL must use https:// or http://." });
+      return;
+    }
+    const rawRule = typeof body.awardRule === "string" ? body.awardRule.trim() : "manual";
+    const awardRule = ALLOWED_AWARD_RULES.has(rawRule) ? rawRule : "manual";
+    const awardText = typeof body.awardText === "string" ? body.awardText.trim().slice(0, 160) : "";
     const rawCat = typeof body.category === "string" ? body.category.trim().toLowerCase() : "general";
     const category = ALLOWED_BADGE_CATEGORIES.has(rawCat) ? rawCat : "general";
     const color = typeof body.color === "string" && /^#[0-9a-fA-F]{6}$/.test(body.color.trim()) ? body.color.trim().toUpperCase() : "#168BFF";
     const now = (/* @__PURE__ */ new Date()).toISOString();
     db.prepare(
-      `INSERT INTO badges (id, name, description, svg_icon, category, color, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(idCheck.normalized, name, description, svgCheck.svg, category, color, now, now);
+      `INSERT INTO badges
+       (id, name, description, requirement, action_label, action_url, award_rule, award_text, svg_icon, category, color, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 100, ?, ?)`
+    ).run(
+      idCheck.normalized,
+      name,
+      description,
+      requirement,
+      actionLabel,
+      rawActionUrl,
+      awardRule,
+      awardText,
+      svgCheck.svg,
+      category,
+      color,
+      now,
+      now
+    );
     const created = db.prepare("SELECT * FROM badges WHERE id = ?").get(idCheck.normalized);
     res.status(201).json({
       badge: serializeBadge({ ...created, awarded_count: 0 })
@@ -2359,14 +2963,38 @@ function createBackendApp(options) {
       svgIcon = svgCheck.svg;
     }
     const description = typeof body.description === "string" ? body.description.trim().slice(0, 240) : existing.description;
+    const requirement = typeof body.requirement === "string" ? body.requirement.trim().slice(0, 240) : existing.requirement;
+    const actionLabel = typeof body.actionLabel === "string" ? body.actionLabel.trim().slice(0, 32) : existing.action_label;
+    const actionUrl = body.actionUrl !== void 0 ? sanitizeUrl(body.actionUrl, true) : existing.action_url;
+    if (actionUrl === null) {
+      res.status(400).json({ error: "Action URL must use https:// or http://." });
+      return;
+    }
+    const awardRule = typeof body.awardRule === "string" && ALLOWED_AWARD_RULES.has(body.awardRule.trim()) ? body.awardRule.trim() : existing.award_rule;
+    const awardText = typeof body.awardText === "string" ? body.awardText.trim().slice(0, 160) : existing.award_text;
     const rawCat = typeof body.category === "string" ? body.category.trim().toLowerCase() : existing.category;
     const category = ALLOWED_BADGE_CATEGORIES.has(rawCat) ? rawCat : existing.category;
     const color = typeof body.color === "string" && /^#[0-9a-fA-F]{6}$/.test(body.color.trim()) ? body.color.trim().toUpperCase() : existing.color;
     const now = (/* @__PURE__ */ new Date()).toISOString();
     db.prepare(
-      `UPDATE badges SET name = ?, description = ?, svg_icon = ?, category = ?, color = ?, updated_at = ?
+      `UPDATE badges
+       SET name = ?, description = ?, requirement = ?, action_label = ?, action_url = ?,
+           award_rule = ?, award_text = ?, svg_icon = ?, category = ?, color = ?, updated_at = ?
        WHERE id = ?`
-    ).run(name, description, svgIcon, category, color, now, existing.id);
+    ).run(
+      name,
+      description,
+      requirement,
+      actionLabel,
+      actionUrl,
+      awardRule,
+      awardText,
+      svgIcon,
+      category,
+      color,
+      now,
+      existing.id
+    );
     const updated = db.prepare(
       `SELECT b.*, COUNT(ub.id) AS awarded_count
          FROM badges b
@@ -2393,7 +3021,9 @@ function createBackendApp(options) {
     const rawQ = typeof req.query.q === "string" ? req.query.q.trim() : "";
     const likePattern = `%${rawQ.replace(/[%_\\]/g, "\\$&")}%`;
     const users = rawQ ? db.prepare(
-      `SELECT u.id, u.username, u.email, u.email_verified, u.is_admin, u.created_at,
+      `SELECT u.id, u.username, u.email, u.email_verified, u.is_admin,
+                      u.staff_role, u.helper_eligible, u.has_premium, u.creator_verified,
+                      u.donated_eur, u.gifted_count, u.has_image_host, u.created_at,
                       COALESCE(p.display_name, u.username) AS display_name,
                       COALESCE(p.avatar_url, '') AS avatar_url
                FROM users u
@@ -2404,7 +3034,9 @@ function createBackendApp(options) {
                ORDER BY u.created_at DESC
                LIMIT 40`
     ).all(likePattern, likePattern, likePattern) : db.prepare(
-      `SELECT u.id, u.username, u.email, u.email_verified, u.is_admin, u.created_at,
+      `SELECT u.id, u.username, u.email, u.email_verified, u.is_admin,
+                      u.staff_role, u.helper_eligible, u.has_premium, u.creator_verified,
+                      u.donated_eur, u.gifted_count, u.has_image_host, u.created_at,
                       COALESCE(p.display_name, u.username) AS display_name,
                       COALESCE(p.avatar_url, '') AS avatar_url
                FROM users u
@@ -2421,10 +3053,167 @@ function createBackendApp(options) {
         avatarUrl: u.avatar_url,
         emailVerified: Boolean(u.email_verified),
         isAdmin: isUserAdmin(u),
+        entitlements: serializeEntitlements(u),
         createdAt: u.created_at,
         badges: getAwardedBadgesForUser(u.id)
       }))
     });
+  });
+  app.patch("/api/admin/users/:userId/entitlements", requireAdmin, (req, res) => {
+    const userId = String(req.params.userId || "").trim();
+    const existing = db.prepare("SELECT * FROM users WHERE id = ?").get(userId);
+    if (!existing) {
+      res.status(404).json({ error: "User not found." });
+      return;
+    }
+    const body = req.body ?? {};
+    const staffRole = typeof body.staffRole === "boolean" ? body.staffRole ? 1 : 0 : Number(existing.staff_role || 0);
+    const helperEligible = typeof body.helperEligible === "boolean" ? body.helperEligible ? 1 : 0 : Number(existing.helper_eligible || 0);
+    const hasPremium = typeof body.hasPremium === "boolean" ? body.hasPremium ? 1 : 0 : Number(existing.has_premium || 0);
+    const creatorVerified = typeof body.creatorVerified === "boolean" ? body.creatorVerified ? 1 : 0 : Number(existing.creator_verified || 0);
+    const hasImageHost = typeof body.hasImageHost === "boolean" ? body.hasImageHost ? 1 : 0 : Number(existing.has_image_host || 0);
+    let donatedEur = Number(existing.donated_eur || 0);
+    if (body.donatedEur !== void 0) {
+      const n = Number(body.donatedEur);
+      if (!Number.isFinite(n) || n < 0 || n > 1e6) {
+        res.status(400).json({ error: "Invalid donation total." });
+        return;
+      }
+      donatedEur = Math.round(n * 100) / 100;
+    }
+    let giftedCount = Number(existing.gifted_count || 0);
+    if (body.giftedCount !== void 0) {
+      const n = Number(body.giftedCount);
+      if (!Number.isFinite(n) || n < 0 || n > 1e4) {
+        res.status(400).json({ error: "Invalid gift count." });
+        return;
+      }
+      giftedCount = Math.floor(n);
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    let newlyAwarded = [];
+    db.transaction(() => {
+      db.prepare(
+        `UPDATE users
+         SET staff_role = ?, helper_eligible = ?, has_premium = ?, creator_verified = ?,
+             donated_eur = ?, gifted_count = ?, has_image_host = ?, updated_at = ?
+         WHERE id = ?`
+      ).run(staffRole, helperEligible, hasPremium, creatorVerified, donatedEur, giftedCount, hasImageHost, now, userId);
+      newlyAwarded = syncAutomaticBadgesForUser(userId, req.authUser.id);
+    })();
+    const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(userId);
+    res.json({
+      userId,
+      entitlements: serializeEntitlements(updated),
+      newlyAwarded,
+      badges: getAwardedBadgesForUser(userId),
+      message: newlyAwarded.length > 0 ? `Updated roles and automatically awarded ${newlyAwarded.length} qualifying badge(s).` : "User roles and entitlements updated."
+    });
+  });
+  app.get("/api/admin/badge-requests", requireAdmin, (_req, res) => {
+    const rows = db.prepare(
+      `SELECT br.*, u.username, u.email, b.name AS badge_name, b.color AS badge_color, b.award_rule
+         FROM badge_requests br
+         JOIN users u ON u.id = br.user_id
+         JOIN badges b ON b.id = br.badge_id
+         ORDER BY CASE WHEN br.status = 'pending' THEN 0 ELSE 1 END ASC, br.created_at DESC
+         LIMIT 60`
+    ).all();
+    res.json({
+      requests: rows.map((r) => ({
+        id: r.id,
+        userId: r.user_id,
+        username: r.username,
+        email: r.email,
+        badgeId: r.badge_id,
+        badgeName: r.badge_name,
+        badgeColor: r.badge_color,
+        awardRule: r.award_rule,
+        requestType: r.request_type,
+        amountEur: Number(r.amount_eur || 0),
+        recipientUsername: r.recipient_username,
+        giftProduct: r.gift_product,
+        notes: r.notes,
+        status: r.status,
+        reviewedBy: r.reviewed_by,
+        reviewedAt: r.reviewed_at,
+        createdAt: r.created_at
+      }))
+    });
+  });
+  app.post("/api/admin/badge-requests/:id/confirm", requireAdmin, (req, res) => {
+    const reqId = String(req.params.id || "").trim();
+    const row = db.prepare("SELECT * FROM badge_requests WHERE id = ?").get(reqId);
+    if (!row) {
+      res.status(404).json({ error: "Request not found." });
+      return;
+    }
+    if (row.status === "confirmed") {
+      res.status(409).json({ error: "This request has already been confirmed." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    let awarded = [];
+    db.transaction(() => {
+      db.prepare(
+        "UPDATE badge_requests SET status = 'confirmed', reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?"
+      ).run(req.authUser.id, now, now, row.id);
+      if (row.request_type === "helper_eligibility") {
+        db.prepare("UPDATE users SET helper_eligible = 1, updated_at = ? WHERE id = ?").run(now, row.user_id);
+      } else if (row.request_type === "premium_purchase") {
+        db.prepare("UPDATE users SET has_premium = 1, updated_at = ? WHERE id = ?").run(now, row.user_id);
+      } else if (row.request_type === "verified_approval") {
+        db.prepare("UPDATE users SET creator_verified = 1, updated_at = ? WHERE id = ?").run(now, row.user_id);
+      } else if (row.request_type === "donor_threshold") {
+        db.prepare("UPDATE users SET donated_eur = donated_eur + ?, updated_at = ? WHERE id = ?").run(
+          Number(row.amount_eur || 0),
+          now,
+          row.user_id
+        );
+      } else if (row.request_type === "gift_confirmation") {
+        db.prepare("UPDATE users SET gifted_count = gifted_count + 1, updated_at = ? WHERE id = ?").run(
+          now,
+          row.user_id
+        );
+        if (row.recipient_username) {
+          const rec = db.prepare("SELECT id FROM users WHERE username = ?").get(row.recipient_username);
+          if (rec) {
+            if (row.gift_product === "image-host") {
+              db.prepare("UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?").run(now, rec.id);
+            } else {
+              db.prepare("UPDATE users SET has_premium = 1, updated_at = ? WHERE id = ?").run(now, rec.id);
+            }
+            syncAutomaticBadgesForUser(rec.id, req.authUser.id);
+          }
+        }
+      } else if (row.request_type === "image_host_purchase") {
+        db.prepare("UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?").run(now, row.user_id);
+      } else {
+        db.prepare(
+          `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at)
+           VALUES (?, ?, ?, ?, ?)`
+        ).run(import_crypto4.default.randomUUID(), row.user_id, row.badge_id, req.authUser.id, now);
+      }
+      awarded = syncAutomaticBadgesForUser(row.user_id, req.authUser.id);
+    })();
+    res.json({
+      success: true,
+      awardedBadges: awarded,
+      message: "Request confirmed and qualifying badges awarded automatically."
+    });
+  });
+  app.post("/api/admin/badge-requests/:id/reject", requireAdmin, (req, res) => {
+    const reqId = String(req.params.id || "").trim();
+    const row = db.prepare("SELECT id, status FROM badge_requests WHERE id = ?").get(reqId);
+    if (!row) {
+      res.status(404).json({ error: "Request not found." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    db.prepare(
+      "UPDATE badge_requests SET status = 'rejected', reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?"
+    ).run(req.authUser.id, now, now, row.id);
+    res.json({ success: true, message: "Request rejected." });
   });
   app.post("/api/admin/users/:userId/badges", requireAdmin, (req, res) => {
     const userId = String(req.params.userId || "").trim();
@@ -2456,13 +3245,7 @@ function createBackendApp(options) {
     res.status(201).json({
       userId: targetUser.id,
       badge: {
-        id: badge.id,
-        name: badge.name,
-        description: badge.description,
-        svgIcon: badge.svg_icon,
-        category: badge.category,
-        color: badge.color,
-        createdAt: badge.created_at,
+        ...serializeBadge(badge),
         awardedAt: now
       },
       badges: getAwardedBadgesForUser(targetUser.id)

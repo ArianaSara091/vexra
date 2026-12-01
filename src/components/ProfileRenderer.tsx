@@ -406,6 +406,11 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                             <p className="mt-0.5 text-xs leading-relaxed text-[#C4C9D4]">
                               {selectedBadge.description || 'Awarded profile badge.'}
                             </p>
+                            {selectedBadge.requirement && (
+                              <p className="mt-1 text-[11px] leading-relaxed text-[#9EA6B5]">
+                                Requirement: {selectedBadge.requirement}
+                              </p>
+                            )}
                             {selectedBadge.awardedAt && (
                               <p className="mt-1 font-mono-tabular text-[10px] text-[#7D8596]">
                                 Awarded {new Date(selectedBadge.awardedAt).toLocaleDateString()}

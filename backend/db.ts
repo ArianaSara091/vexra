@@ -208,6 +208,13 @@ const SCHEMA_SQL = `
     password_hash TEXT NOT NULL,
     email_verified INTEGER NOT NULL DEFAULT 0,
     is_admin INTEGER NOT NULL DEFAULT 0,
+    staff_role INTEGER NOT NULL DEFAULT 0,
+    helper_eligible INTEGER NOT NULL DEFAULT 0,
+    has_premium INTEGER NOT NULL DEFAULT 0,
+    creator_verified INTEGER NOT NULL DEFAULT 0,
+    donated_eur REAL NOT NULL DEFAULT 0,
+    gifted_count INTEGER NOT NULL DEFAULT 0,
+    has_image_host INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
@@ -325,9 +332,15 @@ const SCHEMA_SQL = `
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
+    requirement TEXT NOT NULL DEFAULT '',
+    action_label TEXT NOT NULL DEFAULT '',
+    action_url TEXT NOT NULL DEFAULT '',
+    award_rule TEXT NOT NULL DEFAULT 'manual',
+    award_text TEXT NOT NULL DEFAULT '',
     svg_icon TEXT NOT NULL,
     category TEXT NOT NULL DEFAULT 'general',
     color TEXT NOT NULL DEFAULT '#168BFF',
+    sort_order INTEGER NOT NULL DEFAULT 100,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
@@ -343,6 +356,24 @@ const SCHEMA_SQL = `
     FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS badge_requests (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    badge_id TEXT NOT NULL,
+    request_type TEXT NOT NULL,
+    amount_eur REAL NOT NULL DEFAULT 0,
+    recipient_username TEXT NOT NULL DEFAULT '',
+    gift_product TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'rejected')),
+    reviewed_by TEXT NOT NULL DEFAULT '',
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
+  );
+
   CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
   CREATE INDEX IF NOT EXISTS idx_email_tokens_user_id ON email_tokens(user_id);
   CREATE INDEX IF NOT EXISTS idx_social_links_user_id ON social_links(user_id, sort_order);
@@ -352,7 +383,117 @@ const SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_badges_category ON badges(category);
   CREATE INDEX IF NOT EXISTS idx_user_badges_user ON user_badges(user_id, awarded_at);
   CREATE INDEX IF NOT EXISTS idx_user_badges_badge ON user_badges(badge_id);
+  CREATE INDEX IF NOT EXISTS idx_badge_requests_user ON badge_requests(user_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_badge_requests_status ON badge_requests(status, created_at);
 `;
+
+const OFFICIAL_BADGES_SEED = [
+  {
+    id: 'staff',
+    name: 'Staff',
+    description: 'Be a part of the Vexra staff team.',
+    requirement: 'Be an active member of the Vexra staff team.',
+    action_label: '',
+    action_url: '',
+    award_rule: 'staff_role',
+    award_text: 'Automatically when assigned the Staff role.',
+    category: 'staff',
+    color: '#168BFF',
+    sort_order: 1,
+    svg_icon:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#168BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+  },
+  {
+    id: 'helper',
+    name: 'Helper',
+    description: 'Be active and help users in the community.',
+    requirement: 'Actively help and support members of the Vexra community.',
+    action_label: 'Join Discord',
+    action_url: config.discordInviteUrl,
+    award_rule: 'helper_eligibility',
+    award_text: 'Automatically after eligibility is verified.',
+    category: 'community',
+    color: '#34D399',
+    sort_order: 2,
+    svg_icon:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+  },
+  {
+    id: 'premium',
+    name: 'Premium',
+    description: 'Purchase the Premium package.',
+    requirement: 'Successfully purchase a Premium subscription.',
+    action_label: 'Purchase',
+    action_url: '',
+    award_rule: 'premium_purchase',
+    award_text: 'Automatically after payment confirmation.',
+    category: 'supporter',
+    color: '#FBBF24',
+    sort_order: 3,
+    svg_icon:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>',
+  },
+  {
+    id: 'verified',
+    name: 'Verified',
+    description: 'Purchase or be a recognized content creator.',
+    requirement: 'Be approved as a recognized content creator or meet the configured verification requirements.',
+    action_label: 'Unlock',
+    action_url: '',
+    award_rule: 'verified_approval',
+    award_text: 'Automatically after verification approval.',
+    category: 'verified',
+    color: '#38BDF8',
+    sort_order: 4,
+    svg_icon:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></svg>',
+  },
+  {
+    id: 'donor',
+    name: 'Donor',
+    description: 'Donate at least €10 to Vexra.',
+    requirement: 'Make confirmed donations totaling at least €10.',
+    action_label: 'Donate',
+    action_url: '',
+    award_rule: 'donor_threshold',
+    award_text: 'Automatically after donation confirmation.',
+    category: 'supporter',
+    color: '#FB7185',
+    sort_order: 5,
+    svg_icon:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FB7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>',
+  },
+  {
+    id: 'gifter',
+    name: 'Gifter',
+    description: 'Gift a Vexra product to another user.',
+    requirement: 'Successfully purchase and send a gift to another user.',
+    action_label: 'Gift',
+    action_url: '',
+    award_rule: 'gift_confirmation',
+    award_text: 'Automatically after gift confirmation.',
+    category: 'community',
+    color: '#A78BFA',
+    sort_order: 6,
+    svg_icon:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>',
+  },
+  {
+    id: 'image-host',
+    name: 'Image Host',
+    description: 'Purchase the Image Host.',
+    requirement: 'Successfully purchase the Image Host package.',
+    action_label: 'Purchase',
+    action_url: '',
+    award_rule: 'image_host_purchase',
+    award_text: 'Automatically after payment confirmation.',
+    category: 'supporter',
+    color: '#F97316',
+    sort_order: 7,
+    svg_icon:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>',
+  },
+];
 
 export function initDatabase(): Promise<void> {
   if (rawDb) return Promise.resolve();
@@ -391,14 +532,73 @@ export function initDatabase(): Promise<void> {
     rawDb.exec('PRAGMA journal_mode = DELETE;');
     rawDb.exec(SCHEMA_SQL);
 
-    // Idempotent column migration for existing vexra.db databases
-    const userColsResult = rawDb.exec('PRAGMA table_info(users);');
-    const userColNames = new Set(
-      (userColsResult[0]?.values || []).map((row) => String(row[1] || '').toLowerCase())
+    // Idempotent column migrations for existing vexra.db databases
+    const ensureColumns = (table: string, cols: Array<[string, string]>) => {
+      const info = rawDb!.exec(`PRAGMA table_info(${table});`);
+      const existing = new Set(
+        (info[0]?.values || []).map((row) => String(row[1] || '').toLowerCase())
+      );
+      for (const [colName, ddl] of cols) {
+        if (!existing.has(colName.toLowerCase())) {
+          rawDb!.exec(`ALTER TABLE ${table} ADD COLUMN ${colName} ${ddl};`);
+          needsInitialPersist = true;
+        }
+      }
+    };
+
+    ensureColumns('users', [
+      ['is_admin', 'INTEGER NOT NULL DEFAULT 0'],
+      ['staff_role', 'INTEGER NOT NULL DEFAULT 0'],
+      ['helper_eligible', 'INTEGER NOT NULL DEFAULT 0'],
+      ['has_premium', 'INTEGER NOT NULL DEFAULT 0'],
+      ['creator_verified', 'INTEGER NOT NULL DEFAULT 0'],
+      ['donated_eur', 'REAL NOT NULL DEFAULT 0'],
+      ['gifted_count', 'INTEGER NOT NULL DEFAULT 0'],
+      ['has_image_host', 'INTEGER NOT NULL DEFAULT 0'],
+    ]);
+
+    ensureColumns('badges', [
+      ['requirement', "TEXT NOT NULL DEFAULT ''"],
+      ['action_label', "TEXT NOT NULL DEFAULT ''"],
+      ['action_url', "TEXT NOT NULL DEFAULT ''"],
+      ['award_rule', "TEXT NOT NULL DEFAULT 'manual'"],
+      ['award_text', "TEXT NOT NULL DEFAULT ''"],
+      ['sort_order', 'INTEGER NOT NULL DEFAULT 100'],
+    ]);
+
+    // Seed official English-only Vexra badges if missing (preserve existing admin edits if already present)
+    const now = new Date().toISOString();
+    const seedStmt = rawDb.prepare(
+      `INSERT OR IGNORE INTO badges
+       (id, name, description, requirement, action_label, action_url, award_rule, award_text, svg_icon, category, color, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
-    if (!userColNames.has('is_admin')) {
-      rawDb.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;');
-      needsInitialPersist = true;
+    try {
+      for (const b of OFFICIAL_BADGES_SEED) {
+        seedStmt.bind([
+          b.id,
+          b.name,
+          b.description,
+          b.requirement,
+          b.action_label,
+          b.action_url,
+          b.award_rule,
+          b.award_text,
+          b.svg_icon,
+          b.category,
+          b.color,
+          b.sort_order,
+          now,
+          now,
+        ]);
+        seedStmt.step();
+        seedStmt.reset();
+        if (rawDb.getRowsModified() > 0) {
+          needsInitialPersist = true;
+        }
+      }
+    } finally {
+      seedStmt.free();
     }
 
     if (needsInitialPersist) {
@@ -419,6 +619,13 @@ export interface UserRow {
   password_hash: string;
   email_verified: number;
   is_admin?: number;
+  staff_role?: number;
+  helper_eligible?: number;
+  has_premium?: number;
+  creator_verified?: number;
+  donated_eur?: number;
+  gifted_count?: number;
+  has_image_host?: number;
   created_at: string;
   updated_at: string;
 }
@@ -427,9 +634,15 @@ export interface BadgeRow {
   id: string;
   name: string;
   description: string;
+  requirement: string;
+  action_label: string;
+  action_url: string;
+  award_rule: string;
+  award_text: string;
   svg_icon: string;
   category: string;
   color: string;
+  sort_order: number;
   created_at: string;
   updated_at: string;
 }
@@ -440,6 +653,22 @@ export interface UserBadgeRow {
   badge_id: string;
   awarded_by: string;
   awarded_at: string;
+}
+
+export interface BadgeRequestRow {
+  id: string;
+  user_id: string;
+  badge_id: string;
+  request_type: string;
+  amount_eur: number;
+  recipient_username: string;
+  gift_product: string;
+  notes: string;
+  status: 'pending' | 'confirmed' | 'rejected';
+  reviewed_by: string;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface ProfileRow {

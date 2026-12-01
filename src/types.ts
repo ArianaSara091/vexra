@@ -23,13 +23,39 @@ export type BadgeCategory =
   | 'creator'
   | 'achievement';
 
+export type AwardRule =
+  | 'manual'
+  | 'staff_role'
+  | 'helper_eligibility'
+  | 'premium_purchase'
+  | 'verified_approval'
+  | 'donor_threshold'
+  | 'gift_confirmation'
+  | 'image_host_purchase';
+
+export interface UserEntitlements {
+  staffRole: boolean;
+  helperEligible: boolean;
+  hasPremium: boolean;
+  creatorVerified: boolean;
+  donatedEur: number;
+  giftedCount: number;
+  hasImageHost: boolean;
+}
+
 export interface BadgeDefinition {
   id: string;
   name: string;
   description: string;
+  requirement: string;
+  actionLabel: string;
+  actionUrl: string;
+  awardRule: AwardRule | string;
+  awardText: string;
   svgIcon: string;
   category: string;
   color: string;
+  sortOrder?: number;
   createdAt: string;
   updatedAt?: string;
   awardedCount?: number;
@@ -39,11 +65,49 @@ export interface AwardedBadge {
   id: string;
   name: string;
   description: string;
+  requirement?: string;
+  actionLabel?: string;
+  actionUrl?: string;
+  awardRule?: string;
+  awardText?: string;
   svgIcon: string;
   category: string;
   color: string;
   createdAt: string;
   awardedAt: string;
+}
+
+export interface BadgeCatalogItem extends BadgeDefinition {
+  earned: boolean;
+  awardedAt: string | null;
+  requestStatus: 'none' | 'pending' | 'confirmed' | 'rejected';
+  latestRequest: {
+    status: 'pending' | 'confirmed' | 'rejected';
+    amountEur: number;
+    recipientUsername: string;
+    giftProduct: string;
+    updatedAt: string;
+  } | null;
+}
+
+export interface BadgeRequestEntry {
+  id: string;
+  userId: string;
+  username: string;
+  email: string;
+  badgeId: string;
+  badgeName: string;
+  badgeColor: string;
+  awardRule: string;
+  requestType: string;
+  amountEur: number;
+  recipientUsername: string;
+  giftProduct: string;
+  notes: string;
+  status: 'pending' | 'confirmed' | 'rejected';
+  reviewedBy: string;
+  reviewedAt: string | null;
+  createdAt: string;
 }
 
 export interface AdminUserBadgeEntry {
@@ -54,6 +118,7 @@ export interface AdminUserBadgeEntry {
   avatarUrl: string;
   emailVerified: boolean;
   isAdmin: boolean;
+  entitlements: UserEntitlements;
   createdAt: string;
   badges: AwardedBadge[];
 }

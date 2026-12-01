@@ -76,6 +76,8 @@ export const config = {
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean),
+  discordInviteUrl: cleanEnv(process.env.DISCORD_INVITE_URL) || 'https://discord.gg/vexra',
+  paymentWebhookSecret: cleanEnv(process.env.PAYMENT_WEBHOOK_SECRET),
   allowedOrigins: Array.from(
     new Set(
       [

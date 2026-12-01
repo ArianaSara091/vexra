@@ -7,7 +7,16 @@ export interface AuthUser {
   createdAt: string;
 }
 
-export type { AwardedBadge, BadgeCategory, BadgeDefinition, AdminUserBadgeEntry } from '../types';
+export type {
+  AdminUserBadgeEntry,
+  AwardRule,
+  AwardedBadge,
+  BadgeCatalogItem,
+  BadgeCategory,
+  BadgeDefinition,
+  BadgeRequestEntry,
+  UserEntitlements,
+} from '../types';
 
 export type ProfileEffect = 'none' | 'snow' | 'rain' | 'starfield' | 'embers' | 'scanlines';
 export type CursorPreset = 'default' | 'ring' | 'dot' | 'crosshair' | 'spark' | 'custom';
