@@ -22,6 +22,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { PremiumInvestigationSection } from '../components/admin/PremiumInvestigationSection';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/authContext';
 import {
@@ -56,7 +57,14 @@ const ADMIN_TABS = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ] as const;
 
-type AdminTabId = (typeof ADMIN_TABS)[number]['id'];
+// TEMPORARY DIAGNOSTIC TAB (Owner-only) - SAFE TO REMOVE AFTER INVESTIGATION
+const OWNER_DIAGNOSTIC_TAB = {
+  id: 'investigation',
+  label: 'Premium Investigation',
+  icon: ShieldAlert,
+} as const;
+
+type AdminTabId = (typeof ADMIN_TABS)[number]['id'] | typeof OWNER_DIAGNOSTIC_TAB.id;
 
 interface ConfirmModalState {
   title: string;
@@ -126,17 +134,20 @@ function formatRoleLabel(role: UserRole | string): string {
 
 export function AdminPage({ onNavigate }: Props) {
   const { user, loading: authLoading, logout } = useAuth();
+  const actorRole: UserRole = user?.role || (user?.isAdmin ? 'admin' : 'user');
+  const hasAdminAccess = actorRole === 'owner' || actorRole === 'admin';
+  const isOwner = actorRole === 'owner';
+
   const [activeTab, setActiveTab] = useState<AdminTabId>(() => {
     const param = new URLSearchParams(window.location.search).get('section');
+    if (param === OWNER_DIAGNOSTIC_TAB.id) {
+      return OWNER_DIAGNOSTIC_TAB.id;
+    }
     if (param && ADMIN_TABS.some((t) => t.id === param)) {
       return param as AdminTabId;
     }
     return 'overview';
   });
-
-  const actorRole: UserRole = user?.role || (user?.isAdmin ? 'admin' : 'user');
-  const hasAdminAccess = actorRole === 'owner' || actorRole === 'admin';
-  const isOwner = actorRole === 'owner';
 
   const [bannerFeedback, setBannerFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
@@ -212,6 +223,12 @@ export function AdminPage({ onNavigate }: Props) {
       onNavigate('/dashboard');
     }
   }, [authLoading, hasAdminAccess, onNavigate, user]);
+
+  useEffect(() => {
+    if (!authLoading && user && !isOwner && activeTab === 'investigation') {
+      setActiveTab('overview');
+    }
+  }, [activeTab, authLoading, isOwner, user]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -677,7 +694,8 @@ export function AdminPage({ onNavigate }: Props) {
     );
   }
 
-  const currentTabMeta = ADMIN_TABS.find((t) => t.id === activeTab) || ADMIN_TABS[0];
+  const visibleTabs = isOwner ? [...ADMIN_TABS, OWNER_DIAGNOSTIC_TAB] : [...ADMIN_TABS];
+  const currentTabMeta = visibleTabs.find((t) => t.id === activeTab) || ADMIN_TABS[0];
 
   return (
     <div className="flex min-h-screen flex-col bg-[#080808] text-[#F8FAFC] lg:flex-row">
@@ -701,7 +719,7 @@ export function AdminPage({ onNavigate }: Props) {
           aria-label="Admin panel navigation"
           className="flex w-full max-w-full items-center gap-1 overflow-x-auto p-3 lg:flex-col lg:items-stretch"
         >
-          {ADMIN_TABS.map((tab) => {
+          {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
@@ -1993,6 +2011,9 @@ export function AdminPage({ onNavigate }: Props) {
                 )}
               </div>
             )}
+
+            {/* TEMPORARY OWNER DIAGNOSTIC: PREMIUM INVESTIGATION */}
+            {activeTab === 'investigation' && isOwner && <PremiumInvestigationSection />}
           </div>
         </main>
       </div>

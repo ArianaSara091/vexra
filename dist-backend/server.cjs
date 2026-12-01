@@ -3956,6 +3956,341 @@ function createBackendApp(options) {
       message: `Revoked Premium from @${target.username}.`
     });
   });
+  app.get("/api/admin/premium-investigation", requireOwner, (req, res) => {
+    const rawUsername = typeof req.query.username === "string" ? req.query.username.trim().replace(/^@/, "").toLowerCase() : "";
+    if (!rawUsername || rawUsername.length > 64) {
+      res.status(400).json({ error: "Enter a valid username to investigate." });
+      return;
+    }
+    const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+    const target = db.prepare(
+      `SELECT u.id, u.username, u.email, u.role, u.is_admin, u.staff_role, u.account_status,
+                u.has_premium, u.premium_expires_at, u.created_at, u.updated_at,
+                COALESCE(p.display_name, u.username) AS display_name
+         FROM users u
+         LEFT JOIN profiles p ON p.user_id = u.id
+         WHERE LOWER(u.username) = LOWER(?)
+         LIMIT 1`
+    ).get(rawUsername);
+    if (!target) {
+      res.json({
+        searchedUsername: rawUsername,
+        found: false,
+        checkedAt,
+        user: null,
+        summary: null,
+        premiumBadge: null,
+        auditLogs: [],
+        badgeRequests: [],
+        giveawayWinners: [],
+        stripeFulfillments: [],
+        stripeWebhookEvents: []
+      });
+      return;
+    }
+    const resolveActorSummary = (rawSource) => {
+      const source = (rawSource || "").trim();
+      if (!source) return { username: "unknown", role: null };
+      const actor = db.prepare("SELECT username, email, role, is_admin, staff_role FROM users WHERE id = ? LIMIT 1").get(source);
+      if (actor) {
+        return { username: `@${actor.username}`, role: resolveUserRole(actor) };
+      }
+      return { username: source, role: null };
+    };
+    const sanitizeAuditMetadata = (rawJson) => {
+      if (!rawJson) return "{}";
+      try {
+        const parsed = JSON.parse(rawJson);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const clone = { ...parsed };
+          delete clone.email;
+          delete clone.password;
+          delete clone.token;
+          return JSON.stringify(clone);
+        }
+      } catch {
+        return "{}";
+      }
+      return "{}";
+    };
+    const expiresAt = target.premium_expires_at ? String(target.premium_expires_at) : null;
+    const isExpired = Boolean(expiresAt && expiresAt <= checkedAt);
+    const hasPremiumFlag = Boolean(target.has_premium);
+    const hasActivePremium = hasPremiumFlag && !isExpired;
+    const badgeRow = db.prepare(
+      `SELECT badge_id, awarded_by, awarded_at
+         FROM user_badges
+         WHERE user_id = ? AND badge_id = 'premium'
+         LIMIT 1`
+    ).get(target.id);
+    const badgeActor = badgeRow ? resolveActorSummary(badgeRow.awarded_by) : null;
+    const auditRows = db.prepare(
+      `SELECT id, action, actor_user_id, actor_username, actor_role,
+                target_user_id, target_username, reason, metadata_json, created_at
+         FROM audit_logs
+         WHERE target_user_id = ? OR LOWER(target_username) = LOWER(?)
+         ORDER BY created_at DESC
+         LIMIT 100`
+    ).all(target.id, target.username);
+    const requestRows = db.prepare(
+      `SELECT br.id, br.user_id, br.badge_id, br.request_type, br.amount_eur,
+                br.recipient_username, br.gift_product, br.notes, br.stripe_session_id,
+                br.status, br.reviewed_by, br.reviewed_at, br.created_at,
+                COALESCE(req_user.username, br.user_id) AS requester_username
+         FROM badge_requests br
+         LEFT JOIN users req_user ON req_user.id = br.user_id
+         WHERE br.user_id = ? OR LOWER(br.recipient_username) = LOWER(?)
+         ORDER BY br.created_at DESC
+         LIMIT 50`
+    ).all(target.id, target.username);
+    const giveawayRows = db.prepare(
+      `SELECT id, title, user_id, username, duration_days, notes, awarded_by, awarded_by_username, created_at
+         FROM giveaway_winners
+         WHERE user_id = ?
+         ORDER BY created_at DESC
+         LIMIT 50`
+    ).all(target.id);
+    const linkedSessionIds = Array.from(
+      new Set(
+        requestRows.map((r) => (r.stripe_session_id || "").trim()).filter(Boolean)
+      )
+    );
+    const fulfillmentRows = db.prepare(
+      `SELECT checkout_session_id, payment_intent_id, user_id, product, amount_total, currency, status, awarded_badges_json, created_at
+         FROM stripe_fulfillments
+         WHERE user_id = ?
+         ORDER BY created_at DESC
+         LIMIT 50`
+    ).all(target.id);
+    const seenSessionIds = new Set(fulfillmentRows.map((f) => f.checkout_session_id));
+    for (const sid of linkedSessionIds) {
+      if (seenSessionIds.has(sid)) continue;
+      const extra = db.prepare(
+        `SELECT checkout_session_id, payment_intent_id, user_id, product, amount_total, currency, status, awarded_badges_json, created_at
+           FROM stripe_fulfillments
+           WHERE checkout_session_id = ?`
+      ).all(sid);
+      for (const row of extra) {
+        seenSessionIds.add(row.checkout_session_id);
+        fulfillmentRows.push(row);
+      }
+    }
+    const webhookRows = db.prepare(
+      `SELECT event_id, event_type, checkout_session_id, payment_intent_id, user_id, product,
+                payment_status, fulfillment_status, amount_total, currency, created_at
+         FROM stripe_webhook_events
+         WHERE user_id = ?
+         ORDER BY created_at DESC
+         LIMIT 50`
+    ).all(target.id);
+    const seenEventIds = new Set(webhookRows.map((w) => w.event_id));
+    for (const sid of linkedSessionIds) {
+      const extraEvents = db.prepare(
+        `SELECT event_id, event_type, checkout_session_id, payment_intent_id, user_id, product,
+                  payment_status, fulfillment_status, amount_total, currency, created_at
+           FROM stripe_webhook_events
+           WHERE checkout_session_id = ?`
+      ).all(sid);
+      for (const ev of extraEvents) {
+        if (!seenEventIds.has(ev.event_id)) {
+          seenEventIds.add(ev.event_id);
+          webhookRows.push(ev);
+        }
+      }
+    }
+    const confirmedStripeFulfillment = fulfillmentRows.find(
+      (f) => f.product === "premium" && f.status === "fulfilled"
+    );
+    const confirmedStripeWebhook = webhookRows.find(
+      (w) => w.product === "premium" && w.payment_status === "paid" && w.fulfillment_status === "fulfilled"
+    );
+    const confirmedStripeRequest = requestRows.find(
+      (r) => r.status === "confirmed" && Boolean(r.stripe_session_id) && (r.request_type === "premium_purchase" || r.request_type === "gift_confirmation" && r.recipient_username.toLowerCase() === target.username.toLowerCase() && r.gift_product !== "image-host")
+    );
+    const confirmedPaymentOccurred = Boolean(
+      confirmedStripeFulfillment || confirmedStripeWebhook || confirmedStripeRequest
+    );
+    const latestPremiumGrantAudit = auditRows.find((a) => a.action === "premium_granted");
+    const latestEntitlementAudit = auditRows.find((a) => {
+      if (a.action !== "user_entitlements_updated") return false;
+      try {
+        const meta = JSON.parse(a.metadata_json || "{}");
+        return meta.hasPremium === true;
+      } catch {
+        return false;
+      }
+    });
+    const latestGiveaway = giveawayRows[0];
+    const confirmedNonStripeGiftOrRequest = requestRows.find(
+      (r) => r.status === "confirmed" && !r.stripe_session_id && (r.request_type === "premium_purchase" || r.request_type === "gift_confirmation" && r.recipient_username.toLowerCase() === target.username.toLowerCase() && r.gift_product !== "image-host")
+    );
+    let primarySourceType = "none";
+    let primarySourceLabel = "No Active Premium";
+    let explanation = `@${target.username} does not currently have active Premium.`;
+    let grantedAt = badgeRow?.awarded_at || null;
+    let grantedByUsername = badgeActor?.username || null;
+    let grantedByRole = badgeActor?.role || null;
+    if (confirmedPaymentOccurred) {
+      primarySourceType = "stripe_payment";
+      primarySourceLabel = "Confirmed Stripe Checkout Payment";
+      grantedAt = confirmedStripeFulfillment?.created_at || confirmedStripeWebhook?.created_at || confirmedStripeRequest?.reviewed_at || badgeRow?.awarded_at || null;
+      grantedByUsername = "stripe_webhook";
+      grantedByRole = null;
+      explanation = `A confirmed Stripe payment record exists for @${target.username}'s Premium access.`;
+    } else if (latestPremiumGrantAudit) {
+      primarySourceType = "admin_premium_grant";
+      primarySourceLabel = "Admin Panel Premium Grant (No Payment)";
+      grantedAt = latestPremiumGrantAudit.created_at;
+      grantedByUsername = `@${latestPremiumGrantAudit.actor_username}`;
+      grantedByRole = latestPremiumGrantAudit.actor_role;
+      explanation = `No Stripe payment was found. Premium was granted manually by @${latestPremiumGrantAudit.actor_username} (${latestPremiumGrantAudit.actor_role}) via Admin Premium Management.`;
+    } else if (latestGiveaway) {
+      primarySourceType = "giveaway_winner";
+      primarySourceLabel = "Giveaway Winner Prize (No Payment)";
+      grantedAt = latestGiveaway.created_at;
+      grantedByUsername = `@${latestGiveaway.awarded_by_username}`;
+      grantedByRole = resolveActorSummary(latestGiveaway.awarded_by).role;
+      explanation = `No Stripe payment was found. Premium was awarded by @${latestGiveaway.awarded_by_username} via Giveaway "${latestGiveaway.title}".`;
+    } else if (latestEntitlementAudit) {
+      primarySourceType = "admin_entitlements_toggle";
+      primarySourceLabel = "Admin Entitlements Toggle (No Payment)";
+      grantedAt = latestEntitlementAudit.created_at;
+      grantedByUsername = `@${latestEntitlementAudit.actor_username}`;
+      grantedByRole = latestEntitlementAudit.actor_role;
+      explanation = `No Stripe payment was found. Premium was toggled on by @${latestEntitlementAudit.actor_username} (${latestEntitlementAudit.actor_role}) via the Badges Admin Management entitlements endpoint, which defaults expiration to Permanent (null).`;
+    } else if (confirmedNonStripeGiftOrRequest) {
+      const reviewer = resolveActorSummary(confirmedNonStripeGiftOrRequest.reviewed_by);
+      primarySourceType = "gift_or_request";
+      primarySourceLabel = confirmedNonStripeGiftOrRequest.request_type === "gift_confirmation" ? "Confirmed Gift Request (No Stripe Checkout)" : "Manually Confirmed Premium Request (No Stripe Checkout)";
+      grantedAt = confirmedNonStripeGiftOrRequest.reviewed_at || confirmedNonStripeGiftOrRequest.created_at;
+      grantedByUsername = reviewer.username;
+      grantedByRole = reviewer.role;
+      explanation = `No Stripe payment was found. Premium came from a confirmed ${confirmedNonStripeGiftOrRequest.request_type} record reviewed by ${reviewer.username}.`;
+    } else if (badgeRow) {
+      primarySourceType = badgeActor?.role ? "admin_entitlements_toggle" : "manual_or_unknown";
+      primarySourceLabel = badgeActor?.role ? "Admin Entitlements / Pre-Audit Grant (No Payment)" : "Legacy / Unaudited Grant (No Payment)";
+      grantedAt = badgeRow.awarded_at;
+      grantedByUsername = badgeActor?.username || badgeRow.awarded_by;
+      grantedByRole = badgeActor?.role || null;
+      explanation = badgeActor?.role ? `No Stripe payment and no audit log entry exist. The Premium badge record shows it was awarded by ${badgeActor.username} (${badgeActor.role}) on ${badgeRow.awarded_at} \u2014 matching an entitlement toggle before audit_logs was active.` : `No Stripe payment and no audit log entry exist. The Premium badge was awarded by source "${badgeRow.awarded_by}" at ${badgeRow.awarded_at}.`;
+    } else if (hasPremiumFlag) {
+      primarySourceType = "manual_or_unknown";
+      primarySourceLabel = "Direct Database Flag (No Payment or Badge Record)";
+      grantedAt = target.updated_at || target.created_at;
+      explanation = `No Stripe payment, badge award, giveaway, or audit log exists, yet users.has_premium = 1 (updated_at: ${target.updated_at}).`;
+    }
+    res.json({
+      searchedUsername: rawUsername,
+      found: true,
+      checkedAt,
+      user: {
+        id: target.id,
+        username: target.username,
+        displayName: target.display_name,
+        role: resolveUserRole(target),
+        accountStatus: target.account_status === "suspended" ? "suspended" : "active",
+        hasPremiumFlag,
+        hasActivePremium,
+        premiumExpiresAt: expiresAt,
+        isPermanent: hasPremiumFlag && !expiresAt,
+        isExpired,
+        createdAt: target.created_at,
+        updatedAt: target.updated_at
+      },
+      summary: {
+        confirmedPaymentOccurred,
+        primarySourceLabel,
+        primarySourceType,
+        explanation,
+        grantedAt,
+        grantedByUsername,
+        grantedByRole
+      },
+      premiumBadge: badgeRow ? {
+        awarded: true,
+        badgeId: badgeRow.badge_id,
+        awardedByRaw: badgeRow.awarded_by,
+        awardedByUsername: badgeActor?.username || badgeRow.awarded_by || "unknown",
+        awardedByRole: badgeActor?.role || null,
+        awardedAt: badgeRow.awarded_at
+      } : null,
+      auditLogs: auditRows.map((log) => ({
+        id: log.id,
+        action: log.action,
+        actorUserId: log.actor_user_id,
+        actorUsername: log.actor_username,
+        actorRole: log.actor_role,
+        targetUserId: log.target_user_id,
+        targetUsername: log.target_username,
+        reason: log.reason,
+        metadataJson: sanitizeAuditMetadata(log.metadata_json),
+        createdAt: log.created_at
+      })),
+      badgeRequests: requestRows.map((r) => {
+        const reviewer = resolveActorSummary(r.reviewed_by);
+        return {
+          id: r.id,
+          badgeId: r.badge_id,
+          requestType: r.request_type,
+          status: r.status,
+          amountEur: Number(r.amount_eur || 0),
+          giftProduct: r.gift_product,
+          requesterUsername: r.requester_username,
+          recipientUsername: r.recipient_username,
+          reviewedByUsername: reviewer.username,
+          reviewedAt: r.reviewed_at,
+          notes: r.notes,
+          stripeSessionId: r.stripe_session_id,
+          createdAt: r.created_at
+        };
+      }),
+      giveawayWinners: giveawayRows.map((w) => {
+        const awarder = resolveActorSummary(w.awarded_by);
+        return {
+          id: w.id,
+          title: w.title,
+          userId: w.user_id,
+          username: w.username,
+          durationDays: w.duration_days,
+          notes: w.notes,
+          awardedBy: w.awarded_by,
+          awardedByUsername: w.awarded_by_username || awarder.username.replace(/^@/, ""),
+          createdAt: w.created_at
+        };
+      }),
+      stripeFulfillments: fulfillmentRows.map((f) => {
+        let parsedBadges = [];
+        try {
+          const arr = JSON.parse(f.awarded_badges_json || "[]");
+          if (Array.isArray(arr)) parsedBadges = arr.map(String);
+        } catch {
+          parsedBadges = [];
+        }
+        return {
+          checkoutSessionId: f.checkout_session_id,
+          paymentIntentId: f.payment_intent_id,
+          product: f.product,
+          amountTotal: Number(f.amount_total || 0),
+          currency: f.currency,
+          status: f.status,
+          awardedBadges: parsedBadges,
+          createdAt: f.created_at
+        };
+      }),
+      stripeWebhookEvents: webhookRows.map((w) => ({
+        eventId: w.event_id,
+        eventType: w.event_type,
+        checkoutSessionId: w.checkout_session_id,
+        paymentIntentId: w.payment_intent_id,
+        product: w.product,
+        paymentStatus: w.payment_status,
+        fulfillmentStatus: w.fulfillment_status,
+        amountTotal: Number(w.amount_total || 0),
+        currency: w.currency,
+        createdAt: w.created_at
+      }))
+    });
+  });
   app.get("/api/admin/giveaways", requireAdmin, (_req, res) => {
     const settings = getAdminSettings();
     const winners = db.prepare("SELECT * FROM giveaway_winners ORDER BY created_at DESC LIMIT 80").all();

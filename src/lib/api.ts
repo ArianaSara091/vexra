@@ -2,6 +2,7 @@ import {
   AccountStatus,
   AdminIntegrationsStatus,
   AdminOverviewResponse,
+  AdminPremiumInvestigationReport,
   AdminPremiumMember,
   AdminSettingsData,
   AdminStaffMember,
@@ -474,6 +475,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  // TEMPORARY DIAGNOSTIC ENDPOINT - SAFE TO REMOVE AFTER INVESTIGATION
+  investigateAdminPremium(username: string) {
+    const clean = username.trim().replace(/^@/, '');
+    const params = new URLSearchParams({ username: clean });
+    return request<AdminPremiumInvestigationReport>(
+      `/api/admin/premium-investigation?${params.toString()}`
+    );
   },
 
   getAdminGiveaways() {

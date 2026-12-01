@@ -258,6 +258,90 @@ export interface AdminIntegrationsStatus {
   discordConfigured: boolean;
 }
 
+// TEMPORARY DIAGNOSTIC TYPE - SAFE TO REMOVE AFTER INVESTIGATION
+export interface AdminPremiumInvestigationReport {
+  searchedUsername: string;
+  found: boolean;
+  checkedAt: string;
+  user: {
+    id: string;
+    username: string;
+    displayName: string;
+    role: UserRole;
+    accountStatus: AccountStatus;
+    hasPremiumFlag: boolean;
+    hasActivePremium: boolean;
+    premiumExpiresAt: string | null;
+    isPermanent: boolean;
+    isExpired: boolean;
+    createdAt: string;
+    updatedAt: string;
+  } | null;
+  summary: {
+    confirmedPaymentOccurred: boolean;
+    primarySourceLabel: string;
+    primarySourceType:
+      | 'stripe_payment'
+      | 'admin_premium_grant'
+      | 'admin_entitlements_toggle'
+      | 'giveaway_winner'
+      | 'gift_or_request'
+      | 'manual_or_unknown'
+      | 'none';
+    explanation: string;
+    grantedAt: string | null;
+    grantedByUsername: string | null;
+    grantedByRole: string | null;
+  } | null;
+  premiumBadge: {
+    awarded: boolean;
+    badgeId: string;
+    awardedByRaw: string;
+    awardedByUsername: string;
+    awardedByRole: string | null;
+    awardedAt: string;
+  } | null;
+  auditLogs: AuditLogEntry[];
+  badgeRequests: Array<{
+    id: string;
+    badgeId: string;
+    requestType: string;
+    status: string;
+    amountEur: number;
+    giftProduct: string;
+    requesterUsername: string;
+    recipientUsername: string;
+    reviewedByUsername: string;
+    reviewedAt: string | null;
+    notes: string;
+    stripeSessionId: string;
+    createdAt: string;
+  }>;
+  giveawayWinners: GiveawayWinnerEntry[];
+  stripeFulfillments: Array<{
+    checkoutSessionId: string;
+    paymentIntentId: string;
+    product: string;
+    amountTotal: number;
+    currency: string;
+    status: string;
+    awardedBadges: string[];
+    createdAt: string;
+  }>;
+  stripeWebhookEvents: Array<{
+    eventId: string;
+    eventType: string;
+    checkoutSessionId: string;
+    paymentIntentId: string;
+    product: string;
+    paymentStatus: string;
+    fulfillmentStatus: string;
+    amountTotal: number;
+    currency: string;
+    createdAt: string;
+  }>;
+}
+
 export interface ProfileData {
   username: string;
   emailVerified: boolean;
