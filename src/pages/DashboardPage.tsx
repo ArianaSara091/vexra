@@ -57,7 +57,17 @@ type TabId = (typeof TABS)[number]['id'];
 
 export function DashboardPage({ onNavigate }: Props) {
   const { user, logout, setUserDirect } = useAuth();
-  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [activeTab, setActiveTab] = useState<TabId>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedTab = params.get('tab');
+    if (requestedTab && TABS.some((t) => t.id === requestedTab)) {
+      return requestedTab as TabId;
+    }
+    if (params.has('checkout')) {
+      return 'badges';
+    }
+    return 'overview';
+  });
   const [badgesView, setBadgesView] = useState<'catalog' | 'admin'>('catalog');
   const [profile, setProfile] = useState<ProfileConfig | null>(null);
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);

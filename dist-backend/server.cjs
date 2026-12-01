@@ -29,6 +29,7 @@ var import_cors = __toESM(require("cors"), 1);
 var import_express_rate_limit = __toESM(require("express-rate-limit"), 1);
 var import_multer2 = __toESM(require("multer"), 1);
 var import_path4 = __toESM(require("path"), 1);
+var import_stripe = __toESM(require("stripe"), 1);
 
 // backend/config.ts
 var import_crypto = __toESM(require("crypto"), 1);
@@ -62,32 +63,76 @@ function getSmtpConfig() {
     from
   };
 }
+var REQUIRED_ENV_VARS = [
+  "STRIPE_SECRET_KEY",
+  "STRIPE_WEBHOOK_SECRET",
+  "STRIPE_PRICE_PREMIUM",
+  "STRIPE_PRICE_IMAGE_HOST",
+  "DISCORD_URL",
+  "FRONTEND_URL",
+  "JWT_SECRET",
+  "DB_PATH",
+  "UPLOAD_DIR"
+];
+function validateEnvironment() {
+  const missing = [];
+  for (const key of REQUIRED_ENV_VARS) {
+    const val = cleanEnv(process.env[key]);
+    if (!val) {
+      missing.push(key);
+    }
+  }
+  return {
+    valid: missing.length === 0,
+    missing
+  };
+}
+function sanitizeDiscordUrl(raw) {
+  const cleaned = cleanEnv(raw);
+  if (!cleaned) return "";
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+    return "";
+  } catch {
+    return "";
+  }
+}
 var config = {
   port: Number(process.env.PORT || 3e3),
   backendPort: Number(process.env.PORT || 8080),
   nodeEnv: process.env.NODE_ENV || "development",
-  appUrl: (process.env.APP_URL || process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/+$/, ""),
-  frontendUrl: (process.env.FRONTEND_URL || "").trim().replace(/\/+$/, ""),
-  dbPath: import_path.default.resolve(process.cwd(), process.env.DB_PATH || "./data/vexra.db"),
-  uploadDir: import_path.default.resolve(process.cwd(), process.env.UPLOAD_DIR || "./uploads"),
-  jwtSecret: process.env.JWT_SECRET && process.env.JWT_SECRET.trim().length >= 16 ? process.env.JWT_SECRET.trim() : fallbackJwtSecret,
+  appUrl: (cleanEnv(process.env.APP_URL) || cleanEnv(process.env.FRONTEND_URL) || "http://localhost:3000").replace(
+    /\/+$/,
+    ""
+  ),
+  frontendUrl: cleanEnv(process.env.FRONTEND_URL).replace(/\/+$/, ""),
+  dbPath: import_path.default.resolve(process.cwd(), cleanEnv(process.env.DB_PATH) || "./data/vexra.db"),
+  uploadDir: import_path.default.resolve(process.cwd(), cleanEnv(process.env.UPLOAD_DIR) || "./uploads"),
+  jwtSecret: cleanEnv(process.env.JWT_SECRET).length >= 16 ? cleanEnv(process.env.JWT_SECRET) : fallbackJwtSecret,
   get smtp() {
     return getSmtpConfig();
   },
   adminEmails: (process.env.ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),
-  discordInviteUrl: cleanEnv(process.env.DISCORD_INVITE_URL) || "https://discord.gg/vexra",
+  discordUrl: sanitizeDiscordUrl(process.env.DISCORD_URL),
   paymentWebhookSecret: cleanEnv(process.env.PAYMENT_WEBHOOK_SECRET),
+  stripeSecretKey: cleanEnv(process.env.STRIPE_SECRET_KEY),
+  stripeWebhookSecret: cleanEnv(process.env.STRIPE_WEBHOOK_SECRET),
+  stripePricePremium: cleanEnv(process.env.STRIPE_PRICE_PREMIUM),
+  stripePriceImageHost: cleanEnv(process.env.STRIPE_PRICE_IMAGE_HOST),
   allowedOrigins: Array.from(
     new Set(
       [
-        process.env.APP_URL,
-        process.env.FRONTEND_URL,
+        cleanEnv(process.env.APP_URL),
+        cleanEnv(process.env.FRONTEND_URL),
         "https://vexra.wtf",
         "https://www.vexra.wtf",
         "http://localhost:3000",
         "http://localhost:5173",
         "http://127.0.0.1:3000"
-      ].filter((v) => Boolean(v && v.trim())).map((v) => v.replace(/\/+$/, ""))
+      ].filter((v) => Boolean(v)).map((v) => v.replace(/\/+$/, ""))
     )
   )
 };
@@ -430,6 +475,7 @@ var SCHEMA_SQL = `
     recipient_username TEXT NOT NULL DEFAULT '',
     gift_product TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
+    stripe_session_id TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'rejected')),
     reviewed_by TEXT NOT NULL DEFAULT '',
     reviewed_at TEXT,
@@ -437,6 +483,32 @@ var SCHEMA_SQL = `
     updated_at TEXT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS stripe_webhook_events (
+    event_id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    checkout_session_id TEXT NOT NULL DEFAULT '',
+    payment_intent_id TEXT NOT NULL DEFAULT '',
+    user_id TEXT NOT NULL DEFAULT '',
+    product TEXT NOT NULL DEFAULT '',
+    payment_status TEXT NOT NULL DEFAULT '',
+    fulfillment_status TEXT NOT NULL DEFAULT 'processed',
+    amount_total INTEGER NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS stripe_fulfillments (
+    checkout_session_id TEXT PRIMARY KEY,
+    payment_intent_id TEXT NOT NULL DEFAULT '',
+    user_id TEXT NOT NULL,
+    product TEXT NOT NULL,
+    amount_total INTEGER NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'fulfilled',
+    awarded_badges_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL
   );
 
   CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
@@ -450,6 +522,8 @@ var SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_user_badges_badge ON user_badges(badge_id);
   CREATE INDEX IF NOT EXISTS idx_badge_requests_user ON badge_requests(user_id, created_at);
   CREATE INDEX IF NOT EXISTS idx_badge_requests_status ON badge_requests(status, created_at);
+  CREATE INDEX IF NOT EXISTS idx_stripe_webhook_events_session ON stripe_webhook_events(checkout_session_id);
+  CREATE INDEX IF NOT EXISTS idx_stripe_fulfillments_user ON stripe_fulfillments(user_id, created_at);
 `;
 var OFFICIAL_BADGES_SEED = [
   {
@@ -472,7 +546,7 @@ var OFFICIAL_BADGES_SEED = [
     description: "Be active and help users in the community.",
     requirement: "Actively help and support members of the Vexra community.",
     action_label: "Join Discord",
-    action_url: config.discordInviteUrl,
+    action_url: "",
     award_rule: "helper_eligibility",
     award_text: "Automatically after eligibility is verified.",
     category: "community",
@@ -613,6 +687,15 @@ function initDatabase() {
       ["award_text", "TEXT NOT NULL DEFAULT ''"],
       ["sort_order", "INTEGER NOT NULL DEFAULT 100"]
     ]);
+    ensureColumns("badge_requests", [
+      ["stripe_session_id", "TEXT NOT NULL DEFAULT ''"]
+    ]);
+    rawDb.exec(
+      "CREATE INDEX IF NOT EXISTS idx_badge_requests_stripe_session ON badge_requests(stripe_session_id);"
+    );
+    rawDb.exec(
+      "UPDATE badges SET action_url = '' WHERE id = 'helper' AND action_url = 'https://discord.gg/vexra';"
+    );
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const seedStmt = rawDb.prepare(
       `INSERT OR IGNORE INTO badges
@@ -1500,7 +1583,7 @@ function serializeCustomButton(row) {
   };
 }
 function serializeBadge(row) {
-  const effectiveActionUrl = row.award_rule === "helper_eligibility" && !row.action_url ? config.discordInviteUrl : row.action_url || "";
+  const effectiveActionUrl = row.award_rule === "helper_eligibility" ? config.discordUrl : row.action_url || "";
   return {
     id: row.id,
     name: row.name,
@@ -1598,6 +1681,139 @@ function syncAutomaticBadgesForUser(userId, awardedBy = "system") {
   }
   return newlyAwarded;
 }
+function getStripeClient() {
+  if (!config.stripeSecretKey) return null;
+  return new import_stripe.default(config.stripeSecretKey);
+}
+function normalizePaidStripeProduct(raw) {
+  if (typeof raw !== "string") return null;
+  const val = raw.trim().toLowerCase();
+  if (val === "premium") return "premium";
+  if (val === "image-host") return "image-host";
+  return null;
+}
+function resolveTrustedStripeUser(session) {
+  const metaUserId = typeof session.metadata?.vexraUserId === "string" && session.metadata.vexraUserId.trim() ? session.metadata.vexraUserId.trim() : typeof session.metadata?.userId === "string" && session.metadata.userId.trim() ? session.metadata.userId.trim() : typeof session.client_reference_id === "string" && session.client_reference_id.trim() ? session.client_reference_id.trim() : "";
+  if (!metaUserId) return void 0;
+  return db.prepare("SELECT * FROM users WHERE id = ?").get(metaUserId);
+}
+function resolveTrustedStripeProduct(session) {
+  return normalizePaidStripeProduct(session.metadata?.product) || normalizePaidStripeProduct(session.metadata?.badgeId);
+}
+function getStripePaymentIntentId(session) {
+  if (typeof session.payment_intent === "string") return session.payment_intent;
+  if (session.payment_intent && typeof session.payment_intent === "object") {
+    return session.payment_intent.id || "";
+  }
+  return "";
+}
+function recordStripeWebhookEvent(params) {
+  db.prepare(
+    `INSERT OR IGNORE INTO stripe_webhook_events
+     (event_id, event_type, checkout_session_id, payment_intent_id, user_id, product, payment_status, fulfillment_status, amount_total, currency, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    params.eventId,
+    params.eventType,
+    params.sessionId || "",
+    params.paymentIntentId || "",
+    params.userId || "",
+    params.product || "",
+    params.paymentStatus || "",
+    params.fulfillmentStatus,
+    Number(params.amountTotal || 0),
+    params.currency || "",
+    params.now
+  );
+}
+function fulfillConfirmedStripeSession(params) {
+  const { eventId, eventType, session, user, product } = params;
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const paymentIntentId = getStripePaymentIntentId(session);
+  const amountTotal = Number(session.amount_total || 0);
+  const currency = String(session.currency || "").toLowerCase();
+  const paymentStatus = String(session.payment_status || "");
+  return db.transaction(() => {
+    const existingEvent = db.prepare("SELECT event_id FROM stripe_webhook_events WHERE event_id = ?").get(eventId);
+    if (existingEvent) {
+      return {
+        duplicate: true,
+        fulfilled: false,
+        userId: user.id,
+        product,
+        awardedBadges: []
+      };
+    }
+    const existingFulfillment = db.prepare("SELECT checkout_session_id FROM stripe_fulfillments WHERE checkout_session_id = ?").get(session.id);
+    if (existingFulfillment) {
+      recordStripeWebhookEvent({
+        eventId,
+        eventType,
+        sessionId: session.id,
+        paymentIntentId,
+        userId: user.id,
+        product,
+        paymentStatus,
+        fulfillmentStatus: "duplicate_session",
+        amountTotal,
+        currency,
+        now
+      });
+      return {
+        duplicate: true,
+        fulfilled: false,
+        userId: user.id,
+        product,
+        awardedBadges: []
+      };
+    }
+    db.prepare(
+      `INSERT INTO stripe_fulfillments
+       (checkout_session_id, payment_intent_id, user_id, product, amount_total, currency, status, awarded_badges_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'fulfilled', '[]', ?)`
+    ).run(session.id, paymentIntentId, user.id, product, amountTotal, currency, now);
+    if (product === "premium") {
+      db.prepare("UPDATE users SET has_premium = 1, updated_at = ? WHERE id = ?").run(now, user.id);
+    } else if (product === "image-host") {
+      db.prepare("UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?").run(now, user.id);
+    }
+    const awardedBadges = syncAutomaticBadgesForUser(user.id, "stripe_webhook");
+    const requestId = typeof session.metadata?.requestId === "string" ? session.metadata.requestId.trim() : "";
+    if (requestId) {
+      db.prepare(
+        "UPDATE badge_requests SET status = 'confirmed', stripe_session_id = ?, reviewed_by = 'stripe_webhook', reviewed_at = ?, updated_at = ? WHERE id = ?"
+      ).run(session.id, now, now, requestId);
+    } else {
+      db.prepare(
+        "UPDATE badge_requests SET status = 'confirmed', reviewed_by = 'stripe_webhook', reviewed_at = ?, updated_at = ? WHERE stripe_session_id = ? AND status = 'pending'"
+      ).run(now, now, session.id);
+    }
+    db.prepare("UPDATE stripe_fulfillments SET awarded_badges_json = ? WHERE checkout_session_id = ?").run(
+      JSON.stringify(awardedBadges),
+      session.id
+    );
+    recordStripeWebhookEvent({
+      eventId,
+      eventType,
+      sessionId: session.id,
+      paymentIntentId,
+      userId: user.id,
+      product,
+      paymentStatus,
+      fulfillmentStatus: "fulfilled",
+      amountTotal,
+      currency,
+      now
+    });
+    return {
+      duplicate: false,
+      fulfilled: true,
+      userId: user.id,
+      product,
+      awardedBadges
+    };
+  })();
+}
 function resolveFrontendDistDir() {
   const baseDir = typeof __dirname !== "undefined" ? __dirname : process.cwd();
   const candidates = [
@@ -1641,6 +1857,122 @@ function createBackendApp(options) {
       allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"]
     })
   );
+  app.post("/api/webhooks/stripe", import_express.default.raw({ type: "application/json", limit: "2mb" }), (req, res) => {
+    const missingConfig = [];
+    if (!config.stripeSecretKey) missingConfig.push("STRIPE_SECRET_KEY");
+    if (!config.stripeWebhookSecret) missingConfig.push("STRIPE_WEBHOOK_SECRET");
+    if (missingConfig.length > 0) {
+      res.status(503).json({
+        error: `Missing required Stripe webhook configuration: ${missingConfig.join(", ")}`
+      });
+      return;
+    }
+    const stripe = getStripeClient();
+    const signature = req.get("stripe-signature");
+    if (!signature || !Buffer.isBuffer(req.body)) {
+      res.status(400).json({ error: "Missing Stripe signature or raw request body." });
+      return;
+    }
+    let event;
+    try {
+      event = stripe.webhooks.constructEvent(req.body, signature, config.stripeWebhookSecret);
+    } catch {
+      res.status(400).json({ error: "Invalid Stripe webhook signature." });
+      return;
+    }
+    const existingEvent = db.prepare("SELECT event_id, fulfillment_status FROM stripe_webhook_events WHERE event_id = ?").get(event.id);
+    if (existingEvent) {
+      res.json({ received: true, duplicate: true, fulfilled: false, status: existingEvent.fulfillment_status });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
+      const session = event.data.object;
+      const user = resolveTrustedStripeUser(session);
+      if (!user) {
+        res.status(400).json({ error: "Invalid or missing user metadata." });
+        return;
+      }
+      const product = resolveTrustedStripeProduct(session);
+      if (!product) {
+        res.status(400).json({ error: "Unsupported or missing product metadata." });
+        return;
+      }
+      if (event.type === "checkout.session.completed" && session.payment_status !== "paid") {
+        recordStripeWebhookEvent({
+          eventId: event.id,
+          eventType: event.type,
+          sessionId: session.id,
+          paymentIntentId: getStripePaymentIntentId(session),
+          userId: user.id,
+          product,
+          paymentStatus: String(session.payment_status || "unpaid"),
+          fulfillmentStatus: "awaiting_async_payment",
+          amountTotal: Number(session.amount_total || 0),
+          currency: String(session.currency || ""),
+          now
+        });
+        res.json({ received: true, fulfilled: false, status: "awaiting_payment" });
+        return;
+      }
+      const result = fulfillConfirmedStripeSession({
+        eventId: event.id,
+        eventType: event.type,
+        session,
+        user,
+        product
+      });
+      res.json({
+        received: true,
+        duplicate: result.duplicate,
+        fulfilled: result.fulfilled,
+        product: result.product,
+        awardedBadges: result.awardedBadges
+      });
+      return;
+    }
+    if (event.type === "checkout.session.async_payment_failed") {
+      const session = event.data.object;
+      const user = resolveTrustedStripeUser(session);
+      const product = resolveTrustedStripeProduct(session);
+      const requestId = typeof session.metadata?.requestId === "string" ? session.metadata.requestId.trim() : "";
+      db.transaction(() => {
+        const dup = db.prepare("SELECT event_id FROM stripe_webhook_events WHERE event_id = ?").get(event.id);
+        if (dup) return;
+        recordStripeWebhookEvent({
+          eventId: event.id,
+          eventType: event.type,
+          sessionId: session.id,
+          paymentIntentId: getStripePaymentIntentId(session),
+          userId: user?.id || "",
+          product: product || "",
+          paymentStatus: String(session.payment_status || "unpaid"),
+          fulfillmentStatus: "payment_failed",
+          amountTotal: Number(session.amount_total || 0),
+          currency: String(session.currency || ""),
+          now
+        });
+        if (requestId) {
+          db.prepare(
+            "UPDATE badge_requests SET status = 'rejected', stripe_session_id = ?, reviewed_by = 'stripe_webhook', reviewed_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'"
+          ).run(session.id, now, now, requestId);
+        } else if (session.id) {
+          db.prepare(
+            "UPDATE badge_requests SET status = 'rejected', reviewed_by = 'stripe_webhook', reviewed_at = ?, updated_at = ? WHERE stripe_session_id = ? AND status = 'pending'"
+          ).run(now, now, session.id);
+        }
+      })();
+      res.json({ received: true, fulfilled: false, status: "payment_failed" });
+      return;
+    }
+    recordStripeWebhookEvent({
+      eventId: event.id,
+      eventType: event.type,
+      fulfillmentStatus: "ignored",
+      now
+    });
+    res.json({ received: true, ignored: true });
+  });
   app.use(import_express.default.json({ limit: "1mb" }));
   const authLimiter = (0, import_express_rate_limit.default)({
     windowMs: 15 * 60 * 1e3,
@@ -1648,6 +1980,13 @@ function createBackendApp(options) {
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: "Too many authentication attempts. Please try again shortly." }
+  });
+  const checkoutLimiter = (0, import_express_rate_limit.default)({
+    windowMs: 10 * 60 * 1e3,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many checkout requests. Please wait a few minutes." }
   });
   const uploadLimiter = (0, import_express_rate_limit.default)({
     windowMs: 10 * 60 * 1e3,
@@ -2532,7 +2871,91 @@ function createBackendApp(options) {
       })
     });
   });
-  app.post("/api/badges/:id/action", authLimiter, requireAuth, (req, res) => {
+  async function handleCreateStripeCheckout(req, res, forcedProduct) {
+    const body = req.body ?? {};
+    if (body.priceId !== void 0 || body.price !== void 0 || body.amount !== void 0 || body.unitAmount !== void 0 || body.userId !== void 0 || body.vexraUserId !== void 0 || body.metadata !== void 0 || body.successUrl !== void 0 || body.cancelUrl !== void 0) {
+      res.status(400).json({ error: "Client-controlled prices, Price IDs, user IDs, or URLs are not permitted." });
+      return;
+    }
+    const product = forcedProduct ?? normalizePaidStripeProduct(body.product);
+    if (!product) {
+      res.status(400).json({ error: "Unsupported product identifier. Supported products: premium, image-host." });
+      return;
+    }
+    const missingVars = [];
+    if (!config.stripeSecretKey) missingVars.push("STRIPE_SECRET_KEY");
+    if (!config.frontendUrl) missingVars.push("FRONTEND_URL");
+    const serverPriceId = product === "premium" ? config.stripePricePremium : config.stripePriceImageHost;
+    if (!serverPriceId) {
+      missingVars.push(product === "premium" ? "STRIPE_PRICE_PREMIUM" : "STRIPE_PRICE_IMAGE_HOST");
+    }
+    if (missingVars.length > 0) {
+      res.status(503).json({
+        error: `Missing required Stripe configuration: ${missingVars.join(", ")}`
+      });
+      return;
+    }
+    const userId = req.authUser.id;
+    const badgeId = product;
+    const alreadyEarned = db.prepare("SELECT id FROM user_badges WHERE user_id = ? AND badge_id = ?").get(userId, badgeId);
+    if (alreadyEarned) {
+      res.status(409).json({
+        error: `You have already unlocked the ${product === "premium" ? "Premium" : "Image Host"} badge.`
+      });
+      return;
+    }
+    const stripe = getStripeClient();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const requestType = product === "premium" ? "premium_purchase" : "image_host_purchase";
+    const existingPending = db.prepare("SELECT id FROM badge_requests WHERE user_id = ? AND badge_id = ? AND status = 'pending'").get(userId, badgeId);
+    const requestId = existingPending?.id || import_crypto4.default.randomUUID();
+    try {
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        client_reference_id: userId,
+        customer_email: req.authUser.email,
+        line_items: [{ price: serverPriceId, quantity: 1 }],
+        success_url: `${config.frontendUrl}/dashboard?tab=badges&checkout=success`,
+        cancel_url: `${config.frontendUrl}/dashboard?tab=badges&checkout=cancelled`,
+        metadata: {
+          vexraUserId: userId,
+          userId,
+          product,
+          badgeId,
+          requestId
+        }
+      });
+      if (!session.url) {
+        res.status(502).json({ error: "Stripe Checkout session did not return a redirect URL." });
+        return;
+      }
+      if (existingPending) {
+        db.prepare("UPDATE badge_requests SET stripe_session_id = ?, updated_at = ? WHERE id = ?").run(
+          session.id,
+          now,
+          requestId
+        );
+      } else {
+        db.prepare(
+          `INSERT INTO badge_requests (id, user_id, badge_id, request_type, stripe_session_id, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`
+        ).run(requestId, userId, badgeId, requestType, session.id, now, now);
+      }
+      res.status(201).json({ url: session.url });
+    } catch {
+      res.status(502).json({ error: "Unable to create Stripe Checkout session." });
+    }
+  }
+  app.post("/api/stripe/checkout", checkoutLimiter, requireAuth, async (req, res) => {
+    await handleCreateStripeCheckout(req, res);
+  });
+  app.post("/api/stripe/checkout/premium", checkoutLimiter, requireAuth, async (req, res) => {
+    await handleCreateStripeCheckout(req, res, "premium");
+  });
+  app.post("/api/stripe/checkout/image-host", checkoutLimiter, requireAuth, async (req, res) => {
+    await handleCreateStripeCheckout(req, res, "image-host");
+  });
+  app.post("/api/badges/:id/action", authLimiter, requireAuth, async (req, res) => {
     const idCheck = validateBadgeId(req.params.id);
     if (!idCheck.valid) {
       res.status(400).json({ error: "Invalid badge identifier." });
@@ -2549,17 +2972,28 @@ function createBackendApp(options) {
       });
       return;
     }
+    if (badge.award_rule === "premium_purchase") {
+      await handleCreateStripeCheckout(req, res, "premium");
+      return;
+    }
+    if (badge.award_rule === "image_host_purchase") {
+      await handleCreateStripeCheckout(req, res, "image-host");
+      return;
+    }
     const userId = req.authUser.id;
     const alreadyEarned = db.prepare("SELECT id FROM user_badges WHERE user_id = ? AND badge_id = ?").get(userId, badge.id);
     if (alreadyEarned && badge.award_rule !== "donor_threshold" && badge.award_rule !== "gift_confirmation") {
       res.status(409).json({ error: `You have already unlocked the ${badge.name} badge.` });
       return;
     }
-    const existingPending = db.prepare("SELECT id FROM badge_requests WHERE user_id = ? AND badge_id = ? AND status = 'pending'").get(userId, badge.id);
+    const existingPending = db.prepare("SELECT id, stripe_session_id FROM badge_requests WHERE user_id = ? AND badge_id = ? AND status = 'pending'").get(userId, badge.id);
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 300) : "";
     if (badge.award_rule === "helper_eligibility") {
-      const actionUrl = badge.action_url || config.discordInviteUrl;
+      if (!config.discordUrl) {
+        res.status(503).json({ error: "Missing required configuration: DISCORD_URL" });
+        return;
+      }
       if (!existingPending) {
         db.prepare(
           `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
@@ -2568,44 +3002,8 @@ function createBackendApp(options) {
       }
       res.json({
         status: "pending",
-        actionUrl,
+        actionUrl: config.discordUrl,
         message: "Your Helper eligibility check has been submitted. The Helper badge will be awarded automatically once verified."
-      });
-      return;
-    }
-    if (badge.award_rule === "premium_purchase") {
-      if (existingPending) {
-        res.json({
-          status: "pending",
-          message: "Your Premium subscription payment is awaiting confirmation. The Premium badge will be awarded automatically once confirmed."
-        });
-        return;
-      }
-      db.prepare(
-        `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
-         VALUES (?, ?, ?, 'premium_purchase', ?, 'pending', ?, ?)`
-      ).run(import_crypto4.default.randomUUID(), userId, badge.id, notes, now, now);
-      res.status(201).json({
-        status: "pending",
-        message: "Premium purchase initiated and awaiting payment confirmation. The Premium badge will be awarded automatically after confirmation."
-      });
-      return;
-    }
-    if (badge.award_rule === "image_host_purchase") {
-      if (existingPending) {
-        res.json({
-          status: "pending",
-          message: "Your Image Host package payment is awaiting confirmation. The Image Host badge will be awarded automatically once confirmed."
-        });
-        return;
-      }
-      db.prepare(
-        `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
-         VALUES (?, ?, ?, 'image_host_purchase', ?, 'pending', ?, ?)`
-      ).run(import_crypto4.default.randomUUID(), userId, badge.id, notes, now, now);
-      res.status(201).json({
-        status: "pending",
-        message: "Image Host purchase initiated and awaiting payment confirmation. The Image Host badge will be awarded automatically after confirmation."
       });
       return;
     }
@@ -3458,6 +3856,13 @@ function createBackendApp(options) {
 
 // backend/server.ts
 async function startBackend() {
+  const envCheck = validateEnvironment();
+  if (!envCheck.valid) {
+    console.warn(`[vexra-backend] Missing environment variables: ${envCheck.missing.join(", ")}`);
+    if (process.env.STRICT_ENV_VALIDATION === "true") {
+      throw new Error(`Missing required environment variables: ${envCheck.missing.join(", ")}`);
+    }
+  }
   await initDatabase();
   const app = createBackendApp();
   const port = Number(process.env.PORT || 8080);

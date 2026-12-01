@@ -292,6 +292,14 @@ export const api = {
     return request<{ entitlements: UserEntitlements; badges: BadgeCatalogItem[] }>('/api/badges');
   },
 
+  createStripeCheckout(product: 'premium' | 'image-host') {
+    const endpoint =
+      product === 'premium' ? '/api/stripe/checkout/premium' : '/api/stripe/checkout/image-host';
+    return request<{ url: string }>(endpoint, {
+      method: 'POST',
+    });
+  },
+
   triggerBadgeAction(
     badgeId: string,
     payload?: {
@@ -301,13 +309,15 @@ export const api = {
       notes?: string;
     }
   ) {
-    return request<{ status: string; actionUrl?: string; message: string }>(
-      `/api/badges/${encodeURIComponent(badgeId)}/action`,
-      {
-        method: 'POST',
-        body: JSON.stringify(payload || {}),
-      }
-    );
+    return request<{
+      status?: string;
+      url?: string;
+      actionUrl?: string;
+      message?: string;
+    }>(`/api/badges/${encodeURIComponent(badgeId)}/action`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    });
   },
 
   createBadge(payload: {

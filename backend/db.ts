@@ -365,6 +365,7 @@ const SCHEMA_SQL = `
     recipient_username TEXT NOT NULL DEFAULT '',
     gift_product TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
+    stripe_session_id TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'rejected')),
     reviewed_by TEXT NOT NULL DEFAULT '',
     reviewed_at TEXT,
@@ -372,6 +373,32 @@ const SCHEMA_SQL = `
     updated_at TEXT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS stripe_webhook_events (
+    event_id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    checkout_session_id TEXT NOT NULL DEFAULT '',
+    payment_intent_id TEXT NOT NULL DEFAULT '',
+    user_id TEXT NOT NULL DEFAULT '',
+    product TEXT NOT NULL DEFAULT '',
+    payment_status TEXT NOT NULL DEFAULT '',
+    fulfillment_status TEXT NOT NULL DEFAULT 'processed',
+    amount_total INTEGER NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS stripe_fulfillments (
+    checkout_session_id TEXT PRIMARY KEY,
+    payment_intent_id TEXT NOT NULL DEFAULT '',
+    user_id TEXT NOT NULL,
+    product TEXT NOT NULL,
+    amount_total INTEGER NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'fulfilled',
+    awarded_badges_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL
   );
 
   CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
@@ -385,6 +412,8 @@ const SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_user_badges_badge ON user_badges(badge_id);
   CREATE INDEX IF NOT EXISTS idx_badge_requests_user ON badge_requests(user_id, created_at);
   CREATE INDEX IF NOT EXISTS idx_badge_requests_status ON badge_requests(status, created_at);
+  CREATE INDEX IF NOT EXISTS idx_stripe_webhook_events_session ON stripe_webhook_events(checkout_session_id);
+  CREATE INDEX IF NOT EXISTS idx_stripe_fulfillments_user ON stripe_fulfillments(user_id, created_at);
 `;
 
 const OFFICIAL_BADGES_SEED = [
@@ -409,7 +438,7 @@ const OFFICIAL_BADGES_SEED = [
     description: 'Be active and help users in the community.',
     requirement: 'Actively help and support members of the Vexra community.',
     action_label: 'Join Discord',
-    action_url: config.discordInviteUrl,
+    action_url: '',
     award_rule: 'helper_eligibility',
     award_text: 'Automatically after eligibility is verified.',
     category: 'community',
@@ -566,6 +595,19 @@ export function initDatabase(): Promise<void> {
       ['sort_order', 'INTEGER NOT NULL DEFAULT 100'],
     ]);
 
+    ensureColumns('badge_requests', [
+      ['stripe_session_id', "TEXT NOT NULL DEFAULT ''"],
+    ]);
+
+    rawDb.exec(
+      'CREATE INDEX IF NOT EXISTS idx_badge_requests_stripe_session ON badge_requests(stripe_session_id);'
+    );
+
+    // Clear any previously seeded fallback Discord URL so DISCORD_URL remains the single source of truth
+    rawDb.exec(
+      "UPDATE badges SET action_url = '' WHERE id = 'helper' AND action_url = 'https://discord.gg/vexra';"
+    );
+
     // Seed official English-only Vexra badges if missing (preserve existing admin edits if already present)
     const now = new Date().toISOString();
     const seedStmt = rawDb.prepare(
@@ -664,11 +706,38 @@ export interface BadgeRequestRow {
   recipient_username: string;
   gift_product: string;
   notes: string;
+  stripe_session_id: string;
   status: 'pending' | 'confirmed' | 'rejected';
   reviewed_by: string;
   reviewed_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface StripeWebhookEventRow {
+  event_id: string;
+  event_type: string;
+  checkout_session_id: string;
+  payment_intent_id: string;
+  user_id: string;
+  product: string;
+  payment_status: string;
+  fulfillment_status: string;
+  amount_total: number;
+  currency: string;
+  created_at: string;
+}
+
+export interface StripeFulfillmentRow {
+  checkout_session_id: string;
+  payment_intent_id: string;
+  user_id: string;
+  product: string;
+  amount_total: number;
+  currency: string;
+  status: string;
+  awarded_badges_json: string;
+  created_at: string;
 }
 
 export interface ProfileRow {

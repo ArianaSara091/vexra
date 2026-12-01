@@ -1,8 +1,17 @@
 import { createBackendApp } from './app';
+import { validateEnvironment } from './config';
 import { db, initDatabase } from './db';
 import { getSmtpStatus } from './mailer';
 
 async function startBackend() {
+  const envCheck = validateEnvironment();
+  if (!envCheck.valid) {
+    console.warn(`[vexra-backend] Missing environment variables: ${envCheck.missing.join(', ')}`);
+    if (process.env.STRICT_ENV_VALIDATION === 'true') {
+      throw new Error(`Missing required environment variables: ${envCheck.missing.join(', ')}`);
+    }
+  }
+
   await initDatabase();
 
   const app = createBackendApp();

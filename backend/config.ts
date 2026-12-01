@@ -57,17 +57,60 @@ export function getSmtpConfig(): SmtpRuntimeConfig {
   };
 }
 
+export const REQUIRED_ENV_VARS = [
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'STRIPE_PRICE_PREMIUM',
+  'STRIPE_PRICE_IMAGE_HOST',
+  'DISCORD_URL',
+  'FRONTEND_URL',
+  'JWT_SECRET',
+  'DB_PATH',
+  'UPLOAD_DIR',
+] as const;
+
+export function validateEnvironment(): { valid: boolean; missing: string[] } {
+  const missing: string[] = [];
+  for (const key of REQUIRED_ENV_VARS) {
+    const val = cleanEnv(process.env[key]);
+    if (!val) {
+      missing.push(key);
+    }
+  }
+  return {
+    valid: missing.length === 0,
+    missing,
+  };
+}
+
+function sanitizeDiscordUrl(raw: string | undefined): string {
+  const cleaned = cleanEnv(raw);
+  if (!cleaned) return '';
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
 export const config = {
   port: Number(process.env.PORT || 3000),
   backendPort: Number(process.env.PORT || 8080),
   nodeEnv: process.env.NODE_ENV || 'development',
-  appUrl: (process.env.APP_URL || process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, ''),
-  frontendUrl: (process.env.FRONTEND_URL || '').trim().replace(/\/+$/, ''),
-  dbPath: path.resolve(process.cwd(), process.env.DB_PATH || './data/vexra.db'),
-  uploadDir: path.resolve(process.cwd(), process.env.UPLOAD_DIR || './uploads'),
+  appUrl: (cleanEnv(process.env.APP_URL) || cleanEnv(process.env.FRONTEND_URL) || 'http://localhost:3000').replace(
+    /\/+$/,
+    ''
+  ),
+  frontendUrl: cleanEnv(process.env.FRONTEND_URL).replace(/\/+$/, ''),
+  dbPath: path.resolve(process.cwd(), cleanEnv(process.env.DB_PATH) || './data/vexra.db'),
+  uploadDir: path.resolve(process.cwd(), cleanEnv(process.env.UPLOAD_DIR) || './uploads'),
   jwtSecret:
-    process.env.JWT_SECRET && process.env.JWT_SECRET.trim().length >= 16
-      ? process.env.JWT_SECRET.trim()
+    cleanEnv(process.env.JWT_SECRET).length >= 16
+      ? cleanEnv(process.env.JWT_SECRET)
       : fallbackJwtSecret,
   get smtp(): SmtpRuntimeConfig {
     return getSmtpConfig();
@@ -76,20 +119,24 @@ export const config = {
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean),
-  discordInviteUrl: cleanEnv(process.env.DISCORD_INVITE_URL) || 'https://discord.gg/vexra',
+  discordUrl: sanitizeDiscordUrl(process.env.DISCORD_URL),
   paymentWebhookSecret: cleanEnv(process.env.PAYMENT_WEBHOOK_SECRET),
+  stripeSecretKey: cleanEnv(process.env.STRIPE_SECRET_KEY),
+  stripeWebhookSecret: cleanEnv(process.env.STRIPE_WEBHOOK_SECRET),
+  stripePricePremium: cleanEnv(process.env.STRIPE_PRICE_PREMIUM),
+  stripePriceImageHost: cleanEnv(process.env.STRIPE_PRICE_IMAGE_HOST),
   allowedOrigins: Array.from(
     new Set(
       [
-        process.env.APP_URL,
-        process.env.FRONTEND_URL,
+        cleanEnv(process.env.APP_URL),
+        cleanEnv(process.env.FRONTEND_URL),
         'https://vexra.wtf',
         'https://www.vexra.wtf',
         'http://localhost:3000',
         'http://localhost:5173',
         'http://127.0.0.1:3000',
       ]
-        .filter((v): v is string => Boolean(v && v.trim()))
+        .filter((v): v is string => Boolean(v))
         .map((v) => v.replace(/\/+$/, ''))
     )
   ),

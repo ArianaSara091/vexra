@@ -14,7 +14,10 @@ export function BadgesCatalogPanel({ onBadgesChanged }: Props) {
   const [loading, setLoading] = useState(true);
   const [expandedBadgeId, setExpandedBadgeId] = useState<string | null>(null);
   const [busyBadgeId, setBusyBadgeId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
 
   const [donationAmount, setDonationAmount] = useState('10');
   const [verifiedNotes, setVerifiedNotes] = useState('');
@@ -38,8 +41,47 @@ export function BadgesCatalogPanel({ onBadgesChanged }: Props) {
   }, []);
 
   useEffect(() => {
-    loadCatalog();
-  }, [loadCatalog]);
+    const run = async () => {
+      await loadCatalog();
+      const params = new URLSearchParams(window.location.search);
+      const checkoutState = params.get('checkout');
+      if (checkoutState === 'success') {
+        onBadgesChanged?.();
+        setFeedback({
+          type: 'ok',
+          text: 'Returned from Stripe Checkout. Your badge and entitlement unlock automatically once Stripe confirms the payment.',
+        });
+      } else if (checkoutState === 'cancelled') {
+        setFeedback({
+          type: 'err',
+          text: 'Stripe Checkout was cancelled. No charges were completed.',
+        });
+      }
+    };
+    run();
+  }, [loadCatalog, onBadgesChanged]);
+
+  const handleStripePurchase = async (
+    badge: BadgeCatalogItem,
+    product: 'premium' | 'image-host'
+  ) => {
+    setBusyBadgeId(badge.id);
+    setFeedback(null);
+    try {
+      const res = await api.createStripeCheckout(product);
+      const parsed = new URL(res.url);
+      if (parsed.protocol !== 'https:') {
+        throw new Error('Received an invalid Stripe Checkout URL.');
+      }
+      window.location.assign(parsed.toString());
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Unable to start Stripe Checkout.',
+      });
+      setBusyBadgeId(null);
+    }
+  };
 
   const handleAction = async (
     badge: BadgeCatalogItem,
@@ -54,7 +96,10 @@ export function BadgesCatalogPanel({ onBadgesChanged }: Props) {
     setFeedback(null);
     try {
       const res = await api.triggerBadgeAction(badge.id, payload);
-      setFeedback({ type: 'ok', text: res.message });
+      setFeedback({
+        type: 'ok',
+        text: res.message || 'Request submitted.',
+      });
       setExpandedBadgeId(null);
       setVerifiedNotes('');
       setGiftRecipient('');
@@ -71,6 +116,14 @@ export function BadgesCatalogPanel({ onBadgesChanged }: Props) {
   };
 
   const handleButtonClick = (badge: BadgeCatalogItem) => {
+    if (badge.awardRule === 'premium_purchase') {
+      handleStripePurchase(badge, 'premium');
+      return;
+    }
+    if (badge.awardRule === 'image_host_purchase') {
+      handleStripePurchase(badge, 'image-host');
+      return;
+    }
     if (
       badge.awardRule === 'donor_threshold' ||
       badge.awardRule === 'gift_confirmation' ||
@@ -106,6 +159,18 @@ export function BadgesCatalogPanel({ onBadgesChanged }: Props) {
               {earnedCount} / {badges.length}
             </span>
           </div>
+          {entitlements?.hasPremium && (
+            <div className="rounded-lg border border-emerald-500/30 bg-[#080808] px-3.5 py-2 text-xs">
+              <span className="text-[#9EA6B5]">Premium: </span>
+              <span className="font-semibold text-emerald-300">Active</span>
+            </div>
+          )}
+          {entitlements?.hasImageHost && (
+            <div className="rounded-lg border border-emerald-500/30 bg-[#080808] px-3.5 py-2 text-xs">
+              <span className="text-[#9EA6B5]">Image Host: </span>
+              <span className="font-semibold text-emerald-300">Active</span>
+            </div>
+          )}
           {entitlements && (
             <div className="rounded-lg border border-white/10 bg-[#080808] px-3.5 py-2 text-xs">
               <span className="text-[#9EA6B5]">Confirmed Donations: </span>
@@ -125,7 +190,7 @@ export function BadgesCatalogPanel({ onBadgesChanged }: Props) {
               : 'border-rose-500/30 bg-rose-500/[0.07] text-rose-300'
           }`}
         >
-          {feedback.text}
+          <span>{feedback.text}</span>
         </div>
       )}
 
@@ -341,7 +406,12 @@ export function BadgesCatalogPanel({ onBadgesChanged }: Props) {
                       onClick={() => handleButtonClick(badge)}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-[#168BFF] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#2A96FF] disabled:opacity-50 cursor-pointer"
                     >
-                      {isBusy ? 'Processing...' : badge.actionLabel}
+                      {isBusy
+                        ? badge.awardRule === 'premium_purchase' ||
+                          badge.awardRule === 'image_host_purchase'
+                          ? 'Redirecting...'
+                          : 'Processing...'
+                        : badge.actionLabel}
                     </button>
                   ) : null}
                 </div>

@@ -5,6 +5,7 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
 import path from 'path';
+import Stripe from 'stripe';
 import { config } from './config';
 import { BadgeRequestRow, BadgeRow, CustomButtonRow, db, ProfileRow, SocialLinkRow, UserRow } from './db';
 import { getSmtpStatus, sendPasswordResetEmail, sendVerificationEmail, verifySmtpConnection } from './mailer';
@@ -360,9 +361,7 @@ function serializeCustomButton(row: CustomButtonRow) {
 
 function serializeBadge(row: BadgeRow & { awarded_count?: number }) {
   const effectiveActionUrl =
-    row.award_rule === 'helper_eligibility' && !row.action_url
-      ? config.discordInviteUrl
-      : row.action_url || '';
+    row.award_rule === 'helper_eligibility' ? config.discordUrl : row.action_url || '';
   return {
     id: row.id,
     name: row.name,
@@ -489,6 +488,199 @@ function syncAutomaticBadgesForUser(userId: string, awardedBy = 'system'): strin
   return newlyAwarded;
 }
 
+type StripePaidProduct = 'premium' | 'image-host';
+type NormalizedStripeProduct = StripePaidProduct | 'verified' | 'donor' | 'gifter';
+
+function getStripeClient(): Stripe | null {
+  if (!config.stripeSecretKey) return null;
+  return new Stripe(config.stripeSecretKey);
+}
+
+function normalizePaidStripeProduct(raw: unknown): StripePaidProduct | null {
+  if (typeof raw !== 'string') return null;
+  const val = raw.trim().toLowerCase();
+  if (val === 'premium') return 'premium';
+  if (val === 'image-host') return 'image-host';
+  return null;
+}
+
+function resolveTrustedStripeUser(session: Stripe.Checkout.Session): UserRow | undefined {
+  const metaUserId =
+    typeof session.metadata?.vexraUserId === 'string' && session.metadata.vexraUserId.trim()
+      ? session.metadata.vexraUserId.trim()
+      : typeof session.metadata?.userId === 'string' && session.metadata.userId.trim()
+        ? session.metadata.userId.trim()
+        : typeof session.client_reference_id === 'string' && session.client_reference_id.trim()
+          ? session.client_reference_id.trim()
+          : '';
+
+  if (!metaUserId) return undefined;
+  return db.prepare('SELECT * FROM users WHERE id = ?').get(metaUserId) as UserRow | undefined;
+}
+
+function resolveTrustedStripeProduct(session: Stripe.Checkout.Session): StripePaidProduct | null {
+  return (
+    normalizePaidStripeProduct(session.metadata?.product) ||
+    normalizePaidStripeProduct(session.metadata?.badgeId)
+  );
+}
+
+function getStripePaymentIntentId(session: Stripe.Checkout.Session): string {
+  if (typeof session.payment_intent === 'string') return session.payment_intent;
+  if (session.payment_intent && typeof session.payment_intent === 'object') {
+    return session.payment_intent.id || '';
+  }
+  return '';
+}
+
+function recordStripeWebhookEvent(params: {
+  eventId: string;
+  eventType: string;
+  sessionId?: string;
+  paymentIntentId?: string;
+  userId?: string;
+  product?: string;
+  paymentStatus?: string;
+  fulfillmentStatus: string;
+  amountTotal?: number;
+  currency?: string;
+  now: string;
+}): void {
+  db.prepare(
+    `INSERT OR IGNORE INTO stripe_webhook_events
+     (event_id, event_type, checkout_session_id, payment_intent_id, user_id, product, payment_status, fulfillment_status, amount_total, currency, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    params.eventId,
+    params.eventType,
+    params.sessionId || '',
+    params.paymentIntentId || '',
+    params.userId || '',
+    params.product || '',
+    params.paymentStatus || '',
+    params.fulfillmentStatus,
+    Number(params.amountTotal || 0),
+    params.currency || '',
+    params.now
+  );
+}
+
+function fulfillConfirmedStripeSession(params: {
+  eventId: string;
+  eventType: string;
+  session: Stripe.Checkout.Session;
+  user: UserRow;
+  product: StripePaidProduct;
+}): {
+  duplicate: boolean;
+  fulfilled: boolean;
+  userId: string;
+  product: StripePaidProduct;
+  awardedBadges: string[];
+} {
+  const { eventId, eventType, session, user, product } = params;
+  const now = new Date().toISOString();
+  const paymentIntentId = getStripePaymentIntentId(session);
+  const amountTotal = Number(session.amount_total || 0);
+  const currency = String(session.currency || '').toLowerCase();
+  const paymentStatus = String(session.payment_status || '');
+
+  return db.transaction(() => {
+    const existingEvent = db
+      .prepare('SELECT event_id FROM stripe_webhook_events WHERE event_id = ?')
+      .get(eventId);
+    if (existingEvent) {
+      return {
+        duplicate: true,
+        fulfilled: false,
+        userId: user.id,
+        product,
+        awardedBadges: [],
+      };
+    }
+
+    const existingFulfillment = db
+      .prepare('SELECT checkout_session_id FROM stripe_fulfillments WHERE checkout_session_id = ?')
+      .get(session.id);
+    if (existingFulfillment) {
+      recordStripeWebhookEvent({
+        eventId,
+        eventType,
+        sessionId: session.id,
+        paymentIntentId,
+        userId: user.id,
+        product,
+        paymentStatus,
+        fulfillmentStatus: 'duplicate_session',
+        amountTotal,
+        currency,
+        now,
+      });
+      return {
+        duplicate: true,
+        fulfilled: false,
+        userId: user.id,
+        product,
+        awardedBadges: [],
+      };
+    }
+
+    // Reserve unique fulfillment lock on checkout_session_id before granting entitlements
+    db.prepare(
+      `INSERT INTO stripe_fulfillments
+       (checkout_session_id, payment_intent_id, user_id, product, amount_total, currency, status, awarded_badges_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'fulfilled', '[]', ?)`
+    ).run(session.id, paymentIntentId, user.id, product, amountTotal, currency, now);
+
+    if (product === 'premium') {
+      db.prepare('UPDATE users SET has_premium = 1, updated_at = ? WHERE id = ?').run(now, user.id);
+    } else if (product === 'image-host') {
+      db.prepare('UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?').run(now, user.id);
+    }
+
+    const awardedBadges = syncAutomaticBadgesForUser(user.id, 'stripe_webhook');
+
+    // Confirm linked badge request if present
+    const requestId = typeof session.metadata?.requestId === 'string' ? session.metadata.requestId.trim() : '';
+    if (requestId) {
+      db.prepare(
+        "UPDATE badge_requests SET status = 'confirmed', stripe_session_id = ?, reviewed_by = 'stripe_webhook', reviewed_at = ?, updated_at = ? WHERE id = ?"
+      ).run(session.id, now, now, requestId);
+    } else {
+      db.prepare(
+        "UPDATE badge_requests SET status = 'confirmed', reviewed_by = 'stripe_webhook', reviewed_at = ?, updated_at = ? WHERE stripe_session_id = ? AND status = 'pending'"
+      ).run(now, now, session.id);
+    }
+
+    db.prepare('UPDATE stripe_fulfillments SET awarded_badges_json = ? WHERE checkout_session_id = ?').run(
+      JSON.stringify(awardedBadges),
+      session.id
+    );
+
+    recordStripeWebhookEvent({
+      eventId,
+      eventType,
+      sessionId: session.id,
+      paymentIntentId,
+      userId: user.id,
+      product,
+      paymentStatus,
+      fulfillmentStatus: 'fulfilled',
+      amountTotal,
+      currency,
+      now,
+    });
+
+    return {
+      duplicate: false,
+      fulfilled: true,
+      userId: user.id,
+      product,
+      awardedBadges,
+    };
+  })();
+}
+
 function resolveFrontendDistDir(): string | null {
   const baseDir = typeof __dirname !== 'undefined' ? __dirname : process.cwd();
   const candidates = [
@@ -537,6 +729,142 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     })
   );
 
+  // Stripe Webhook MUST receive the raw unparsed request Buffer before express.json()
+  app.post('/api/webhooks/stripe', express.raw({ type: 'application/json', limit: '2mb' }), (req, res) => {
+    const missingConfig: string[] = [];
+    if (!config.stripeSecretKey) missingConfig.push('STRIPE_SECRET_KEY');
+    if (!config.stripeWebhookSecret) missingConfig.push('STRIPE_WEBHOOK_SECRET');
+    if (missingConfig.length > 0) {
+      res.status(503).json({
+        error: `Missing required Stripe webhook configuration: ${missingConfig.join(', ')}`,
+      });
+      return;
+    }
+
+    const stripe = getStripeClient()!;
+    const signature = req.get('stripe-signature');
+    if (!signature || !Buffer.isBuffer(req.body)) {
+      res.status(400).json({ error: 'Missing Stripe signature or raw request body.' });
+      return;
+    }
+
+    let event: Stripe.Event;
+    try {
+      event = stripe.webhooks.constructEvent(req.body, signature, config.stripeWebhookSecret);
+    } catch {
+      res.status(400).json({ error: 'Invalid Stripe webhook signature.' });
+      return;
+    }
+
+    const existingEvent = db
+      .prepare('SELECT event_id, fulfillment_status FROM stripe_webhook_events WHERE event_id = ?')
+      .get(event.id) as { event_id: string; fulfillment_status: string } | undefined;
+    if (existingEvent) {
+      res.json({ received: true, duplicate: true, fulfilled: false, status: existingEvent.fulfillment_status });
+      return;
+    }
+
+    const now = new Date().toISOString();
+
+    if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
+      const session = event.data.object as Stripe.Checkout.Session;
+      const user = resolveTrustedStripeUser(session);
+      if (!user) {
+        res.status(400).json({ error: 'Invalid or missing user metadata.' });
+        return;
+      }
+
+      const product = resolveTrustedStripeProduct(session);
+      if (!product) {
+        res.status(400).json({ error: 'Unsupported or missing product metadata.' });
+        return;
+      }
+
+      // For checkout.session.completed, confirm payment_status === 'paid' before granting entitlement
+      if (event.type === 'checkout.session.completed' && session.payment_status !== 'paid') {
+        recordStripeWebhookEvent({
+          eventId: event.id,
+          eventType: event.type,
+          sessionId: session.id,
+          paymentIntentId: getStripePaymentIntentId(session),
+          userId: user.id,
+          product,
+          paymentStatus: String(session.payment_status || 'unpaid'),
+          fulfillmentStatus: 'awaiting_async_payment',
+          amountTotal: Number(session.amount_total || 0),
+          currency: String(session.currency || ''),
+          now,
+        });
+        res.json({ received: true, fulfilled: false, status: 'awaiting_payment' });
+        return;
+      }
+
+      const result = fulfillConfirmedStripeSession({
+        eventId: event.id,
+        eventType: event.type,
+        session,
+        user,
+        product,
+      });
+
+      res.json({
+        received: true,
+        duplicate: result.duplicate,
+        fulfilled: result.fulfilled,
+        product: result.product,
+        awardedBadges: result.awardedBadges,
+      });
+      return;
+    }
+
+    if (event.type === 'checkout.session.async_payment_failed') {
+      const session = event.data.object as Stripe.Checkout.Session;
+      const user = resolveTrustedStripeUser(session);
+      const product = resolveTrustedStripeProduct(session);
+      const requestId = typeof session.metadata?.requestId === 'string' ? session.metadata.requestId.trim() : '';
+
+      db.transaction(() => {
+        const dup = db.prepare('SELECT event_id FROM stripe_webhook_events WHERE event_id = ?').get(event.id);
+        if (dup) return;
+
+        recordStripeWebhookEvent({
+          eventId: event.id,
+          eventType: event.type,
+          sessionId: session.id,
+          paymentIntentId: getStripePaymentIntentId(session),
+          userId: user?.id || '',
+          product: product || '',
+          paymentStatus: String(session.payment_status || 'unpaid'),
+          fulfillmentStatus: 'payment_failed',
+          amountTotal: Number(session.amount_total || 0),
+          currency: String(session.currency || ''),
+          now,
+        });
+
+        if (requestId) {
+          db.prepare(
+            "UPDATE badge_requests SET status = 'rejected', stripe_session_id = ?, reviewed_by = 'stripe_webhook', reviewed_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'"
+          ).run(session.id, now, now, requestId);
+        } else if (session.id) {
+          db.prepare(
+            "UPDATE badge_requests SET status = 'rejected', reviewed_by = 'stripe_webhook', reviewed_at = ?, updated_at = ? WHERE stripe_session_id = ? AND status = 'pending'"
+          ).run(now, now, session.id);
+        }
+      })();
+
+      res.json({ received: true, fulfilled: false, status: 'payment_failed' });
+      return;
+    }
+
+    recordStripeWebhookEvent({
+      eventId: event.id,
+      eventType: event.type,
+      fulfillmentStatus: 'ignored',
+      now,
+    });
+    res.json({ received: true, ignored: true });
+  });
+
   app.use(express.json({ limit: '1mb' }));
 
   const authLimiter = rateLimit({
@@ -545,6 +873,14 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Too many authentication attempts. Please try again shortly.' },
+  });
+
+  const checkoutLimiter = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many checkout requests. Please wait a few minutes.' },
   });
 
   const uploadLimiter = rateLimit({
@@ -1731,8 +2067,124 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     });
   });
 
-  // Authenticated User: Trigger badge action (Join Discord / Purchase / Unlock / Donate / Gift)
-  app.post('/api/badges/:id/action', authLimiter, requireAuth, (req: AuthedRequest, res) => {
+  async function handleCreateStripeCheckout(
+    req: AuthedRequest,
+    res: Response,
+    forcedProduct?: StripePaidProduct
+  ): Promise<void> {
+    const body = req.body ?? {};
+    if (
+      body.priceId !== undefined ||
+      body.price !== undefined ||
+      body.amount !== undefined ||
+      body.unitAmount !== undefined ||
+      body.userId !== undefined ||
+      body.vexraUserId !== undefined ||
+      body.metadata !== undefined ||
+      body.successUrl !== undefined ||
+      body.cancelUrl !== undefined
+    ) {
+      res.status(400).json({ error: 'Client-controlled prices, Price IDs, user IDs, or URLs are not permitted.' });
+      return;
+    }
+
+    const product = forcedProduct ?? normalizePaidStripeProduct(body.product);
+    if (!product) {
+      res.status(400).json({ error: 'Unsupported product identifier. Supported products: premium, image-host.' });
+      return;
+    }
+
+    const missingVars: string[] = [];
+    if (!config.stripeSecretKey) missingVars.push('STRIPE_SECRET_KEY');
+    if (!config.frontendUrl) missingVars.push('FRONTEND_URL');
+    const serverPriceId = product === 'premium' ? config.stripePricePremium : config.stripePriceImageHost;
+    if (!serverPriceId) {
+      missingVars.push(product === 'premium' ? 'STRIPE_PRICE_PREMIUM' : 'STRIPE_PRICE_IMAGE_HOST');
+    }
+
+    if (missingVars.length > 0) {
+      res.status(503).json({
+        error: `Missing required Stripe configuration: ${missingVars.join(', ')}`,
+      });
+      return;
+    }
+
+    const userId = req.authUser!.id;
+    const badgeId = product;
+    const alreadyEarned = db
+      .prepare('SELECT id FROM user_badges WHERE user_id = ? AND badge_id = ?')
+      .get(userId, badgeId);
+    if (alreadyEarned) {
+      res.status(409).json({
+        error: `You have already unlocked the ${product === 'premium' ? 'Premium' : 'Image Host'} badge.`,
+      });
+      return;
+    }
+
+    const stripe = getStripeClient()!;
+    const now = new Date().toISOString();
+    const requestType = product === 'premium' ? 'premium_purchase' : 'image_host_purchase';
+    const existingPending = db
+      .prepare("SELECT id FROM badge_requests WHERE user_id = ? AND badge_id = ? AND status = 'pending'")
+      .get(userId, badgeId) as { id: string } | undefined;
+    const requestId = existingPending?.id || crypto.randomUUID();
+
+    try {
+      const session = await stripe.checkout.sessions.create({
+        mode: 'payment',
+        client_reference_id: userId,
+        customer_email: req.authUser!.email,
+        line_items: [{ price: serverPriceId, quantity: 1 }],
+        success_url: `${config.frontendUrl}/dashboard?tab=badges&checkout=success`,
+        cancel_url: `${config.frontendUrl}/dashboard?tab=badges&checkout=cancelled`,
+        metadata: {
+          vexraUserId: userId,
+          userId,
+          product,
+          badgeId,
+          requestId,
+        },
+      });
+
+      if (!session.url) {
+        res.status(502).json({ error: 'Stripe Checkout session did not return a redirect URL.' });
+        return;
+      }
+
+      if (existingPending) {
+        db.prepare('UPDATE badge_requests SET stripe_session_id = ?, updated_at = ? WHERE id = ?').run(
+          session.id,
+          now,
+          requestId
+        );
+      } else {
+        db.prepare(
+          `INSERT INTO badge_requests (id, user_id, badge_id, request_type, stripe_session_id, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`
+        ).run(requestId, userId, badgeId, requestType, session.id, now, now);
+      }
+
+      res.status(201).json({ url: session.url });
+    } catch {
+      res.status(502).json({ error: 'Unable to create Stripe Checkout session.' });
+    }
+  }
+
+  // Authenticated User: Create Stripe Checkout Session (server-controlled prices & user metadata)
+  app.post('/api/stripe/checkout', checkoutLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    await handleCreateStripeCheckout(req, res);
+  });
+
+  app.post('/api/stripe/checkout/premium', checkoutLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    await handleCreateStripeCheckout(req, res, 'premium');
+  });
+
+  app.post('/api/stripe/checkout/image-host', checkoutLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    await handleCreateStripeCheckout(req, res, 'image-host');
+  });
+
+  // Authenticated User: Trigger badge action (Join Discord / Unlock / Donate / Gift)
+  app.post('/api/badges/:id/action', authLimiter, requireAuth, async (req: AuthedRequest, res) => {
     const idCheck = validateBadgeId(req.params.id);
     if (!idCheck.valid) {
       res.status(400).json({ error: 'Invalid badge identifier.' });
@@ -1752,6 +2204,16 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       return;
     }
 
+    if (badge.award_rule === 'premium_purchase') {
+      await handleCreateStripeCheckout(req, res, 'premium');
+      return;
+    }
+
+    if (badge.award_rule === 'image_host_purchase') {
+      await handleCreateStripeCheckout(req, res, 'image-host');
+      return;
+    }
+
     const userId = req.authUser!.id;
     const alreadyEarned = db
       .prepare('SELECT id FROM user_badges WHERE user_id = ? AND badge_id = ?')
@@ -1763,14 +2225,17 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     }
 
     const existingPending = db
-      .prepare("SELECT id FROM badge_requests WHERE user_id = ? AND badge_id = ? AND status = 'pending'")
-      .get(userId, badge.id) as { id: string } | undefined;
+      .prepare("SELECT id, stripe_session_id FROM badge_requests WHERE user_id = ? AND badge_id = ? AND status = 'pending'")
+      .get(userId, badge.id) as { id: string; stripe_session_id: string } | undefined;
 
     const now = new Date().toISOString();
     const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim().slice(0, 300) : '';
 
     if (badge.award_rule === 'helper_eligibility') {
-      const actionUrl = badge.action_url || config.discordInviteUrl;
+      if (!config.discordUrl) {
+        res.status(503).json({ error: 'Missing required configuration: DISCORD_URL' });
+        return;
+      }
       if (!existingPending) {
         db.prepare(
           `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
@@ -1779,46 +2244,8 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       }
       res.json({
         status: 'pending',
-        actionUrl,
+        actionUrl: config.discordUrl,
         message: 'Your Helper eligibility check has been submitted. The Helper badge will be awarded automatically once verified.',
-      });
-      return;
-    }
-
-    if (badge.award_rule === 'premium_purchase') {
-      if (existingPending) {
-        res.json({
-          status: 'pending',
-          message: 'Your Premium subscription payment is awaiting confirmation. The Premium badge will be awarded automatically once confirmed.',
-        });
-        return;
-      }
-      db.prepare(
-        `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
-         VALUES (?, ?, ?, 'premium_purchase', ?, 'pending', ?, ?)`
-      ).run(crypto.randomUUID(), userId, badge.id, notes, now, now);
-      res.status(201).json({
-        status: 'pending',
-        message: 'Premium purchase initiated and awaiting payment confirmation. The Premium badge will be awarded automatically after confirmation.',
-      });
-      return;
-    }
-
-    if (badge.award_rule === 'image_host_purchase') {
-      if (existingPending) {
-        res.json({
-          status: 'pending',
-          message: 'Your Image Host package payment is awaiting confirmation. The Image Host badge will be awarded automatically once confirmed.',
-        });
-        return;
-      }
-      db.prepare(
-        `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
-         VALUES (?, ?, ?, 'image_host_purchase', ?, 'pending', ?, ?)`
-      ).run(crypto.randomUUID(), userId, badge.id, notes, now, now);
-      res.status(201).json({
-        status: 'pending',
-        message: 'Image Host purchase initiated and awaiting payment confirmation. The Image Host badge will be awarded automatically after confirmation.',
       });
       return;
     }
@@ -1835,6 +2262,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
          VALUES (?, ?, ?, 'verified_approval', ?, 'pending', ?, ?)`
       ).run(crypto.randomUUID(), userId, badge.id, notes, now, now);
+
       res.status(201).json({
         status: 'pending',
         message: 'Verification request submitted. The Verified badge will be awarded automatically after verification approval.',
@@ -1853,6 +2281,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         `INSERT INTO badge_requests (id, user_id, badge_id, request_type, amount_eur, notes, status, created_at, updated_at)
          VALUES (?, ?, ?, 'donor_threshold', ?, ?, 'pending', ?, ?)`
       ).run(crypto.randomUUID(), userId, badge.id, amountEur, notes, now, now);
+
       res.status(201).json({
         status: 'pending',
         message: `Donation of €${amountEur.toFixed(2)} recorded and awaiting confirmation. The Donor badge is awarded automatically once confirmed donations total at least €10.`,
@@ -1884,6 +2313,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         `INSERT INTO badge_requests (id, user_id, badge_id, request_type, recipient_username, gift_product, notes, status, created_at, updated_at)
          VALUES (?, ?, ?, 'gift_confirmation', ?, ?, ?, 'pending', ?, ?)`
       ).run(crypto.randomUUID(), userId, badge.id, recipient.username, giftProduct, notes, now, now);
+
       res.status(201).json({
         status: 'pending',
         message: `Gift order for @${recipient.username} recorded and awaiting confirmation. The Gifter badge will be awarded automatically after gift confirmation.`,
