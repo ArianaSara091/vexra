@@ -5,3 +5,5 @@ deployment:
     - /bin/mkdir -p ${DEPLOYPATH}dist ${DEPLOYPATH}dist-backend
     - /bin/cp -R dist/. ${DEPLOYPATH}dist/
     - /bin/cp -R dist-backend/. ${DEPLOYPATH}dist-backend/
+    - /bin/cp -f vexra-backend/package.json ${DEPLOYPATH}package.json
+    - /bin/cp -f vexra-backend/package-lock.json ${DEPLOYPATH}package-lock.json
