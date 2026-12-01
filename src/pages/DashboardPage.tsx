@@ -165,7 +165,7 @@ export function DashboardPage({ onNavigate }: Props) {
   return (
     <div className="flex min-h-screen flex-col bg-[#080808] text-[#F8FAFC] lg:flex-row">
       {/* Sidebar */}
-      <aside className="w-full shrink-0 border-b border-white/[0.06] bg-[#0B0C10] lg:w-64 lg:border-b-0 lg:border-r">
+      <aside className="w-full min-w-0 shrink-0 border-b border-white/[0.06] bg-[#0B0C10] lg:w-64 lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
           <button
             type="button"
@@ -179,7 +179,10 @@ export function DashboardPage({ onNavigate }: Props) {
           </span>
         </div>
 
-        <nav className="flex gap-1 overflow-x-auto p-3 lg:flex-col">
+        <nav
+          aria-label="Dashboard navigation"
+          className="flex w-full max-w-full items-center gap-1 overflow-x-auto p-3 lg:flex-col lg:items-stretch"
+        >
           {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -187,8 +190,9 @@ export function DashboardPage({ onNavigate }: Props) {
               <button
                 key={tab.id}
                 type="button"
+                data-tab-id={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#168BFF]/15 text-white border border-[#168BFF]/40'
                     : 'text-[#9EA6B5] border border-transparent hover:bg-white/[0.04] hover:text-white'
