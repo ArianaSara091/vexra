@@ -208,9 +208,13 @@ const SCHEMA_SQL = `
     password_hash TEXT NOT NULL,
     email_verified INTEGER NOT NULL DEFAULT 0,
     is_admin INTEGER NOT NULL DEFAULT 0,
+    role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('owner', 'admin', 'staff', 'user')),
+    account_status TEXT NOT NULL DEFAULT 'active' CHECK (account_status IN ('active', 'suspended')),
+    status_reason TEXT NOT NULL DEFAULT '',
     staff_role INTEGER NOT NULL DEFAULT 0,
     helper_eligible INTEGER NOT NULL DEFAULT 0,
     has_premium INTEGER NOT NULL DEFAULT 0,
+    premium_expires_at TEXT,
     creator_verified INTEGER NOT NULL DEFAULT 0,
     donated_eur REAL NOT NULL DEFAULT 0,
     gifted_count INTEGER NOT NULL DEFAULT 0,
@@ -401,6 +405,58 @@ const SCHEMA_SQL = `
     created_at TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS site_contents (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('announcement', 'banner', 'notification')),
+    title TEXT NOT NULL,
+    message TEXT NOT NULL DEFAULT '',
+    link_label TEXT NOT NULL DEFAULT '',
+    link_url TEXT NOT NULL DEFAULT '',
+    tone TEXT NOT NULL DEFAULT 'accent' CHECK (tone IN ('info', 'accent', 'warning', 'success')),
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS giveaway_winners (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    username TEXT NOT NULL,
+    duration_days INTEGER,
+    notes TEXT NOT NULL DEFAULT '',
+    awarded_by TEXT NOT NULL,
+    awarded_by_username TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS audit_logs (
+    id TEXT PRIMARY KEY,
+    action TEXT NOT NULL,
+    actor_user_id TEXT NOT NULL,
+    actor_username TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    target_user_id TEXT NOT NULL DEFAULT '',
+    target_username TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS admin_settings (
+    id TEXT PRIMARY KEY,
+    registrations_enabled INTEGER NOT NULL DEFAULT 1,
+    giveaways_enabled INTEGER NOT NULL DEFAULT 1,
+    site_banners_enabled INTEGER NOT NULL DEFAULT 1,
+    staff_moderation_enabled INTEGER NOT NULL DEFAULT 1,
+    maintenance_mode INTEGER NOT NULL DEFAULT 0,
+    maintenance_message TEXT NOT NULL DEFAULT 'Vexra is currently undergoing scheduled maintenance.',
+    updated_by TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+  );
+
   CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
   CREATE INDEX IF NOT EXISTS idx_email_tokens_user_id ON email_tokens(user_id);
   CREATE INDEX IF NOT EXISTS idx_social_links_user_id ON social_links(user_id, sort_order);
@@ -414,6 +470,9 @@ const SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_badge_requests_status ON badge_requests(status, created_at);
   CREATE INDEX IF NOT EXISTS idx_stripe_webhook_events_session ON stripe_webhook_events(checkout_session_id);
   CREATE INDEX IF NOT EXISTS idx_stripe_fulfillments_user ON stripe_fulfillments(user_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_site_contents_kind_active ON site_contents(kind, is_active, created_at);
+  CREATE INDEX IF NOT EXISTS idx_giveaway_winners_created ON giveaway_winners(created_at);
+  CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at);
 `;
 
 const OFFICIAL_BADGES_SEED = [
@@ -577,14 +636,42 @@ export function initDatabase(): Promise<void> {
 
     ensureColumns('users', [
       ['is_admin', 'INTEGER NOT NULL DEFAULT 0'],
+      ['role', "TEXT NOT NULL DEFAULT 'user'"],
+      ['account_status', "TEXT NOT NULL DEFAULT 'active'"],
+      ['status_reason', "TEXT NOT NULL DEFAULT ''"],
       ['staff_role', 'INTEGER NOT NULL DEFAULT 0'],
       ['helper_eligible', 'INTEGER NOT NULL DEFAULT 0'],
       ['has_premium', 'INTEGER NOT NULL DEFAULT 0'],
+      ['premium_expires_at', 'TEXT'],
       ['creator_verified', 'INTEGER NOT NULL DEFAULT 0'],
       ['donated_eur', 'REAL NOT NULL DEFAULT 0'],
       ['gifted_count', 'INTEGER NOT NULL DEFAULT 0'],
       ['has_image_host', 'INTEGER NOT NULL DEFAULT 0'],
     ]);
+
+    // Backfill legacy is_admin / staff_role users cleanly into role ('owner' | 'admin' | 'staff' | 'user')
+    const ownerRes = rawDb.exec("SELECT id FROM users WHERE role = 'owner' LIMIT 1;");
+    const hasOwner = Boolean(ownerRes[0]?.values?.length);
+    if (!hasOwner) {
+      const legacyAdmin = rawDb.exec(
+        "SELECT id FROM users WHERE is_admin = 1 ORDER BY created_at ASC LIMIT 1;"
+      );
+      const firstAdminId = legacyAdmin[0]?.values?.[0]?.[0];
+      if (typeof firstAdminId === 'string' && firstAdminId) {
+        const promoStmt = rawDb.prepare("UPDATE users SET role = 'owner' WHERE id = ? AND role = 'user';");
+        try {
+          promoStmt.bind([firstAdminId]);
+          promoStmt.step();
+          if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
+        } finally {
+          promoStmt.free();
+        }
+      }
+    }
+    rawDb.exec("UPDATE users SET role = 'admin' WHERE is_admin = 1 AND role = 'user';");
+    if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
+    rawDb.exec("UPDATE users SET role = 'staff' WHERE staff_role = 1 AND is_admin = 0 AND role = 'user';");
+    if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
 
     ensureColumns('badges', [
       ['requirement', "TEXT NOT NULL DEFAULT ''"],
@@ -643,6 +730,22 @@ export function initDatabase(): Promise<void> {
       seedStmt.free();
     }
 
+    // Seed default global admin settings if missing
+    const settingsStmt = rawDb.prepare(
+      `INSERT OR IGNORE INTO admin_settings
+       (id, registrations_enabled, giveaways_enabled, site_banners_enabled, staff_moderation_enabled, maintenance_mode, maintenance_message, updated_by, updated_at)
+       VALUES ('global', 1, 1, 1, 1, 0, 'Vexra is currently undergoing scheduled maintenance.', '', ?)`
+    );
+    try {
+      settingsStmt.bind([now]);
+      settingsStmt.step();
+      if (rawDb.getRowsModified() > 0) {
+        needsInitialPersist = true;
+      }
+    } finally {
+      settingsStmt.free();
+    }
+
     if (needsInitialPersist) {
       persistToDisk();
     }
@@ -654,6 +757,9 @@ export function initDatabase(): Promise<void> {
   return initPromise;
 }
 
+export type UserRole = 'owner' | 'admin' | 'staff' | 'user';
+export type AccountStatus = 'active' | 'suspended';
+
 export interface UserRow {
   id: string;
   username: string;
@@ -661,14 +767,69 @@ export interface UserRow {
   password_hash: string;
   email_verified: number;
   is_admin?: number;
+  role?: UserRole;
+  account_status?: AccountStatus;
+  status_reason?: string;
   staff_role?: number;
   helper_eligible?: number;
   has_premium?: number;
+  premium_expires_at?: string | null;
   creator_verified?: number;
   donated_eur?: number;
   gifted_count?: number;
   has_image_host?: number;
   created_at: string;
+  updated_at: string;
+}
+
+export interface SiteContentRow {
+  id: string;
+  kind: 'announcement' | 'banner' | 'notification';
+  title: string;
+  message: string;
+  link_label: string;
+  link_url: string;
+  tone: 'info' | 'accent' | 'warning' | 'success';
+  is_active: number;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GiveawayWinnerRow {
+  id: string;
+  title: string;
+  user_id: string;
+  username: string;
+  duration_days: number | null;
+  notes: string;
+  awarded_by: string;
+  awarded_by_username: string;
+  created_at: string;
+}
+
+export interface AuditLogRow {
+  id: string;
+  action: string;
+  actor_user_id: string;
+  actor_username: string;
+  actor_role: string;
+  target_user_id: string;
+  target_username: string;
+  reason: string;
+  metadata_json: string;
+  created_at: string;
+}
+
+export interface AdminSettingsRow {
+  id: string;
+  registrations_enabled: number;
+  giveaways_enabled: number;
+  site_banners_enabled: number;
+  staff_moderation_enabled: number;
+  maintenance_mode: number;
+  maintenance_message: string;
+  updated_by: string;
   updated_at: string;
 }
 

@@ -4,12 +4,20 @@ export type BackgroundType = 'image' | 'video' | 'none';
 export type LayoutAlign = 'center' | 'left';
 export type ButtonStyle = 'glass' | 'solid' | 'outline';
 
+export type UserRole = 'owner' | 'admin' | 'staff' | 'user';
+export type AccountStatus = 'active' | 'suspended';
+export type PremiumDurationOption = '7' | '30' | '90' | 'permanent';
+export type SiteContentKind = 'announcement' | 'banner' | 'notification';
+export type SiteContentTone = 'info' | 'accent' | 'warning' | 'success';
+
 export interface AuthUser {
   id: string;
   username: string;
   email: string;
   emailVerified: boolean;
   isAdmin?: boolean;
+  role?: UserRole;
+  accountStatus?: AccountStatus;
   createdAt: string;
 }
 
@@ -37,6 +45,7 @@ export interface UserEntitlements {
   staffRole: boolean;
   helperEligible: boolean;
   hasPremium: boolean;
+  premiumExpiresAt?: string | null;
   creatorVerified: boolean;
   donatedEur: number;
   giftedCount: number;
@@ -118,9 +127,135 @@ export interface AdminUserBadgeEntry {
   avatarUrl: string;
   emailVerified: boolean;
   isAdmin: boolean;
+  role: UserRole;
+  accountStatus: AccountStatus;
+  statusReason: string;
+  viewsCount: number;
   entitlements: UserEntitlements;
   createdAt: string;
   badges: AwardedBadge[];
+}
+
+export interface AuditLogEntry {
+  id: string;
+  action: string;
+  actorUserId: string;
+  actorUsername: string;
+  actorRole: string;
+  targetUserId: string;
+  targetUsername: string;
+  reason: string;
+  metadataJson: string;
+  createdAt: string;
+}
+
+export interface AdminOverviewResponse {
+  metrics: {
+    totalUsers: number;
+    activeUsers: number;
+    suspendedUsers: number;
+    activePremiumUsers: number;
+    permanentPremiumUsers: number;
+    timedPremiumUsers: number;
+    staffCount: number;
+    adminCount: number;
+    ownerCount: number;
+    totalProfileViews: number;
+    giveawayCount: number;
+    activeContentCount: number;
+    auditLogCount: number;
+  };
+  recentActivity: AuditLogEntry[];
+  recentUsers: Array<{
+    id: string;
+    username: string;
+    email: string;
+    displayName: string;
+    avatarUrl: string;
+    role: UserRole;
+    accountStatus: AccountStatus;
+    hasPremium: boolean;
+    premiumExpiresAt: string | null;
+    createdAt: string;
+  }>;
+}
+
+export interface AdminStaffMember {
+  id: string;
+  username: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string;
+  role: UserRole;
+  accountStatus: AccountStatus;
+  staffBadgeAwarded: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminPremiumMember {
+  id: string;
+  username: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string;
+  role: UserRole;
+  accountStatus: AccountStatus;
+  hasPremium: boolean;
+  premiumExpiresAt: string | null;
+  isPermanent: boolean;
+  updatedAt: string;
+  createdAt: string;
+}
+
+export interface GiveawayWinnerEntry {
+  id: string;
+  title: string;
+  userId: string;
+  username: string;
+  durationDays: number | null;
+  notes: string;
+  awardedBy: string;
+  awardedByUsername: string;
+  createdAt: string;
+}
+
+export interface SiteContentItem {
+  id: string;
+  kind: SiteContentKind;
+  title: string;
+  message: string;
+  linkLabel: string;
+  linkUrl: string;
+  tone: SiteContentTone;
+  isActive: boolean;
+  createdBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublicSiteContentResponse {
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+  registrationsEnabled: boolean;
+  items: SiteContentItem[];
+}
+
+export interface AdminSettingsData {
+  registrationsEnabled: boolean;
+  giveawaysEnabled: boolean;
+  siteBannersEnabled: boolean;
+  staffModerationEnabled: boolean;
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+export interface AdminIntegrationsStatus {
+  stripeConfigured: boolean;
+  smtpConfigured: boolean;
+  discordConfigured: boolean;
 }
 
 export interface ProfileData {

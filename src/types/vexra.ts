@@ -1,21 +1,39 @@
+import type { AccountStatus, UserRole } from '../types';
+
 export interface AuthUser {
   id: string;
   username: string;
   email: string;
   emailVerified: boolean;
   isAdmin?: boolean;
+  role?: UserRole;
+  accountStatus?: AccountStatus;
   createdAt: string;
 }
 
 export type {
+  AccountStatus,
+  AdminIntegrationsStatus,
+  AdminOverviewResponse,
+  AdminPremiumMember,
+  AdminSettingsData,
+  AdminStaffMember,
   AdminUserBadgeEntry,
+  AuditLogEntry,
   AwardRule,
   AwardedBadge,
   BadgeCatalogItem,
   BadgeCategory,
   BadgeDefinition,
   BadgeRequestEntry,
+  GiveawayWinnerEntry,
+  PremiumDurationOption,
+  PublicSiteContentResponse,
+  SiteContentItem,
+  SiteContentKind,
+  SiteContentTone,
   UserEntitlements,
+  UserRole,
 } from '../types';
 
 export type ProfileEffect = 'none' | 'snow' | 'rain' | 'starfield' | 'embers' | 'scanlines';

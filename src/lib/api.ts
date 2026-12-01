@@ -1,6 +1,13 @@
 import {
+  AccountStatus,
+  AdminIntegrationsStatus,
+  AdminOverviewResponse,
+  AdminPremiumMember,
+  AdminSettingsData,
+  AdminStaffMember,
   AdminUserBadgeEntry,
   AnalyticsResponse,
+  AuditLogEntry,
   AuthUser,
   AwardedBadge,
   BadgeCatalogItem,
@@ -9,10 +16,17 @@ import {
   CustomButton,
   DashboardBundle,
   FeaturedProfile,
+  GiveawayWinnerEntry,
+  PremiumDurationOption,
   ProfileData,
+  PublicSiteContentResponse,
+  SiteContentItem,
+  SiteContentKind,
+  SiteContentTone,
   SocialLink,
   UploadedFileItem,
   UserEntitlements,
+  UserRole,
 } from '../types';
 
 const API_BASE = ((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL || '').replace(
@@ -274,14 +288,22 @@ export const api = {
     });
   },
 
+  getPublicSiteContent() {
+    return request<PublicSiteContentResponse>('/api/site/content');
+  },
+
   getAdminStatus() {
-    return request<{ isAdmin: boolean; canClaimFirstAdmin: boolean }>('/api/admin/status');
+    return request<{ isAdmin: boolean; role: UserRole; canClaimFirstAdmin: boolean }>('/api/admin/status');
   },
 
   claimFirstAdmin() {
     return request<{ user: AuthUser }>('/api/admin/claim', {
       method: 'POST',
     });
+  },
+
+  getAdminOverview() {
+    return request<AdminOverviewResponse>('/api/admin/overview');
   },
 
   getAdminBadges() {
@@ -375,12 +397,168 @@ export const api = {
     });
   },
 
-  searchAdminUsers(query: string) {
-    const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
+  searchAdminUsers(query: string, filters?: { role?: string; status?: string }) {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set('q', query.trim());
+    if (filters?.role && filters.role !== 'all') params.set('role', filters.role);
+    if (filters?.status && filters.status !== 'all') params.set('status', filters.status);
+    const qs = params.toString() ? `?${params.toString()}` : '';
     return request<{ users: AdminUserBadgeEntry[] }>(`/api/admin/users${qs}`);
   },
 
-  updateAdminUserEntitlements(userId: string, payload: Partial<UserEntitlements>) {
+  updateAdminUserRole(userId: string, role: UserRole, reason?: string) {
+    return request<{ success: boolean; user: AdminUserBadgeEntry }>(
+      `/api/admin/users/${encodeURIComponent(userId)}/role`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ role, reason }),
+      }
+    );
+  },
+
+  updateAdminUserStatus(userId: string, status: AccountStatus, reason?: string) {
+    return request<{ success: boolean; userId: string; accountStatus: AccountStatus; statusReason: string }>(
+      `/api/admin/users/${encodeURIComponent(userId)}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status, reason }),
+      }
+    );
+  },
+
+  getAdminStaff() {
+    return request<{ members: AdminStaffMember[] }>('/api/admin/staff');
+  },
+
+  addStaffMember(payload: { userId?: string; identifier?: string; reason?: string }) {
+    return request<{ success: boolean; message: string }>('/api/admin/staff', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  removeStaffMember(userId: string, reason?: string) {
+    return request<{ success: boolean; message: string }>(
+      `/api/admin/staff/${encodeURIComponent(userId)}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({ reason }),
+      }
+    );
+  },
+
+  getAdminPremium() {
+    return request<{ members: AdminPremiumMember[] }>('/api/admin/premium');
+  },
+
+  grantAdminPremium(payload: {
+    userId?: string;
+    identifier?: string;
+    duration: PremiumDurationOption;
+    reason?: string;
+  }) {
+    return request<{
+      success: boolean;
+      userId: string;
+      username: string;
+      premiumExpiresAt: string | null;
+      message: string;
+    }>('/api/admin/premium/grant', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  revokeAdminPremium(payload: { userId?: string; identifier?: string; reason?: string }) {
+    return request<{ success: boolean; userId: string; message: string }>('/api/admin/premium/revoke', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getAdminGiveaways() {
+    return request<{ giveawaysEnabled: boolean; winners: GiveawayWinnerEntry[] }>('/api/admin/giveaways');
+  },
+
+  awardGiveawayWinners(payload: {
+    title: string;
+    mode: 'specific' | 'random';
+    userIds?: string[];
+    identifiers?: string[];
+    count?: number;
+    onlyWithoutPremium?: boolean;
+    duration: PremiumDurationOption;
+    notes?: string;
+  }) {
+    return request<{ winners: GiveawayWinnerEntry[]; message: string }>('/api/admin/giveaways', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getAdminContent() {
+    return request<{ items: SiteContentItem[] }>('/api/admin/content');
+  },
+
+  createAdminContent(payload: {
+    kind: SiteContentKind;
+    title: string;
+    message: string;
+    linkLabel?: string;
+    linkUrl?: string;
+    tone: SiteContentTone;
+    isActive: boolean;
+  }) {
+    return request<{ item: SiteContentItem }>('/api/admin/content', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateAdminContent(
+    id: string,
+    payload: Partial<{
+      kind: SiteContentKind;
+      title: string;
+      message: string;
+      linkLabel: string;
+      linkUrl: string;
+      tone: SiteContentTone;
+      isActive: boolean;
+    }>
+  ) {
+    return request<{ item: SiteContentItem }>(`/api/admin/content/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteAdminContent(id: string) {
+    return request<{ success: boolean }>(`/api/admin/content/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  getAdminAuditLogs(filters?: { action?: string; q?: string }) {
+    const params = new URLSearchParams();
+    if (filters?.action && filters.action !== 'all') params.set('action', filters.action);
+    if (filters?.q?.trim()) params.set('q', filters.q.trim());
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return request<{ logs: AuditLogEntry[] }>(`/api/admin/audit-logs${qs}`);
+  },
+
+  getAdminSettings() {
+    return request<{ settings: AdminSettingsData; integrations: AdminIntegrationsStatus }>('/api/admin/settings');
+  },
+
+  updateAdminSettings(payload: Partial<AdminSettingsData>) {
+    return request<{ settings: AdminSettingsData }>('/api/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateAdminUserEntitlements(userId: string, payload: Partial<UserEntitlements> & { reason?: string }) {
     return request<{
       userId: string;
       entitlements: UserEntitlements;

@@ -7,7 +7,21 @@ import multer from 'multer';
 import path from 'path';
 import Stripe from 'stripe';
 import { config } from './config';
-import { BadgeRequestRow, BadgeRow, CustomButtonRow, db, ProfileRow, SocialLinkRow, UserRow } from './db';
+import {
+  AccountStatus,
+  AdminSettingsRow,
+  AuditLogRow,
+  BadgeRequestRow,
+  BadgeRow,
+  CustomButtonRow,
+  db,
+  GiveawayWinnerRow,
+  ProfileRow,
+  SiteContentRow,
+  SocialLinkRow,
+  UserRole,
+  UserRow,
+} from './db';
 import { getSmtpStatus, sendPasswordResetEmail, sendVerificationEmail, verifySmtpConnection } from './mailer';
 import {
   generateOpaqueToken,
@@ -65,13 +79,125 @@ interface AuthedRequest extends Request {
     email: string;
     emailVerified: boolean;
     isAdmin: boolean;
+    role: UserRole;
+    accountStatus: AccountStatus;
     sessionId: string;
     authSource: 'bearer' | 'cookie';
   };
 }
 
-function isUserAdmin(row: { email: string; is_admin?: number }): boolean {
-  return Boolean(row.is_admin) || config.adminEmails.includes(row.email.toLowerCase());
+function resolveUserRole(row: { email: string; role?: string; is_admin?: number; staff_role?: number }): UserRole {
+  const emailLower = (row.email || '').toLowerCase();
+  const adminIdx = config.adminEmails.indexOf(emailLower);
+  if (adminIdx === 0) return 'owner';
+  if (adminIdx > 0) return 'admin';
+
+  if (row.role === 'owner' || row.role === 'admin' || row.role === 'staff' || row.role === 'user') {
+    return row.role;
+  }
+  if (row.is_admin) return 'admin';
+  if (row.staff_role) return 'staff';
+  return 'user';
+}
+
+function isUserAdmin(row: { email: string; role?: string; is_admin?: number; staff_role?: number }): boolean {
+  const role = resolveUserRole(row);
+  return role === 'owner' || role === 'admin';
+}
+
+function serializeAuthUser(row: {
+  id: string;
+  username: string;
+  email: string;
+  email_verified: number;
+  role?: string;
+  is_admin?: number;
+  staff_role?: number;
+  account_status?: string;
+  created_at: string;
+}) {
+  const role = resolveUserRole(row);
+  return {
+    id: row.id,
+    username: row.username,
+    email: row.email,
+    emailVerified: Boolean(row.email_verified),
+    isAdmin: role === 'owner' || role === 'admin',
+    role,
+    accountStatus: (row.account_status === 'suspended' ? 'suspended' : 'active') as AccountStatus,
+    createdAt: row.created_at,
+  };
+}
+
+function recordAuditLog(params: {
+  action: string;
+  actor: { id: string; username: string; role: UserRole };
+  targetUserId?: string;
+  targetUsername?: string;
+  reason?: string;
+  metadata?: Record<string, unknown>;
+}): void {
+  db.prepare(
+    `INSERT INTO audit_logs
+     (id, action, actor_user_id, actor_username, actor_role, target_user_id, target_username, reason, metadata_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    crypto.randomUUID(),
+    params.action,
+    params.actor.id,
+    params.actor.username,
+    params.actor.role,
+    params.targetUserId || '',
+    params.targetUsername || '',
+    (params.reason || '').trim().slice(0, 300),
+    JSON.stringify(params.metadata || {}),
+    new Date().toISOString()
+  );
+}
+
+function refreshExpiredPremiumIfNeeded(userId?: string): void {
+  const now = new Date().toISOString();
+  const expiredRows = (
+    userId
+      ? db
+          .prepare(
+            "SELECT id FROM users WHERE id = ? AND has_premium = 1 AND premium_expires_at IS NOT NULL AND premium_expires_at != '' AND premium_expires_at <= ?"
+          )
+          .all(userId, now)
+      : db
+          .prepare(
+            "SELECT id FROM users WHERE has_premium = 1 AND premium_expires_at IS NOT NULL AND premium_expires_at != '' AND premium_expires_at <= ?"
+          )
+          .all(now)
+  ) as Array<{ id: string }>;
+
+  if (expiredRows.length === 0) return;
+
+  db.transaction(() => {
+    for (const row of expiredRows) {
+      db.prepare('UPDATE users SET has_premium = 0, premium_expires_at = NULL, updated_at = ? WHERE id = ?').run(
+        now,
+        row.id
+      );
+      db.prepare("DELETE FROM user_badges WHERE user_id = ? AND badge_id = 'premium'").run(row.id);
+    }
+  })();
+}
+
+function getAdminSettings(): AdminSettingsRow {
+  const row = db.prepare("SELECT * FROM admin_settings WHERE id = 'global'").get() as AdminSettingsRow | undefined;
+  if (row) return row;
+  return {
+    id: 'global',
+    registrations_enabled: 1,
+    giveaways_enabled: 1,
+    site_banners_enabled: 1,
+    staff_moderation_enabled: 1,
+    maintenance_mode: 0,
+    maintenance_message: 'Vexra is currently undergoing scheduled maintenance.',
+    updated_by: '',
+    updated_at: new Date().toISOString(),
+  };
 }
 
 const ALLOWED_BADGE_CATEGORIES = new Set([
@@ -199,7 +325,8 @@ function resolveOptionalUser(req: AuthedRequest): AuthedRequest['authUser'] | un
   const tokenHash = hashOpaqueToken(extracted.token);
   const row = db
     .prepare(
-      `SELECT s.id AS session_id, s.expires_at, u.id, u.username, u.email, u.email_verified, u.is_admin
+      `SELECT s.id AS session_id, s.expires_at, u.id, u.username, u.email, u.email_verified,
+              u.is_admin, u.role, u.staff_role, u.account_status
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.id = ? AND s.token_hash = ?`
@@ -213,6 +340,9 @@ function resolveOptionalUser(req: AuthedRequest): AuthedRequest['authUser'] | un
         email: string;
         email_verified: number;
         is_admin: number;
+        role: string;
+        staff_role: number;
+        account_status: string;
       }
     | undefined;
 
@@ -221,13 +351,21 @@ function resolveOptionalUser(req: AuthedRequest): AuthedRequest['authUser'] | un
     db.prepare('DELETE FROM sessions WHERE id = ?').run(row.session_id);
     return undefined;
   }
+  if (row.account_status === 'suspended') {
+    db.prepare('DELETE FROM sessions WHERE id = ?').run(row.session_id);
+    return undefined;
+  }
+
+  const role = resolveUserRole(row);
 
   return {
     id: row.id,
     username: row.username,
     email: row.email,
     emailVerified: Boolean(row.email_verified),
-    isAdmin: isUserAdmin(row),
+    isAdmin: role === 'owner' || role === 'admin',
+    role,
+    accountStatus: 'active',
     sessionId: row.session_id,
     authSource: extracted.source,
   };
@@ -249,8 +387,34 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
 
 function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): void {
   requireAuth(req, res, () => {
-    if (!req.authUser?.isAdmin) {
-      res.status(403).json({ error: 'Administrator access required.' });
+    const role = req.authUser?.role;
+    if (role !== 'owner' && role !== 'admin') {
+      res.status(403).json({ error: 'Owner or Admin permissions required.' });
+      return;
+    }
+    next();
+  });
+}
+
+function requireOwner(req: AuthedRequest, res: Response, next: NextFunction): void {
+  requireAuth(req, res, () => {
+    if (req.authUser?.role !== 'owner') {
+      res.status(403).json({ error: 'Owner permissions required.' });
+      return;
+    }
+    next();
+  });
+}
+
+function requireStaffModeration(req: AuthedRequest, res: Response, next: NextFunction): void {
+  requireAuth(req, res, () => {
+    const role = req.authUser?.role;
+    if (role !== 'owner' && role !== 'admin' && role !== 'staff') {
+      res.status(403).json({ error: 'Staff moderation permissions required.' });
+      return;
+    }
+    if (role === 'staff' && !getAdminSettings().staff_moderation_enabled) {
+      res.status(403).json({ error: 'Staff moderation is currently disabled in admin settings.' });
       return;
     }
     next();
@@ -415,6 +579,7 @@ interface UserEntitlements {
   staffRole: boolean;
   helperEligible: boolean;
   hasPremium: boolean;
+  premiumExpiresAt: string | null;
   creatorVerified: boolean;
   donatedEur: number;
   giftedCount: number;
@@ -422,10 +587,13 @@ interface UserEntitlements {
 }
 
 function serializeEntitlements(row: Partial<UserRow>): UserEntitlements {
+  const expiresAt = row.premium_expires_at ? String(row.premium_expires_at) : null;
+  const expired = Boolean(expiresAt && expiresAt <= new Date().toISOString());
   return {
     staffRole: Boolean(row.staff_role),
     helperEligible: Boolean(row.helper_eligible),
-    hasPremium: Boolean(row.has_premium),
+    hasPremium: Boolean(row.has_premium) && !expired,
+    premiumExpiresAt: expired ? null : expiresAt,
     creatorVerified: Boolean(row.creator_verified),
     donatedEur: Number(row.donated_eur || 0),
     giftedCount: Number(row.gifted_count || 0),
@@ -457,7 +625,7 @@ function doesUserQualifyForRule(rule: string, ent: UserEntitlements): boolean {
 function syncAutomaticBadgesForUser(userId: string, awardedBy = 'system'): string[] {
   const userRow = db
     .prepare(
-      `SELECT id, staff_role, helper_eligible, has_premium, creator_verified, donated_eur, gifted_count, has_image_host
+      `SELECT id, staff_role, helper_eligible, has_premium, premium_expires_at, creator_verified, donated_eur, gifted_count, has_image_host
        FROM users WHERE id = ?`
     )
     .get(userId) as Partial<UserRow> | undefined;
@@ -633,7 +801,10 @@ function fulfillConfirmedStripeSession(params: {
     ).run(session.id, paymentIntentId, user.id, product, amountTotal, currency, now);
 
     if (product === 'premium') {
-      db.prepare('UPDATE users SET has_premium = 1, updated_at = ? WHERE id = ?').run(now, user.id);
+      db.prepare('UPDATE users SET has_premium = 1, premium_expires_at = NULL, updated_at = ? WHERE id = ?').run(
+        now,
+        user.id
+      );
     } else if (product === 'image-host') {
       db.prepare('UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?').run(now, user.id);
     }
@@ -953,9 +1124,49 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     });
   });
 
+  // Public: Active site announcements, banners, notifications & maintenance status
+  app.get('/api/site/content', (_req, res) => {
+    const settings = getAdminSettings();
+    const rows = settings.site_banners_enabled
+      ? (db
+          .prepare(
+            `SELECT id, kind, title, message, link_label, link_url, tone, is_active, created_at, updated_at
+             FROM site_contents
+             WHERE is_active = 1
+             ORDER BY created_at DESC
+             LIMIT 20`
+          )
+          .all() as SiteContentRow[])
+      : [];
+
+    res.json({
+      maintenanceMode: Boolean(settings.maintenance_mode),
+      maintenanceMessage: settings.maintenance_message || '',
+      registrationsEnabled: Boolean(settings.registrations_enabled),
+      items: rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        title: row.title,
+        message: row.message,
+        linkLabel: row.link_label,
+        linkUrl: row.link_url,
+        tone: row.tone,
+        isActive: Boolean(row.is_active),
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      })),
+    });
+  });
+
   // Register
   app.post('/api/auth/register', authLimiter, async (req, res) => {
     try {
+      const settings = getAdminSettings();
+      if (!settings.registrations_enabled) {
+        res.status(403).json({ error: 'New account registrations are currently paused by an administrator.' });
+        return;
+      }
+
       const { username, email, password, displayName } = req.body ?? {};
       const userCheck = validateUsername(username);
       if (!userCheck.valid) {
@@ -1002,11 +1213,16 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
           ? displayName.trim().slice(0, 48)
           : userCheck.normalized;
 
+      const adminEmailIdx = config.adminEmails.indexOf(emailCheck.normalized);
+      const initialRole: UserRole =
+        adminEmailIdx === 0 ? 'owner' : adminEmailIdx > 0 ? 'admin' : 'user';
+      const initialIsAdmin = initialRole === 'owner' || initialRole === 'admin' ? 1 : 0;
+
       const createAccountTx = db.transaction(() => {
         db.prepare(
-          `INSERT INTO users (id, username, email, password_hash, email_verified, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 0, ?, ?)`
-        ).run(userId, userCheck.normalized, emailCheck.normalized, passwordHash, now, now);
+          `INSERT INTO users (id, username, email, password_hash, email_verified, is_admin, role, account_status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 0, ?, ?, 'active', ?, ?)`
+        ).run(userId, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole, now, now);
 
         db.prepare(
           `INSERT INTO profiles (user_id, display_name, bio, updated_at)
@@ -1030,19 +1246,20 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
       const mailResult = await sendVerificationEmail(emailCheck.normalized, userCheck.normalized, verifyUrl);
 
-      const isAdminEmail = config.adminEmails.includes(emailCheck.normalized);
-
       setSessionCookie(res, req, token);
       res.status(201).json({
         token,
-        user: {
+        user: serializeAuthUser({
           id: userId,
           username: userCheck.normalized,
           email: emailCheck.normalized,
-          emailVerified: false,
-          isAdmin: isAdminEmail,
-          createdAt: now,
-        },
+          email_verified: 0,
+          is_admin: initialIsAdmin,
+          role: initialRole,
+          staff_role: 0,
+          account_status: 'active',
+          created_at: now,
+        }),
         emailSent: mailResult.sent,
         smtpConfigured: mailResult.configured,
         emailError: mailResult.sent ? undefined : mailResult.error,
@@ -1083,6 +1300,15 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         return;
       }
 
+      if (user.account_status === 'suspended') {
+        res.status(403).json({
+          error: user.status_reason
+            ? `This account has been suspended: ${user.status_reason}`
+            : 'This account has been suspended by an administrator.',
+        });
+        return;
+      }
+
       const sessionId = crypto.randomUUID();
       const token = signSessionJwt(user.id, sessionId, user.username);
       const tokenHash = hashOpaqueToken(token);
@@ -1097,14 +1323,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       setSessionCookie(res, req, token);
       res.json({
         token,
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          emailVerified: Boolean(user.email_verified),
-          isAdmin: isUserAdmin(user),
-          createdAt: user.created_at,
-        },
+        user: serializeAuthUser(user),
       });
     } catch (err) {
       console.error('[auth/login]', err);
@@ -1120,23 +1339,18 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       return;
     }
     const row = db
-      .prepare('SELECT id, username, email, email_verified, is_admin, created_at FROM users WHERE id = ?')
-      .get(user.id) as Pick<UserRow, 'id' | 'username' | 'email' | 'email_verified' | 'is_admin' | 'created_at'> | undefined;
+      .prepare('SELECT id, username, email, email_verified, is_admin, role, staff_role, account_status, created_at FROM users WHERE id = ?')
+      .get(user.id) as
+      | Pick<UserRow, 'id' | 'username' | 'email' | 'email_verified' | 'is_admin' | 'role' | 'staff_role' | 'account_status' | 'created_at'>
+      | undefined;
 
-    if (!row) {
+    if (!row || row.account_status === 'suspended') {
       res.status(401).json({ error: 'Session invalid.' });
       return;
     }
 
     res.json({
-      user: {
-        id: row.id,
-        username: row.username,
-        email: row.email,
-        emailVerified: Boolean(row.email_verified),
-        isAdmin: isUserAdmin(row),
-        createdAt: row.created_at,
-      },
+      user: serializeAuthUser(row),
     });
   });
 
@@ -1395,9 +1609,13 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   // Dashboard: Get full profile bundle
   app.get('/api/dashboard/profile', requireAuth, (req: AuthedRequest, res) => {
     const userId = req.authUser!.id;
+    refreshExpiredPremiumIfNeeded(userId);
     const user = db
-      .prepare('SELECT id, username, email, email_verified, is_admin, created_at FROM users WHERE id = ?')
-      .get(userId) as Pick<UserRow, 'id' | 'username' | 'email' | 'email_verified' | 'is_admin' | 'created_at'>;
+      .prepare('SELECT id, username, email, email_verified, is_admin, role, staff_role, account_status, created_at FROM users WHERE id = ?')
+      .get(userId) as Pick<
+      UserRow,
+      'id' | 'username' | 'email' | 'email_verified' | 'is_admin' | 'role' | 'staff_role' | 'account_status' | 'created_at'
+    >;
     const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as ProfileRow;
     const socialLinks = db
       .prepare('SELECT * FROM social_links WHERE user_id = ? ORDER BY sort_order ASC, created_at ASC')
@@ -1413,14 +1631,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     const badges = getAwardedBadgesForUser(userId);
 
     res.json({
-      user: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        emailVerified: Boolean(user.email_verified),
-        isAdmin: isUserAdmin(user),
-        createdAt: user.created_at,
-      },
+      user: serializeAuthUser(user),
       profile: serializeProfile(user, profile),
       socialLinks: socialLinks.map(serializeSocialLink),
       customButtons: customButtons.map(serializeCustomButton),
@@ -1436,8 +1647,11 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     const now = new Date().toISOString();
 
     const currentUser = db
-      .prepare('SELECT id, username, email, email_verified, is_admin, created_at FROM users WHERE id = ?')
-      .get(userId) as Pick<UserRow, 'id' | 'username' | 'email' | 'email_verified' | 'is_admin' | 'created_at'>;
+      .prepare('SELECT id, username, email, email_verified, is_admin, role, staff_role, account_status, created_at FROM users WHERE id = ?')
+      .get(userId) as Pick<
+      UserRow,
+      'id' | 'username' | 'email' | 'email_verified' | 'is_admin' | 'role' | 'staff_role' | 'account_status' | 'created_at'
+    >;
     const currentProfile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as ProfileRow;
 
     let nextUsername = currentUser.username;
@@ -1590,19 +1804,15 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     })();
 
     const updatedUser = db
-      .prepare('SELECT id, username, email, email_verified, is_admin, created_at FROM users WHERE id = ?')
-      .get(userId) as Pick<UserRow, 'id' | 'username' | 'email' | 'email_verified' | 'is_admin' | 'created_at'>;
+      .prepare('SELECT id, username, email, email_verified, is_admin, role, staff_role, account_status, created_at FROM users WHERE id = ?')
+      .get(userId) as Pick<
+      UserRow,
+      'id' | 'username' | 'email' | 'email_verified' | 'is_admin' | 'role' | 'staff_role' | 'account_status' | 'created_at'
+    >;
     const updatedProfile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as ProfileRow;
 
     res.json({
-      user: {
-        id: updatedUser.id,
-        username: updatedUser.username,
-        email: updatedUser.email,
-        emailVerified: Boolean(updatedUser.email_verified),
-        isAdmin: isUserAdmin(updatedUser),
-        createdAt: updatedUser.created_at,
-      },
+      user: serializeAuthUser(updatedUser),
       profile: serializeProfile(updatedUser, updatedProfile),
     });
   });
@@ -1973,6 +2183,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   // Dashboard: Export JSON
   app.get('/api/dashboard/export', requireAuth, (req: AuthedRequest, res) => {
     const userId = req.authUser!.id;
+    refreshExpiredPremiumIfNeeded(userId);
     const user = db
       .prepare('SELECT username, email_verified, created_at FROM users WHERE id = ?')
       .get(userId) as Pick<UserRow, 'username' | 'email_verified' | 'created_at'>;
@@ -1997,9 +2208,10 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   // Authenticated User: Badges catalog, requirements, status, and actions (English only)
   app.get('/api/badges', requireAuth, (req: AuthedRequest, res) => {
     const userId = req.authUser!.id;
+    refreshExpiredPremiumIfNeeded(userId);
     const userRow = db
       .prepare(
-        `SELECT staff_role, helper_eligible, has_premium, creator_verified, donated_eur, gifted_count, has_image_host
+        `SELECT staff_role, helper_eligible, has_premium, premium_expires_at, creator_verified, donated_eur, gifted_count, has_image_host
          FROM users WHERE id = ?`
       )
       .get(userId) as Partial<UserRow> | undefined;
@@ -2471,10 +2683,10 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     }
   });
 
-  // Admin Status & One-Time Initial Admin Claim (only allowed when zero DB admins exist and ADMIN_EMAILS is unset)
+  // Admin Status & One-Time Initial Owner Claim (only allowed when zero DB admins/owners exist and ADMIN_EMAILS is unset)
   app.get('/api/admin/status', requireAuth, (req: AuthedRequest, res) => {
     const adminCountRow = db
-      .prepare('SELECT COUNT(*) AS count FROM users WHERE is_admin = 1')
+      .prepare("SELECT COUNT(*) AS count FROM users WHERE is_admin = 1 OR role IN ('owner', 'admin')")
       .get() as { count: number };
     const canClaimFirstAdmin =
       !req.authUser!.isAdmin &&
@@ -2483,6 +2695,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
 
     res.json({
       isAdmin: req.authUser!.isAdmin,
+      role: req.authUser!.role,
       canClaimFirstAdmin,
     });
   });
@@ -2496,15 +2709,26 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     let claimed = false;
     db.transaction(() => {
       const adminCountRow = db
-        .prepare('SELECT COUNT(*) AS count FROM users WHERE is_admin = 1')
+        .prepare("SELECT COUNT(*) AS count FROM users WHERE is_admin = 1 OR role IN ('owner', 'admin')")
         .get() as { count: number };
       if (adminCountRow.count > 0) {
         return;
       }
-      db.prepare('UPDATE users SET is_admin = 1, updated_at = ? WHERE id = ?').run(
+      db.prepare("UPDATE users SET is_admin = 1, role = 'owner', updated_at = ? WHERE id = ?").run(
         new Date().toISOString(),
         req.authUser!.id
       );
+      recordAuditLog({
+        action: 'owner_claimed',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: 'owner',
+        },
+        targetUserId: req.authUser!.id,
+        targetUsername: req.authUser!.username,
+        reason: 'Initial owner account claim',
+      });
       claimed = true;
     })();
 
@@ -2514,18 +2738,1133 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     }
 
     const row = db
-      .prepare('SELECT id, username, email, email_verified, is_admin, created_at FROM users WHERE id = ?')
-      .get(req.authUser!.id) as Pick<UserRow, 'id' | 'username' | 'email' | 'email_verified' | 'is_admin' | 'created_at'>;
+      .prepare('SELECT id, username, email, email_verified, is_admin, role, staff_role, account_status, created_at FROM users WHERE id = ?')
+      .get(req.authUser!.id) as Pick<
+      UserRow,
+      'id' | 'username' | 'email' | 'email_verified' | 'is_admin' | 'role' | 'staff_role' | 'account_status' | 'created_at'
+    >;
 
     res.json({
-      user: {
-        id: row.id,
-        username: row.username,
-        email: row.email,
-        emailVerified: Boolean(row.email_verified),
-        isAdmin: isUserAdmin(row),
-        createdAt: row.created_at,
+      user: serializeAuthUser(row),
+    });
+  });
+
+  function sanitizeContentLinkUrl(raw: unknown): string | null {
+    if (raw === undefined || raw === null || raw === '') return '';
+    if (typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.includes('..') && !/[\s<>"'`]/.test(trimmed)) {
+      return trimmed.slice(0, 240);
+    }
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.toString().slice(0, 240);
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  function findTargetUserByIdOrIdentifier(userId?: unknown, identifier?: unknown): UserRow | undefined {
+    const cleanId = typeof userId === 'string' ? userId.trim() : '';
+    if (cleanId) {
+      return db.prepare('SELECT * FROM users WHERE id = ?').get(cleanId) as UserRow | undefined;
+    }
+    const cleanIdent = typeof identifier === 'string' ? identifier.trim().toLowerCase().replace(/^@/, '') : '';
+    if (!cleanIdent) return undefined;
+    return db
+      .prepare('SELECT * FROM users WHERE username = ? OR email = ?')
+      .get(cleanIdent, cleanIdent) as UserRow | undefined;
+  }
+
+  function computePremiumExpiry(duration: unknown): { valid: boolean; label: string; durationDays: number | null; expiresAt: string | null } {
+    const raw = typeof duration === 'number' ? String(duration) : typeof duration === 'string' ? duration.trim().toLowerCase() : '';
+    if (raw === '7' || raw === '30' || raw === '90') {
+      const days = Number(raw);
+      return {
+        valid: true,
+        label: `${days} days`,
+        durationDays: days,
+        expiresAt: new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString(),
+      };
+    }
+    if (raw === 'permanent' || raw === 'lifetime') {
+      return {
+        valid: true,
+        label: 'permanent',
+        durationDays: null,
+        expiresAt: null,
+      };
+    }
+    return { valid: false, label: '', durationDays: null, expiresAt: null };
+  }
+
+  // Admin: Overview metrics + recent activity + latest accounts
+  app.get('/api/admin/overview', requireAdmin, (_req: AuthedRequest, res) => {
+    refreshExpiredPremiumIfNeeded();
+    const metricsRow = db
+      .prepare(
+        `SELECT
+           COUNT(*) AS total_users,
+           SUM(CASE WHEN account_status != 'suspended' THEN 1 ELSE 0 END) AS active_users,
+           SUM(CASE WHEN account_status = 'suspended' THEN 1 ELSE 0 END) AS suspended_users,
+           SUM(CASE WHEN has_premium = 1 THEN 1 ELSE 0 END) AS premium_users,
+           SUM(CASE WHEN has_premium = 1 AND (premium_expires_at IS NULL OR premium_expires_at = '') THEN 1 ELSE 0 END) AS permanent_premium_users,
+           SUM(CASE WHEN has_premium = 1 AND premium_expires_at IS NOT NULL AND premium_expires_at != '' THEN 1 ELSE 0 END) AS timed_premium_users,
+           SUM(CASE WHEN role = 'staff' OR staff_role = 1 THEN 1 ELSE 0 END) AS staff_count,
+           SUM(CASE WHEN role = 'admin' THEN 1 ELSE 0 END) AS admin_count,
+           SUM(CASE WHEN role = 'owner' THEN 1 ELSE 0 END) AS owner_count
+         FROM users`
+      )
+      .get() as Record<string, number | null>;
+
+    const viewsRow = db
+      .prepare('SELECT COALESCE(SUM(views_count), 0) AS total_views FROM profiles')
+      .get() as { total_views: number };
+    const giveawayRow = db
+      .prepare('SELECT COUNT(*) AS count FROM giveaway_winners')
+      .get() as { count: number };
+    const contentRow = db
+      .prepare('SELECT COUNT(*) AS count FROM site_contents WHERE is_active = 1')
+      .get() as { count: number };
+    const auditRow = db
+      .prepare('SELECT COUNT(*) AS count FROM audit_logs')
+      .get() as { count: number };
+
+    const recentActivity = db
+      .prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 12')
+      .all() as AuditLogRow[];
+
+    const recentUsers = db
+      .prepare(
+        `SELECT u.id, u.username, u.email, u.role, u.is_admin, u.staff_role, u.account_status,
+                u.has_premium, u.premium_expires_at, u.created_at,
+                COALESCE(p.display_name, u.username) AS display_name,
+                COALESCE(p.avatar_url, '') AS avatar_url
+         FROM users u
+         LEFT JOIN profiles p ON p.user_id = u.id
+         ORDER BY u.created_at DESC
+         LIMIT 8`
+      )
+      .all() as Array<UserRow & { display_name: string; avatar_url: string }>;
+
+    res.json({
+      metrics: {
+        totalUsers: Number(metricsRow.total_users || 0),
+        activeUsers: Number(metricsRow.active_users || 0),
+        suspendedUsers: Number(metricsRow.suspended_users || 0),
+        activePremiumUsers: Number(metricsRow.premium_users || 0),
+        permanentPremiumUsers: Number(metricsRow.permanent_premium_users || 0),
+        timedPremiumUsers: Number(metricsRow.timed_premium_users || 0),
+        staffCount: Number(metricsRow.staff_count || 0),
+        adminCount: Number(metricsRow.admin_count || 0),
+        ownerCount: Number(metricsRow.owner_count || 0),
+        totalProfileViews: Number(viewsRow.total_views || 0),
+        giveawayCount: Number(giveawayRow.count || 0),
+        activeContentCount: Number(contentRow.count || 0),
+        auditLogCount: Number(auditRow.count || 0),
       },
+      recentActivity: recentActivity.map((log) => ({
+        id: log.id,
+        action: log.action,
+        actorUserId: log.actor_user_id,
+        actorUsername: log.actor_username,
+        actorRole: log.actor_role,
+        targetUserId: log.target_user_id,
+        targetUsername: log.target_username,
+        reason: log.reason,
+        metadataJson: log.metadata_json,
+        createdAt: log.created_at,
+      })),
+      recentUsers: recentUsers.map((u) => ({
+        id: u.id,
+        username: u.username,
+        email: u.email,
+        displayName: u.display_name,
+        avatarUrl: u.avatar_url,
+        role: resolveUserRole(u),
+        accountStatus: (u.account_status === 'suspended' ? 'suspended' : 'active') as AccountStatus,
+        hasPremium: Boolean(u.has_premium),
+        premiumExpiresAt: u.premium_expires_at || null,
+        createdAt: u.created_at,
+      })),
+    });
+  });
+
+  // Admin: Update user role (Owner/Admin strictly enforced)
+  app.patch('/api/admin/users/:userId/role', requireAdmin, (req: AuthedRequest, res) => {
+    const userId = String(req.params.userId || '').trim();
+    const nextRole = typeof req.body?.role === 'string' ? req.body.role.trim().toLowerCase() : '';
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+
+    if (nextRole !== 'owner' && nextRole !== 'admin' && nextRole !== 'staff' && nextRole !== 'user') {
+      res.status(400).json({ error: 'Valid role required: owner, admin, staff, or user.' });
+      return;
+    }
+
+    const target = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow | undefined;
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+
+    const currentTargetRole = resolveUserRole(target);
+    const actorRole = req.authUser!.role;
+
+    if (actorRole !== 'owner') {
+      if (currentTargetRole === 'owner' || currentTargetRole === 'admin') {
+        res.status(403).json({ error: 'Only an Owner can modify Owner or Admin roles.' });
+        return;
+      }
+      if (nextRole === 'owner' || nextRole === 'admin') {
+        res.status(403).json({ error: 'Only an Owner can assign Owner or Admin roles.' });
+        return;
+      }
+    }
+
+    if (target.id === req.authUser!.id && nextRole !== currentTargetRole) {
+      if (currentTargetRole === 'owner') {
+        const ownerCountRow = db.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'owner'").get() as { count: number };
+        if (ownerCountRow.count <= 1 && nextRole !== 'owner') {
+          res.status(400).json({ error: 'You cannot demote the sole Owner account.' });
+          return;
+        }
+      }
+    }
+
+    if (currentTargetRole === 'owner' && nextRole !== 'owner') {
+      const ownerCountRow = db.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'owner'").get() as { count: number };
+      if (ownerCountRow.count <= 1) {
+        res.status(400).json({ error: 'At least one Owner account must remain.' });
+        return;
+      }
+    }
+
+    const now = new Date().toISOString();
+    const isAdminFlag = nextRole === 'owner' || nextRole === 'admin' ? 1 : 0;
+    const isStaffFlag = nextRole === 'staff' ? 1 : 0;
+
+    db.transaction(() => {
+      db.prepare('UPDATE users SET role = ?, is_admin = ?, staff_role = ?, updated_at = ? WHERE id = ?').run(
+        nextRole,
+        isAdminFlag,
+        isStaffFlag,
+        now,
+        target.id
+      );
+
+      if (nextRole === 'staff') {
+        syncAutomaticBadgesForUser(target.id, req.authUser!.id);
+      } else {
+        db.prepare("DELETE FROM user_badges WHERE user_id = ? AND badge_id = 'staff'").run(target.id);
+      }
+
+      recordAuditLog({
+        action: 'user_role_updated',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: actorRole,
+        },
+        targetUserId: target.id,
+        targetUsername: target.username,
+        reason: reason || `Role changed from ${currentTargetRole} to ${nextRole}`,
+        metadata: { previousRole: currentTargetRole, nextRole },
+      });
+    })();
+
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(target.id) as UserRow;
+    res.json({
+      success: true,
+      user: {
+        ...serializeAuthUser(updated),
+        entitlements: serializeEntitlements(updated),
+        badges: getAwardedBadgesForUser(target.id),
+      },
+    });
+  });
+
+  // Admin: Update user account status (active / suspended)
+  app.patch('/api/admin/users/:userId/status', requireAdmin, (req: AuthedRequest, res) => {
+    const userId = String(req.params.userId || '').trim();
+    const nextStatus = typeof req.body?.status === 'string' ? req.body.status.trim().toLowerCase() : '';
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+
+    if (nextStatus !== 'active' && nextStatus !== 'suspended') {
+      res.status(400).json({ error: 'Valid account status required: active or suspended.' });
+      return;
+    }
+
+    const target = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow | undefined;
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+
+    if (target.id === req.authUser!.id) {
+      res.status(400).json({ error: 'You cannot suspend your own account.' });
+      return;
+    }
+
+    const targetRole = resolveUserRole(target);
+    if (req.authUser!.role !== 'owner' && (targetRole === 'owner' || targetRole === 'admin')) {
+      res.status(403).json({ error: 'Only an Owner can change the status of Owner or Admin accounts.' });
+      return;
+    }
+
+    if (nextStatus === 'suspended' && targetRole === 'owner') {
+      const ownerCountRow = db.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'owner'").get() as { count: number };
+      if (ownerCountRow.count <= 1) {
+        res.status(400).json({ error: 'Cannot suspend the sole Owner account.' });
+        return;
+      }
+    }
+
+    const now = new Date().toISOString();
+    const storedReason = nextStatus === 'suspended' ? reason || 'Suspended by administrator' : '';
+
+    db.transaction(() => {
+      db.prepare('UPDATE users SET account_status = ?, status_reason = ?, updated_at = ? WHERE id = ?').run(
+        nextStatus,
+        storedReason,
+        now,
+        target.id
+      );
+
+      if (nextStatus === 'suspended') {
+        db.prepare('DELETE FROM sessions WHERE user_id = ?').run(target.id);
+      }
+
+      recordAuditLog({
+        action: nextStatus === 'suspended' ? 'user_suspended' : 'user_activated',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        targetUserId: target.id,
+        targetUsername: target.username,
+        reason: storedReason || 'Account restored to active status',
+      });
+    })();
+
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(target.id) as UserRow;
+    res.json({
+      success: true,
+      userId: updated.id,
+      accountStatus: updated.account_status as AccountStatus,
+      statusReason: updated.status_reason,
+    });
+  });
+
+  // Admin: Staff Management
+  app.get('/api/admin/staff', requireAdmin, (_req: AuthedRequest, res) => {
+    const staffRows = db
+      .prepare(
+        `SELECT u.id, u.username, u.email, u.role, u.is_admin, u.staff_role, u.account_status,
+                u.has_premium, u.created_at, u.updated_at,
+                COALESCE(p.display_name, u.username) AS display_name,
+                COALESCE(p.avatar_url, '') AS avatar_url
+         FROM users u
+         LEFT JOIN profiles p ON p.user_id = u.id
+         WHERE u.role IN ('owner', 'admin', 'staff') OR u.is_admin = 1 OR u.staff_role = 1
+         ORDER BY CASE
+           WHEN u.role = 'owner' THEN 0
+           WHEN u.role = 'admin' OR u.is_admin = 1 THEN 1
+           ELSE 2
+         END ASC, u.created_at ASC`
+      )
+      .all() as Array<UserRow & { display_name: string; avatar_url: string }>;
+
+    res.json({
+      members: staffRows.map((u) => ({
+        id: u.id,
+        username: u.username,
+        email: u.email,
+        displayName: u.display_name,
+        avatarUrl: u.avatar_url,
+        role: resolveUserRole(u),
+        accountStatus: (u.account_status === 'suspended' ? 'suspended' : 'active') as AccountStatus,
+        staffBadgeAwarded: getAwardedBadgesForUser(u.id).some((b) => b.id === 'staff'),
+        createdAt: u.created_at,
+        updatedAt: u.updated_at,
+      })),
+    });
+  });
+
+  app.post('/api/admin/staff', requireAdmin, (req: AuthedRequest, res) => {
+    const target = findTargetUserByIdOrIdentifier(req.body?.userId, req.body?.identifier);
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+
+    if (!target) {
+      res.status(404).json({ error: 'User not found. Enter an exact username or email address.' });
+      return;
+    }
+
+    const currentRole = resolveUserRole(target);
+    if (currentRole === 'owner' || currentRole === 'admin') {
+      res.status(400).json({ error: `@${target.username} already holds ${currentRole} privileges and cannot be downgraded via Staff management.` });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    db.transaction(() => {
+      db.prepare("UPDATE users SET role = 'staff', staff_role = 1, updated_at = ? WHERE id = ?").run(now, target.id);
+      syncAutomaticBadgesForUser(target.id, req.authUser!.id);
+      recordAuditLog({
+        action: 'staff_added',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        targetUserId: target.id,
+        targetUsername: target.username,
+        reason: reason || 'Assigned Staff role',
+      });
+    })();
+
+    res.status(201).json({
+      success: true,
+      message: `@${target.username} is now a Staff member.`,
+    });
+  });
+
+  app.delete('/api/admin/staff/:userId', requireAdmin, (req: AuthedRequest, res) => {
+    const userId = String(req.params.userId || '').trim();
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+    const target = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow | undefined;
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+
+    const currentRole = resolveUserRole(target);
+    if (currentRole === 'owner' || currentRole === 'admin') {
+      res.status(403).json({ error: 'Owner and Admin accounts cannot be removed via Staff management.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    db.transaction(() => {
+      db.prepare("UPDATE users SET role = 'user', staff_role = 0, updated_at = ? WHERE id = ?").run(now, target.id);
+      db.prepare("DELETE FROM user_badges WHERE user_id = ? AND badge_id = 'staff'").run(target.id);
+      recordAuditLog({
+        action: 'staff_removed',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        targetUserId: target.id,
+        targetUsername: target.username,
+        reason: reason || 'Removed Staff role',
+      });
+    })();
+
+    res.json({
+      success: true,
+      message: `Removed Staff role from @${target.username}.`,
+    });
+  });
+
+  // Admin: Premium Management (Strictly Owner & Admin; Staff cannot access)
+  app.get('/api/admin/premium', requireAdmin, (_req: AuthedRequest, res) => {
+    refreshExpiredPremiumIfNeeded();
+    const rows = db
+      .prepare(
+        `SELECT u.id, u.username, u.email, u.role, u.is_admin, u.staff_role, u.account_status,
+                u.has_premium, u.premium_expires_at, u.updated_at, u.created_at,
+                COALESCE(p.display_name, u.username) AS display_name,
+                COALESCE(p.avatar_url, '') AS avatar_url
+         FROM users u
+         LEFT JOIN profiles p ON p.user_id = u.id
+         WHERE u.has_premium = 1
+         ORDER BY CASE WHEN u.premium_expires_at IS NULL OR u.premium_expires_at = '' THEN 0 ELSE 1 END ASC,
+                  u.premium_expires_at ASC, u.updated_at DESC`
+      )
+      .all() as Array<UserRow & { display_name: string; avatar_url: string }>;
+
+    res.json({
+      members: rows.map((u) => ({
+        id: u.id,
+        username: u.username,
+        email: u.email,
+        displayName: u.display_name,
+        avatarUrl: u.avatar_url,
+        role: resolveUserRole(u),
+        accountStatus: (u.account_status === 'suspended' ? 'suspended' : 'active') as AccountStatus,
+        hasPremium: Boolean(u.has_premium),
+        premiumExpiresAt: u.premium_expires_at || null,
+        isPermanent: !u.premium_expires_at,
+        updatedAt: u.updated_at,
+        createdAt: u.created_at,
+      })),
+    });
+  });
+
+  app.post('/api/admin/premium/grant', requireAdmin, (req: AuthedRequest, res) => {
+    const target = findTargetUserByIdOrIdentifier(req.body?.userId, req.body?.identifier);
+    if (!target) {
+      res.status(404).json({ error: 'Target user not found. Enter an exact username or email.' });
+      return;
+    }
+
+    const duration = computePremiumExpiry(req.body?.duration);
+    if (!duration.valid) {
+      res.status(400).json({ error: 'Invalid Premium duration. Allowed values: 7, 30, 90, permanent.' });
+      return;
+    }
+
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+    const now = new Date().toISOString();
+
+    db.transaction(() => {
+      db.prepare('UPDATE users SET has_premium = 1, premium_expires_at = ?, updated_at = ? WHERE id = ?').run(
+        duration.expiresAt,
+        now,
+        target.id
+      );
+      syncAutomaticBadgesForUser(target.id, req.authUser!.id);
+      recordAuditLog({
+        action: 'premium_granted',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        targetUserId: target.id,
+        targetUsername: target.username,
+        reason: reason || `Granted Premium (${duration.label})`,
+        metadata: { duration: duration.label, expiresAt: duration.expiresAt },
+      });
+    })();
+
+    res.json({
+      success: true,
+      userId: target.id,
+      username: target.username,
+      premiumExpiresAt: duration.expiresAt,
+      message: `Granted ${duration.label} Premium to @${target.username}.`,
+    });
+  });
+
+  app.post('/api/admin/premium/revoke', requireAdmin, (req: AuthedRequest, res) => {
+    const target = findTargetUserByIdOrIdentifier(req.body?.userId, req.body?.identifier);
+    if (!target) {
+      res.status(404).json({ error: 'Target user not found.' });
+      return;
+    }
+
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+    const now = new Date().toISOString();
+
+    db.transaction(() => {
+      db.prepare('UPDATE users SET has_premium = 0, premium_expires_at = NULL, updated_at = ? WHERE id = ?').run(
+        now,
+        target.id
+      );
+      db.prepare("DELETE FROM user_badges WHERE user_id = ? AND badge_id = 'premium'").run(target.id);
+      recordAuditLog({
+        action: 'premium_revoked',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        targetUserId: target.id,
+        targetUsername: target.username,
+        reason: reason || 'Premium access revoked',
+      });
+    })();
+
+    res.json({
+      success: true,
+      userId: target.id,
+      message: `Revoked Premium from @${target.username}.`,
+    });
+  });
+
+  // Admin: Giveaway Winners
+  app.get('/api/admin/giveaways', requireAdmin, (_req: AuthedRequest, res) => {
+    const settings = getAdminSettings();
+    const winners = db
+      .prepare('SELECT * FROM giveaway_winners ORDER BY created_at DESC LIMIT 80')
+      .all() as GiveawayWinnerRow[];
+
+    res.json({
+      giveawaysEnabled: Boolean(settings.giveaways_enabled),
+      winners: winners.map((w) => ({
+        id: w.id,
+        title: w.title,
+        userId: w.user_id,
+        username: w.username,
+        durationDays: w.duration_days,
+        notes: w.notes,
+        awardedBy: w.awarded_by,
+        awardedByUsername: w.awarded_by_username,
+        createdAt: w.created_at,
+      })),
+    });
+  });
+
+  app.post('/api/admin/giveaways', requireAdmin, (req: AuthedRequest, res) => {
+    const settings = getAdminSettings();
+    if (!settings.giveaways_enabled) {
+      res.status(403).json({ error: 'Giveaways are currently disabled in Admin Settings.' });
+      return;
+    }
+
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 80) : '';
+    if (!title || title.length < 2) {
+      res.status(400).json({ error: 'Giveaway title is required (at least 2 characters).' });
+      return;
+    }
+
+    const mode = req.body?.mode === 'random' ? 'random' : 'specific';
+    const duration = computePremiumExpiry(req.body?.duration || '30');
+    if (!duration.valid) {
+      res.status(400).json({ error: 'Invalid Premium duration. Allowed values: 7, 30, 90, permanent.' });
+      return;
+    }
+
+    const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim().slice(0, 240) : '';
+    let selectedUsers: UserRow[] = [];
+
+    if (mode === 'random') {
+      const requestedCount = Math.min(25, Math.max(1, Math.floor(Number(req.body?.count || 1))));
+      const excludeNonEligible = req.body?.onlyWithoutPremium === true;
+      const candidates = db
+        .prepare(
+          excludeNonEligible
+            ? "SELECT * FROM users WHERE account_status = 'active' AND has_premium = 0"
+            : "SELECT * FROM users WHERE account_status = 'active'"
+        )
+        .all() as UserRow[];
+
+      if (candidates.length === 0) {
+        res.status(400).json({ error: 'No eligible active accounts matched the giveaway criteria.' });
+        return;
+      }
+
+      const pool = [...candidates];
+      const pickCount = Math.min(requestedCount, pool.length);
+      for (let i = 0; i < pickCount; i++) {
+        const idx = crypto.randomInt(0, pool.length);
+        selectedUsers.push(pool.splice(idx, 1)[0]);
+      }
+    } else {
+      const rawUserIds = Array.isArray(req.body?.userIds)
+        ? req.body.userIds.filter((v: unknown): v is string => typeof v === 'string' && v.trim().length > 0)
+        : [];
+      const rawIdentifiers = Array.isArray(req.body?.identifiers)
+        ? req.body.identifiers.filter((v: unknown): v is string => typeof v === 'string' && v.trim().length > 0)
+        : [];
+
+      const uniqueUsers = new Map<string, UserRow>();
+      for (const id of rawUserIds) {
+        const found = findTargetUserByIdOrIdentifier(id, undefined);
+        if (found) uniqueUsers.set(found.id, found);
+      }
+      for (const ident of rawIdentifiers) {
+        const found = findTargetUserByIdOrIdentifier(undefined, ident);
+        if (found) uniqueUsers.set(found.id, found);
+      }
+
+      selectedUsers = Array.from(uniqueUsers.values()).slice(0, 25);
+      if (selectedUsers.length === 0) {
+        res.status(400).json({ error: 'Select at least one valid user to award.' });
+        return;
+      }
+    }
+
+    const now = new Date().toISOString();
+    const createdWinners: GiveawayWinnerRow[] = [];
+
+    db.transaction(() => {
+      for (const winner of selectedUsers) {
+        const winnerId = crypto.randomUUID();
+        db.prepare('UPDATE users SET has_premium = 1, premium_expires_at = ?, updated_at = ? WHERE id = ?').run(
+          duration.expiresAt,
+          now,
+          winner.id
+        );
+        syncAutomaticBadgesForUser(winner.id, req.authUser!.id);
+
+        db.prepare(
+          `INSERT INTO giveaway_winners (id, title, user_id, username, duration_days, notes, awarded_by, awarded_by_username, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          winnerId,
+          title,
+          winner.id,
+          winner.username,
+          duration.durationDays,
+          notes,
+          req.authUser!.id,
+          req.authUser!.username,
+          now
+        );
+
+        createdWinners.push({
+          id: winnerId,
+          title,
+          user_id: winner.id,
+          username: winner.username,
+          duration_days: duration.durationDays,
+          notes,
+          awarded_by: req.authUser!.id,
+          awarded_by_username: req.authUser!.username,
+          created_at: now,
+        });
+
+        recordAuditLog({
+          action: 'giveaway_winner_awarded',
+          actor: {
+            id: req.authUser!.id,
+            username: req.authUser!.username,
+            role: req.authUser!.role,
+          },
+          targetUserId: winner.id,
+          targetUsername: winner.username,
+          reason: notes || `Giveaway "${title}" (${duration.label})`,
+          metadata: { title, duration: duration.label, mode },
+        });
+      }
+    })();
+
+    res.status(201).json({
+      winners: createdWinners.map((w) => ({
+        id: w.id,
+        title: w.title,
+        userId: w.user_id,
+        username: w.username,
+        durationDays: w.duration_days,
+        notes: w.notes,
+        awardedBy: w.awarded_by,
+        awardedByUsername: w.awarded_by_username,
+        createdAt: w.created_at,
+      })),
+      message: `Awarded Premium (${duration.label}) to ${createdWinners.length} giveaway winner(s).`,
+    });
+  });
+
+  // Admin: Website Management (Announcements, Banners, Notifications)
+  app.get('/api/admin/content', requireAdmin, (_req: AuthedRequest, res) => {
+    const rows = db
+      .prepare('SELECT * FROM site_contents ORDER BY created_at DESC LIMIT 100')
+      .all() as SiteContentRow[];
+
+    res.json({
+      items: rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        title: row.title,
+        message: row.message,
+        linkLabel: row.link_label,
+        linkUrl: row.link_url,
+        tone: row.tone,
+        isActive: Boolean(row.is_active),
+        createdBy: row.created_by,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      })),
+    });
+  });
+
+  app.post('/api/admin/content', requireAdmin, (req: AuthedRequest, res) => {
+    const body = req.body ?? {};
+    const kind =
+      body.kind === 'announcement' || body.kind === 'banner' || body.kind === 'notification'
+        ? body.kind
+        : 'announcement';
+    const tone =
+      body.tone === 'info' || body.tone === 'accent' || body.tone === 'warning' || body.tone === 'success'
+        ? body.tone
+        : 'accent';
+    const title = typeof body.title === 'string' ? body.title.trim().slice(0, 100) : '';
+    const message = typeof body.message === 'string' ? body.message.trim().slice(0, 500) : '';
+    const linkLabel = typeof body.linkLabel === 'string' ? body.linkLabel.trim().slice(0, 40) : '';
+    const linkUrl = sanitizeContentLinkUrl(body.linkUrl);
+    const isActive = body.isActive === false ? 0 : 1;
+
+    if (!title || title.length < 2) {
+      res.status(400).json({ error: 'Title must be at least 2 characters.' });
+      return;
+    }
+    if (linkUrl === null) {
+      res.status(400).json({ error: 'Link URL must use https://, http://, or start with /.' });
+      return;
+    }
+
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+
+    db.transaction(() => {
+      db.prepare(
+        `INSERT INTO site_contents (id, kind, title, message, link_label, link_url, tone, is_active, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(id, kind, title, message, linkLabel, linkUrl, tone, isActive, req.authUser!.id, now, now);
+
+      recordAuditLog({
+        action: 'site_content_created',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        reason: `Created ${kind}: ${title}`,
+        metadata: { id, kind, tone, isActive: Boolean(isActive) },
+      });
+    })();
+
+    res.status(201).json({
+      item: {
+        id,
+        kind,
+        title,
+        message,
+        linkLabel,
+        linkUrl,
+        tone,
+        isActive: Boolean(isActive),
+        createdBy: req.authUser!.id,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+  });
+
+  app.put('/api/admin/content/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const id = String(req.params.id || '').trim();
+    const existing = db.prepare('SELECT * FROM site_contents WHERE id = ?').get(id) as SiteContentRow | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Content item not found.' });
+      return;
+    }
+
+    const body = req.body ?? {};
+    const kind =
+      body.kind === 'announcement' || body.kind === 'banner' || body.kind === 'notification'
+        ? body.kind
+        : existing.kind;
+    const tone =
+      body.tone === 'info' || body.tone === 'accent' || body.tone === 'warning' || body.tone === 'success'
+        ? body.tone
+        : existing.tone;
+    const title = typeof body.title === 'string' ? body.title.trim().slice(0, 100) : existing.title;
+    const message = typeof body.message === 'string' ? body.message.trim().slice(0, 500) : existing.message;
+    const linkLabel = typeof body.linkLabel === 'string' ? body.linkLabel.trim().slice(0, 40) : existing.link_label;
+    const linkUrl = body.linkUrl !== undefined ? sanitizeContentLinkUrl(body.linkUrl) : existing.link_url;
+    const isActive = typeof body.isActive === 'boolean' ? (body.isActive ? 1 : 0) : existing.is_active;
+
+    if (!title || title.length < 2) {
+      res.status(400).json({ error: 'Title must be at least 2 characters.' });
+      return;
+    }
+    if (linkUrl === null) {
+      res.status(400).json({ error: 'Link URL must use https://, http://, or start with /.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    db.transaction(() => {
+      db.prepare(
+        `UPDATE site_contents
+         SET kind = ?, title = ?, message = ?, link_label = ?, link_url = ?, tone = ?, is_active = ?, updated_at = ?
+         WHERE id = ?`
+      ).run(kind, title, message, linkLabel, linkUrl, tone, isActive, now, id);
+
+      recordAuditLog({
+        action: 'site_content_updated',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        reason: `Updated ${kind}: ${title}`,
+        metadata: { id, kind, tone, isActive: Boolean(isActive) },
+      });
+    })();
+
+    res.json({
+      item: {
+        id,
+        kind,
+        title,
+        message,
+        linkLabel,
+        linkUrl,
+        tone,
+        isActive: Boolean(isActive),
+        createdBy: existing.created_by,
+        createdAt: existing.created_at,
+        updatedAt: now,
+      },
+    });
+  });
+
+  app.delete('/api/admin/content/:id', requireAdmin, (req: AuthedRequest, res) => {
+    const id = String(req.params.id || '').trim();
+    const existing = db.prepare('SELECT * FROM site_contents WHERE id = ?').get(id) as SiteContentRow | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Content item not found.' });
+      return;
+    }
+
+    db.transaction(() => {
+      db.prepare('DELETE FROM site_contents WHERE id = ?').run(id);
+      recordAuditLog({
+        action: 'site_content_deleted',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        reason: `Deleted ${existing.kind}: ${existing.title}`,
+        metadata: { id, kind: existing.kind },
+      });
+    })();
+
+    res.json({ success: true });
+  });
+
+  // Admin: Audit Logs
+  app.get('/api/admin/audit-logs', requireAdmin, (req: AuthedRequest, res) => {
+    const rawQ = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const rawAction = typeof req.query.action === 'string' ? req.query.action.trim() : '';
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+
+    if (rawAction && rawAction !== 'all') {
+      conditions.push('action = ?');
+      params.push(rawAction);
+    }
+    if (rawQ) {
+      const like = `%${rawQ.replace(/[%_\\]/g, '\\$&')}%`;
+      conditions.push(
+        "(LOWER(actor_username) LIKE LOWER(?) ESCAPE '\\' OR LOWER(target_username) LIKE LOWER(?) ESCAPE '\\' OR LOWER(reason) LIKE LOWER(?) ESCAPE '\\' OR LOWER(action) LIKE LOWER(?) ESCAPE '\\')"
+      );
+      params.push(like, like, like, like);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const rows = db
+      .prepare(`SELECT * FROM audit_logs ${whereClause} ORDER BY created_at DESC LIMIT 150`)
+      .all(...params) as AuditLogRow[];
+
+    res.json({
+      logs: rows.map((log) => ({
+        id: log.id,
+        action: log.action,
+        actorUserId: log.actor_user_id,
+        actorUsername: log.actor_username,
+        actorRole: log.actor_role,
+        targetUserId: log.target_user_id,
+        targetUsername: log.target_username,
+        reason: log.reason,
+        metadataJson: log.metadata_json,
+        createdAt: log.created_at,
+      })),
+    });
+  });
+
+  // Admin: Settings (Read for Owner/Admin; Write for Owner only — never returns secrets or env values)
+  app.get('/api/admin/settings', requireAdmin, (_req: AuthedRequest, res) => {
+    const s = getAdminSettings();
+    res.json({
+      settings: {
+        registrationsEnabled: Boolean(s.registrations_enabled),
+        giveawaysEnabled: Boolean(s.giveaways_enabled),
+        siteBannersEnabled: Boolean(s.site_banners_enabled),
+        staffModerationEnabled: Boolean(s.staff_moderation_enabled),
+        maintenanceMode: Boolean(s.maintenance_mode),
+        maintenanceMessage: s.maintenance_message,
+        updatedBy: s.updated_by,
+        updatedAt: s.updated_at,
+      },
+      integrations: {
+        stripeConfigured: Boolean(config.stripeSecretKey && config.stripePricePremium),
+        smtpConfigured: getSmtpStatus().configured,
+        discordConfigured: Boolean(config.discordUrl),
+      },
+    });
+  });
+
+  app.put('/api/admin/settings', requireOwner, (req: AuthedRequest, res) => {
+    const current = getAdminSettings();
+    const body = req.body ?? {};
+    const registrationsEnabled =
+      typeof body.registrationsEnabled === 'boolean'
+        ? body.registrationsEnabled
+          ? 1
+          : 0
+        : current.registrations_enabled;
+    const giveawaysEnabled =
+      typeof body.giveawaysEnabled === 'boolean' ? (body.giveawaysEnabled ? 1 : 0) : current.giveaways_enabled;
+    const siteBannersEnabled =
+      typeof body.siteBannersEnabled === 'boolean'
+        ? body.siteBannersEnabled
+          ? 1
+          : 0
+        : current.site_banners_enabled;
+    const staffModerationEnabled =
+      typeof body.staffModerationEnabled === 'boolean'
+        ? body.staffModerationEnabled
+          ? 1
+          : 0
+        : current.staff_moderation_enabled;
+    const maintenanceMode =
+      typeof body.maintenanceMode === 'boolean' ? (body.maintenanceMode ? 1 : 0) : current.maintenance_mode;
+    const maintenanceMessage =
+      typeof body.maintenanceMessage === 'string'
+        ? body.maintenanceMessage.trim().slice(0, 240) || 'Vexra is currently undergoing scheduled maintenance.'
+        : current.maintenance_message;
+
+    const now = new Date().toISOString();
+    db.transaction(() => {
+      db.prepare(
+        `UPDATE admin_settings
+         SET registrations_enabled = ?, giveaways_enabled = ?, site_banners_enabled = ?,
+             staff_moderation_enabled = ?, maintenance_mode = ?, maintenance_message = ?,
+             updated_by = ?, updated_at = ?
+         WHERE id = 'global'`
+      ).run(
+        registrationsEnabled,
+        giveawaysEnabled,
+        siteBannersEnabled,
+        staffModerationEnabled,
+        maintenanceMode,
+        maintenanceMessage,
+        req.authUser!.username,
+        now
+      );
+
+      recordAuditLog({
+        action: 'admin_settings_updated',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        reason: 'Updated administrative configuration',
+        metadata: {
+          registrationsEnabled: Boolean(registrationsEnabled),
+          giveawaysEnabled: Boolean(giveawaysEnabled),
+          siteBannersEnabled: Boolean(siteBannersEnabled),
+          staffModerationEnabled: Boolean(staffModerationEnabled),
+          maintenanceMode: Boolean(maintenanceMode),
+        },
+      });
+    })();
+
+    res.json({
+      settings: {
+        registrationsEnabled: Boolean(registrationsEnabled),
+        giveawaysEnabled: Boolean(giveawaysEnabled),
+        siteBannersEnabled: Boolean(siteBannersEnabled),
+        staffModerationEnabled: Boolean(staffModerationEnabled),
+        maintenanceMode: Boolean(maintenanceMode),
+        maintenanceMessage,
+        updatedBy: req.authUser!.username,
+        updatedAt: now,
+      },
+    });
+  });
+
+  // Limited Staff Moderation endpoints (Staff can search standard users and suspend/restore standard user accounts only; zero access to Premium/Giveaways/Content/Settings)
+  app.get('/api/staff/moderation/users', requireStaffModeration, (req: AuthedRequest, res) => {
+    const rawQ = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const likePattern = `%${rawQ.replace(/[%_\\]/g, '\\$&')}%`;
+
+    const rows = db
+      .prepare(
+        `SELECT u.id, u.username, u.role, u.account_status, u.status_reason, u.created_at,
+                COALESCE(p.display_name, u.username) AS display_name
+         FROM users u
+         LEFT JOIN profiles p ON p.user_id = u.id
+         WHERE u.role = 'user'
+           AND (LOWER(u.username) LIKE LOWER(?) ESCAPE '\\' OR LOWER(COALESCE(p.display_name, '')) LIKE LOWER(?) ESCAPE '\\')
+         ORDER BY u.created_at DESC
+         LIMIT 40`
+      )
+      .all(likePattern, likePattern) as Array<{
+      id: string;
+      username: string;
+      role: string;
+      account_status: string;
+      status_reason: string;
+      created_at: string;
+      display_name: string;
+    }>;
+
+    res.json({
+      users: rows.map((r) => ({
+        id: r.id,
+        username: r.username,
+        displayName: r.display_name,
+        role: 'user' as const,
+        accountStatus: (r.account_status === 'suspended' ? 'suspended' : 'active') as AccountStatus,
+        statusReason: r.status_reason || '',
+        createdAt: r.created_at,
+      })),
+    });
+  });
+
+  app.post('/api/staff/moderation/users/:userId/status', requireStaffModeration, (req: AuthedRequest, res) => {
+    const userId = String(req.params.userId || '').trim();
+    const nextStatus = typeof req.body?.status === 'string' ? req.body.status.trim().toLowerCase() : '';
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+
+    if (nextStatus !== 'active' && nextStatus !== 'suspended') {
+      res.status(400).json({ error: 'Valid status required: active or suspended.' });
+      return;
+    }
+
+    const target = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow | undefined;
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+
+    if (resolveUserRole(target) !== 'user') {
+      res.status(403).json({ error: 'Staff moderation only applies to standard user accounts.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const storedReason = nextStatus === 'suspended' ? reason || 'Moderated by Staff' : '';
+
+    db.transaction(() => {
+      db.prepare('UPDATE users SET account_status = ?, status_reason = ?, updated_at = ? WHERE id = ?').run(
+        nextStatus,
+        storedReason,
+        now,
+        target.id
+      );
+      if (nextStatus === 'suspended') {
+        db.prepare('DELETE FROM sessions WHERE user_id = ?').run(target.id);
+      }
+      recordAuditLog({
+        action: nextStatus === 'suspended' ? 'staff_user_suspended' : 'staff_user_activated',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        targetUserId: target.id,
+        targetUsername: target.username,
+        reason: storedReason || 'Account restored by Staff',
+      });
+    })();
+
+    res.json({
+      success: true,
+      userId: target.id,
+      accountStatus: nextStatus as AccountStatus,
     });
   });
 
@@ -2568,7 +3907,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   });
 
   // Admin: Create a new badge
-  app.post('/api/admin/badges', requireAdmin, (req, res) => {
+  app.post('/api/admin/badges', requireAdmin, (req: AuthedRequest, res) => {
     const body = req.body ?? {};
     const name = typeof body.name === 'string' ? body.name.trim().slice(0, 48) : '';
     if (!name || name.length < 2) {
@@ -2640,13 +3979,22 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     );
 
     const created = db.prepare('SELECT * FROM badges WHERE id = ?').get(idCheck.normalized) as BadgeRow;
+    recordAuditLog({
+      action: 'badge_created',
+      actor: {
+        id: req.authUser!.id,
+        username: req.authUser!.username,
+        role: req.authUser!.role,
+      },
+      reason: `Created badge "${created.name}" (${created.id})`,
+    });
     res.status(201).json({
       badge: serializeBadge({ ...created, awarded_count: 0 }),
     });
   });
 
   // Admin: Edit an existing badge
-  app.put('/api/admin/badges/:id', requireAdmin, (req, res) => {
+  app.put('/api/admin/badges/:id', requireAdmin, (req: AuthedRequest, res) => {
     const idCheck = validateBadgeId(req.params.id);
     if (!idCheck.valid) {
       res.status(400).json({ error: idCheck.error });
@@ -2734,11 +4082,20 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       )
       .get(existing.id) as BadgeRow & { awarded_count: number };
 
+    recordAuditLog({
+      action: 'badge_updated',
+      actor: {
+        id: req.authUser!.id,
+        username: req.authUser!.username,
+        role: req.authUser!.role,
+      },
+      reason: `Updated badge "${updated.name}" (${updated.id})`,
+    });
     res.json({ badge: serializeBadge(updated) });
   });
 
   // Admin: Delete a badge
-  app.delete('/api/admin/badges/:id', requireAdmin, (req, res) => {
+  app.delete('/api/admin/badges/:id', requireAdmin, (req: AuthedRequest, res) => {
     const idCheck = validateBadgeId(req.params.id);
     if (!idCheck.valid) {
       res.status(400).json({ error: idCheck.error });
@@ -2750,49 +4107,71 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       res.status(404).json({ error: 'Badge not found.' });
       return;
     }
+    recordAuditLog({
+      action: 'badge_deleted',
+      actor: {
+        id: req.authUser!.id,
+        username: req.authUser!.username,
+        role: req.authUser!.role,
+      },
+      reason: `Deleted badge "${idCheck.normalized}"`,
+    });
     res.json({ success: true });
   });
 
-  // Admin: Search users and inspect their roles, entitlements, and awarded badges
-  app.get('/api/admin/users', requireAdmin, (req, res) => {
+  // Admin: Search users and inspect their roles, status, entitlements, and awarded badges
+  app.get('/api/admin/users', requireAdmin, (req: AuthedRequest, res) => {
+    refreshExpiredPremiumIfNeeded();
     const rawQ = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-    const likePattern = `%${rawQ.replace(/[%_\\]/g, '\\$&')}%`;
+    const roleFilter = typeof req.query.role === 'string' ? req.query.role.trim().toLowerCase() : 'all';
+    const statusFilter = typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : 'all';
 
-    const users = (
-      rawQ
-        ? db
-            .prepare(
-              `SELECT u.id, u.username, u.email, u.email_verified, u.is_admin,
-                      u.staff_role, u.helper_eligible, u.has_premium, u.creator_verified,
-                      u.donated_eur, u.gifted_count, u.has_image_host, u.created_at,
-                      COALESCE(p.display_name, u.username) AS display_name,
-                      COALESCE(p.avatar_url, '') AS avatar_url
-               FROM users u
-               LEFT JOIN profiles p ON p.user_id = u.id
-               WHERE LOWER(u.username) LIKE LOWER(?) ESCAPE '\\'
-                  OR LOWER(u.email) LIKE LOWER(?) ESCAPE '\\'
-                  OR LOWER(COALESCE(p.display_name, '')) LIKE LOWER(?) ESCAPE '\\'
-               ORDER BY u.created_at DESC
-               LIMIT 40`
-            )
-            .all(likePattern, likePattern, likePattern)
-        : db
-            .prepare(
-              `SELECT u.id, u.username, u.email, u.email_verified, u.is_admin,
-                      u.staff_role, u.helper_eligible, u.has_premium, u.creator_verified,
-                      u.donated_eur, u.gifted_count, u.has_image_host, u.created_at,
-                      COALESCE(p.display_name, u.username) AS display_name,
-                      COALESCE(p.avatar_url, '') AS avatar_url
-               FROM users u
-               LEFT JOIN profiles p ON p.user_id = u.id
-               ORDER BY u.created_at DESC
-               LIMIT 40`
-            )
-            .all()
-    ) as Array<
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+
+    if (rawQ) {
+      const likePattern = `%${rawQ.replace(/[%_\\]/g, '\\$&')}%`;
+      conditions.push(
+        "(LOWER(u.username) LIKE LOWER(?) ESCAPE '\\' OR LOWER(u.email) LIKE LOWER(?) ESCAPE '\\' OR LOWER(COALESCE(p.display_name, '')) LIKE LOWER(?) ESCAPE '\\')"
+      );
+      params.push(likePattern, likePattern, likePattern);
+    }
+
+    if (roleFilter === 'owner' || roleFilter === 'admin' || roleFilter === 'staff' || roleFilter === 'user') {
+      if (roleFilter === 'staff') {
+        conditions.push("(u.role = 'staff' OR (u.staff_role = 1 AND u.role = 'user'))");
+      } else {
+        conditions.push('u.role = ?');
+        params.push(roleFilter);
+      }
+    }
+
+    if (statusFilter === 'active' || statusFilter === 'suspended') {
+      conditions.push('u.account_status = ?');
+      params.push(statusFilter);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const users = db
+      .prepare(
+        `SELECT u.id, u.username, u.email, u.email_verified, u.is_admin, u.role,
+                u.account_status, u.status_reason, u.staff_role, u.helper_eligible,
+                u.has_premium, u.premium_expires_at, u.creator_verified,
+                u.donated_eur, u.gifted_count, u.has_image_host, u.created_at,
+                COALESCE(p.display_name, u.username) AS display_name,
+                COALESCE(p.avatar_url, '') AS avatar_url,
+                COALESCE(p.views_count, 0) AS views_count
+         FROM users u
+         LEFT JOIN profiles p ON p.user_id = u.id
+         ${whereClause}
+         ORDER BY u.created_at DESC
+         LIMIT 60`
+      )
+      .all(...params) as Array<
       UserRow & {
         display_name: string;
         avatar_url: string;
+        views_count: number;
       }
     >;
 
@@ -2805,6 +4184,10 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         avatarUrl: u.avatar_url,
         emailVerified: Boolean(u.email_verified),
         isAdmin: isUserAdmin(u),
+        role: resolveUserRole(u),
+        accountStatus: (u.account_status === 'suspended' ? 'suspended' : 'active') as AccountStatus,
+        statusReason: u.status_reason || '',
+        viewsCount: Number(u.views_count || 0),
         entitlements: serializeEntitlements(u),
         createdAt: u.created_at,
         badges: getAwardedBadgesForUser(u.id),
@@ -2865,18 +4248,58 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       giftedCount = Math.floor(n);
     }
 
+    const nextRole: UserRole =
+      existing.role === 'owner' || existing.role === 'admin'
+        ? existing.role
+        : staffRole === 1
+          ? 'staff'
+          : 'user';
+    const nextPremiumExpiresAt =
+      hasPremium === 0 ? null : existing.has_premium ? existing.premium_expires_at : null;
+
     const now = new Date().toISOString();
     let newlyAwarded: string[] = [];
 
     db.transaction(() => {
       db.prepare(
         `UPDATE users
-         SET staff_role = ?, helper_eligible = ?, has_premium = ?, creator_verified = ?,
-             donated_eur = ?, gifted_count = ?, has_image_host = ?, updated_at = ?
+         SET role = ?, staff_role = ?, helper_eligible = ?, has_premium = ?, premium_expires_at = ?,
+             creator_verified = ?, donated_eur = ?, gifted_count = ?, has_image_host = ?, updated_at = ?
          WHERE id = ?`
-      ).run(staffRole, helperEligible, hasPremium, creatorVerified, donatedEur, giftedCount, hasImageHost, now, userId);
+      ).run(
+        nextRole,
+        staffRole,
+        helperEligible,
+        hasPremium,
+        nextPremiumExpiresAt,
+        creatorVerified,
+        donatedEur,
+        giftedCount,
+        hasImageHost,
+        now,
+        userId
+      );
+
+      if (hasPremium === 0) {
+        db.prepare("DELETE FROM user_badges WHERE user_id = ? AND badge_id = 'premium'").run(userId);
+      }
+      if (staffRole === 0 && nextRole === 'user') {
+        db.prepare("DELETE FROM user_badges WHERE user_id = ? AND badge_id = 'staff'").run(userId);
+      }
 
       newlyAwarded = syncAutomaticBadgesForUser(userId, req.authUser!.id);
+      recordAuditLog({
+        action: 'user_entitlements_updated',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        targetUserId: existing.id,
+        targetUsername: existing.username,
+        reason: typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim() : 'Updated user entitlements',
+        metadata: { staffRole: Boolean(staffRole), hasPremium: Boolean(hasPremium), creatorVerified: Boolean(creatorVerified) },
+      });
     })();
 
     const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow;
@@ -2997,6 +4420,18 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       }
 
       awarded = syncAutomaticBadgesForUser(row.user_id, req.authUser!.id);
+      const targetUser = db.prepare('SELECT username FROM users WHERE id = ?').get(row.user_id) as { username?: string } | undefined;
+      recordAuditLog({
+        action: 'badge_request_confirmed',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        targetUserId: row.user_id,
+        targetUsername: targetUser?.username || '',
+        reason: `Confirmed ${row.request_type} request`,
+      });
     })();
 
     res.json({
@@ -3008,17 +4443,31 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
 
   app.post('/api/admin/badge-requests/:id/reject', requireAdmin, (req: AuthedRequest, res) => {
     const reqId = String(req.params.id || '').trim();
-    const row = db.prepare('SELECT id, status FROM badge_requests WHERE id = ?').get(reqId) as
-      | { id: string; status: string }
+    const row = db.prepare('SELECT id, user_id, badge_id, status FROM badge_requests WHERE id = ?').get(reqId) as
+      | { id: string; user_id: string; badge_id: string; status: string }
       | undefined;
     if (!row) {
       res.status(404).json({ error: 'Request not found.' });
       return;
     }
     const now = new Date().toISOString();
-    db.prepare(
-      "UPDATE badge_requests SET status = 'rejected', reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?"
-    ).run(req.authUser!.id, now, now, row.id);
+    const targetUser = db.prepare('SELECT username FROM users WHERE id = ?').get(row.user_id) as { username?: string } | undefined;
+    db.transaction(() => {
+      db.prepare(
+        "UPDATE badge_requests SET status = 'rejected', reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?"
+      ).run(req.authUser!.id, now, now, row.id);
+      recordAuditLog({
+        action: 'badge_request_rejected',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        targetUserId: row.user_id,
+        targetUsername: targetUser?.username || '',
+        reason: `Rejected ${row.badge_id} request`,
+      });
+    })();
 
     res.json({ success: true, message: 'Request rejected.' });
   });
@@ -3055,10 +4504,24 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     }
 
     const now = new Date().toISOString();
-    db.prepare(
-      `INSERT INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at)
-       VALUES (?, ?, ?, ?, ?)`
-    ).run(crypto.randomUUID(), targetUser.id, badge.id, req.authUser!.id, now);
+    db.transaction(() => {
+      db.prepare(
+        `INSERT INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at)
+         VALUES (?, ?, ?, ?, ?)`
+      ).run(crypto.randomUUID(), targetUser.id, badge.id, req.authUser!.id, now);
+
+      recordAuditLog({
+        action: 'badge_awarded',
+        actor: {
+          id: req.authUser!.id,
+          username: req.authUser!.username,
+          role: req.authUser!.role,
+        },
+        targetUserId: targetUser.id,
+        targetUsername: targetUser.username,
+        reason: `Awarded badge "${badge.name}"`,
+      });
+    })();
 
     res.status(201).json({
       userId: targetUser.id,
@@ -3071,7 +4534,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   });
 
   // Admin: Revoke a badge from a user
-  app.delete('/api/admin/users/:userId/badges/:badgeId', requireAdmin, (req, res) => {
+  app.delete('/api/admin/users/:userId/badges/:badgeId', requireAdmin, (req: AuthedRequest, res) => {
     const userId = String(req.params.userId || '').trim();
     const idCheck = validateBadgeId(req.params.badgeId);
     if (!userId || !idCheck.valid) {
@@ -3079,6 +4542,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       return;
     }
 
+    const targetUser = db.prepare('SELECT username FROM users WHERE id = ?').get(userId) as { username?: string } | undefined;
     const result = db
       .prepare('DELETE FROM user_badges WHERE user_id = ? AND badge_id = ?')
       .run(userId, idCheck.normalized);
@@ -3087,6 +4551,18 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       res.status(404).json({ error: 'Badge assignment not found.' });
       return;
     }
+
+    recordAuditLog({
+      action: 'badge_revoked',
+      actor: {
+        id: req.authUser!.id,
+        username: req.authUser!.username,
+        role: req.authUser!.role,
+      },
+      targetUserId: userId,
+      targetUsername: targetUser?.username || '',
+      reason: `Revoked badge "${idCheck.normalized}"`,
+    });
 
     res.json({
       success: true,
@@ -3102,7 +4578,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         `SELECT u.username, u.email_verified, p.display_name, p.bio, p.avatar_url, p.accent_color, p.views_count
          FROM users u
          JOIN profiles p ON p.user_id = u.id
-         WHERE p.is_published = 1
+         WHERE p.is_published = 1 AND u.account_status = 'active'
          ORDER BY p.views_count DESC, u.created_at DESC
          LIMIT 12`
       )
@@ -3138,21 +4614,30 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     }
 
     const user = db
-      .prepare('SELECT id, username, email_verified, created_at FROM users WHERE username = ?')
-      .get(check.normalized) as Pick<UserRow, 'id' | 'username' | 'email_verified' | 'created_at'> | undefined;
+      .prepare('SELECT id, username, email_verified, account_status, created_at FROM users WHERE username = ?')
+      .get(check.normalized) as
+      | Pick<UserRow, 'id' | 'username' | 'email_verified' | 'account_status' | 'created_at'>
+      | undefined;
 
     if (!user) {
       res.status(404).json({ error: 'Profile not found.' });
       return;
     }
 
+    const viewer = resolveOptionalUser(req);
+    const isAdminViewer = viewer?.role === 'owner' || viewer?.role === 'admin';
+    if (user.account_status === 'suspended' && !isAdminViewer) {
+      res.status(404).json({ error: 'Profile not found.' });
+      return;
+    }
+
+    refreshExpiredPremiumIfNeeded(user.id);
     const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(user.id) as ProfileRow | undefined;
     if (!profile) {
       res.status(404).json({ error: 'Profile not found.' });
       return;
     }
 
-    const viewer = resolveOptionalUser(req);
     const isOwner = viewer?.id === user.id;
 
     if (!profile.is_published && !isOwner) {

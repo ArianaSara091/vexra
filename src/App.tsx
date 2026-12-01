@@ -7,7 +7,46 @@ import { AuthProvider, useAuth } from './lib/authContext';
 import { LandingPage } from './pages/LandingPage';
 import { AuthPages } from './pages/AuthPages';
 import { DashboardPage } from './pages/DashboardPage';
+import { AdminPage } from './pages/AdminPage';
 import { PublicProfilePage } from './pages/PublicProfilePage';
+
+function AdminRouteGuard({
+  user,
+  loading,
+  onNavigate,
+}: {
+  user: ReturnType<typeof useAuth>['user'];
+  loading: boolean;
+  onNavigate: (path: string) => void;
+}) {
+  const isOwnerOrAdmin = Boolean(
+    user && (user.role === 'owner' || user.role === 'admin' || user.isAdmin)
+  );
+
+  useEffect(() => {
+    if (!loading && !isOwnerOrAdmin) {
+      onNavigate('/dashboard');
+    }
+  }, [isOwnerOrAdmin, loading, onNavigate]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#080808] text-sm text-[#9EA6B5]">
+        Restoring session...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthPages mode="login" onNavigate={onNavigate} />;
+  }
+
+  if (!isOwnerOrAdmin) {
+    return <DashboardPage onNavigate={onNavigate} />;
+  }
+
+  return <AdminPage onNavigate={onNavigate} />;
+}
 
 function AppRouter() {
   const { user, loading } = useAuth();
@@ -57,6 +96,10 @@ function AppRouter() {
 
   if (normalized === '/reset-password') {
     return <AuthPages mode="reset-password" onNavigate={navigate} />;
+  }
+
+  if (normalized === '/admin') {
+    return <AdminRouteGuard user={user} loading={loading} onNavigate={navigate} />;
   }
 
   if (normalized === '/dashboard') {

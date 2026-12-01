@@ -10,6 +10,7 @@ import {
 import { FeaturedProfile, ProfileConfig, ProfileEffect } from '../types/vexra';
 import { CustomButton, SocialLink } from '../types';
 import { ProfileRenderer } from '../components/ProfileRenderer';
+import { SiteNoticesBar } from '../components/SiteNoticesBar';
 
 interface Props {
   onNavigate: (path: string) => void;
@@ -193,6 +194,8 @@ export function LandingPage({ onNavigate }: Props) {
           </div>
         </div>
       </header>
+
+      <SiteNoticesBar mode="public" onNavigate={onNavigate} />
 
       {/* Hero Section */}
       <section className="relative overflow-hidden border-b border-white/[0.06]">

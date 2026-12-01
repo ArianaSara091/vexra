@@ -13,6 +13,7 @@ import {
   Palette,
   Save,
   Settings,
+  Shield,
   Smartphone,
   Type,
   UserCog,
@@ -22,6 +23,7 @@ import { useAuth } from '../lib/authContext';
 import { AwardedBadge, CustomButton, SocialLink } from '../types';
 import { ProfileConfig } from '../types/vexra';
 import { ProfileRenderer } from '../components/ProfileRenderer';
+import { SiteNoticesBar } from '../components/SiteNoticesBar';
 import { OverviewPanel } from '../components/dashboard/OverviewPanel';
 import { ProfileEditorPanel } from '../components/dashboard/ProfileEditorPanel';
 import { AppearancePanel } from '../components/dashboard/AppearancePanel';
@@ -87,7 +89,7 @@ export function DashboardPage({ onNavigate }: Props) {
     try {
       const [bundle, adminStatus] = await Promise.all([
         api.getDashboard(),
-        api.getAdminStatus().catch(() => ({ isAdmin: false, canClaimFirstAdmin: false })),
+        api.getAdminStatus().catch(() => ({ isAdmin: false, role: 'user' as const, canClaimFirstAdmin: false })),
       ]);
       setProfile(bundle.profile);
       setSocialLinks(bundle.socialLinks);
@@ -203,6 +205,17 @@ export function DashboardPage({ onNavigate }: Props) {
               </button>
             );
           })}
+          {(user.role === 'owner' || user.role === 'admin' || user.isAdmin) && (
+            <button
+              type="button"
+              data-nav-admin="true"
+              onClick={() => onNavigate('/admin')}
+              className="flex shrink-0 items-center gap-2.5 rounded-lg border border-[#168BFF]/35 bg-[#168BFF]/10 px-3 py-2 text-xs font-medium text-[#E2E8F0] whitespace-nowrap transition-colors hover:bg-[#168BFF]/20 hover:text-white cursor-pointer lg:mt-2"
+            >
+              <Shield className="h-4 w-4 shrink-0 text-[#168BFF]" />
+              <span>Admin Panel</span>
+            </button>
+          )}
         </nav>
 
         <div className="hidden lg:block mt-auto border-t border-white/[0.06] p-4">
@@ -260,6 +273,9 @@ export function DashboardPage({ onNavigate }: Props) {
 
         {/* Workspace Body */}
         <main className="flex-1 p-6">
+          <div className="mx-auto max-w-[1360px]">
+            <SiteNoticesBar mode="dashboard" onNavigate={onNavigate} />
+          </div>
           <div
             className={`mx-auto max-w-[1360px] ${
               currentTabMeta.preview ? 'grid grid-cols-1 gap-6 xl:grid-cols-12' : ''
