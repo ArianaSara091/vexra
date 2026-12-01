@@ -184,3 +184,79 @@ export function hashOpaqueToken(token: string): string {
 export function generateOpaqueToken(): string {
   return crypto.randomBytes(32).toString('hex');
 }
+
+export function validateBadgeId(rawId: unknown): { valid: boolean; normalized: string; error?: string } {
+  if (typeof rawId !== 'string') {
+    return { valid: false, normalized: '', error: 'Badge ID is required.' };
+  }
+  const normalized = rawId
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9_-]/g, '');
+
+  if (normalized.length < 2 || normalized.length > 48) {
+    return { valid: false, normalized, error: 'Badge ID must be between 2 and 48 characters (a-z, 0-9, -, _).' };
+  }
+  if (!/^[a-z0-9][a-z0-9_-]*[a-z0-9]$/.test(normalized) && !/^[a-z0-9]{2}$/.test(normalized)) {
+    return { valid: false, normalized, error: 'Badge ID must start and end with a letter or number.' };
+  }
+  return { valid: true, normalized };
+}
+
+export function validateAndSanitizeSvg(rawSvg: unknown): { valid: boolean; svg?: string; error?: string } {
+  if (typeof rawSvg !== 'string') {
+    return { valid: false, error: 'SVG markup must be a text string.' };
+  }
+
+  let cleaned = rawSvg
+    .replace(/^\uFEFF/, '')
+    .replace(/<\?xml[\s\S]*?\?>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .trim();
+
+  if (!cleaned) {
+    return { valid: false, error: 'SVG file is empty.' };
+  }
+
+  if (Buffer.byteLength(cleaned, 'utf8') > 128 * 1024) {
+    return { valid: false, error: 'SVG file exceeds the 128 KB size limit.' };
+  }
+
+  if (/\x00/.test(cleaned)) {
+    return { valid: false, error: 'SVG contains invalid binary bytes.' };
+  }
+
+  // Reject dangerous active content, external resource injection, or XML entity attacks
+  const forbiddenPatterns: Array<[RegExp, string]> = [
+    [/<!DOCTYPE/i, 'DOCTYPE declarations are not permitted in SVGs.'],
+    [/<!ENTITY/i, 'XML entity declarations are not permitted in SVGs.'],
+    [/<!ELEMENT/i, 'XML element declarations are not permitted in SVGs.'],
+    [/<script\b/i, 'Script tags are not permitted in SVG icons.'],
+    [/<foreignObject\b/i, 'foreignObject elements are not permitted in SVG icons.'],
+    [/<iframe\b|<object\b|<embed\b|<applet\b|<base\b|<meta\b|<link\b/i, 'Embedded HTML elements are not permitted in SVG icons.'],
+    [/\son[a-z]+\s*=/i, 'Inline event handlers (on*) are not permitted in SVG icons.'],
+    [/javascript:|vbscript:|data\s*:\s*text\/html/i, 'Executable URI schemes are not permitted in SVG icons.'],
+    [/(?:xlink:)?href\s*=\s*["']\s*(?!#)/i, 'External href references are not permitted in SVG icons.'],
+    [/url\(\s*["']?\s*(?!#)/i, 'External CSS url() references are not permitted in SVG icons.'],
+    [/@import/i, 'CSS @import rules are not permitted in SVG icons.'],
+  ];
+
+  for (const [pattern, reason] of forbiddenPatterns) {
+    if (pattern.test(cleaned)) {
+      return { valid: false, error: reason };
+    }
+  }
+
+  const startMatch = cleaned.match(/^<svg\b([^>]*)>/i);
+  if (!startMatch || !/<\/svg>\s*$/i.test(cleaned)) {
+    return { valid: false, error: 'File must contain a valid root <svg>...</svg> element.' };
+  }
+
+  // Ensure xmlns is set so SVG renders cleanly via data URI in <img> elements
+  if (!/\bxmlns\s*=/i.test(startMatch[1])) {
+    cleaned = cleaned.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+
+  return { valid: true, svg: cleaned };
+}

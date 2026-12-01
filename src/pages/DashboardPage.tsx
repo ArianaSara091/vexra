@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Award,
   BarChart3,
   ExternalLink,
   Image as ImageIcon,
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/authContext';
-import { CustomButton, SocialLink } from '../types';
+import { AwardedBadge, CustomButton, SocialLink } from '../types';
 import { ProfileConfig } from '../types/vexra';
 import { ProfileRenderer } from '../components/ProfileRenderer';
 import { OverviewPanel } from '../components/dashboard/OverviewPanel';
@@ -31,12 +32,13 @@ import { FontsPanel } from '../components/dashboard/FontsPanel';
 import { SocialLinksPanel } from '../components/dashboard/SocialLinksPanel';
 import { AnalyticsPanel } from '../components/dashboard/AnalyticsPanel';
 import { SettingsPanel } from '../components/dashboard/SettingsPanel';
+import { AdminBadgesPanel } from '../components/dashboard/AdminBadgesPanel';
 
 interface Props {
   onNavigate: (path: string) => void;
 }
 
-const TABS = [
+const BASE_TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
   { id: 'editor', label: 'Profile Editor', icon: UserCog, preview: true },
   { id: 'appearance', label: 'Appearance', icon: Palette, preview: true },
@@ -49,7 +51,14 @@ const TABS = [
   { id: 'settings', label: 'Settings', icon: Settings, preview: false },
 ] as const;
 
-type TabId = (typeof TABS)[number]['id'];
+const ADMIN_BADGES_TAB = {
+  id: 'badges',
+  label: 'Badges',
+  icon: Award,
+  preview: false,
+} as const;
+
+type TabId = (typeof BASE_TABS)[number]['id'] | 'badges';
 
 export function DashboardPage({ onNavigate }: Props) {
   const { user, logout, setUserDirect } = useAuth();
@@ -57,34 +66,54 @@ export function DashboardPage({ onNavigate }: Props) {
   const [profile, setProfile] = useState<ProfileConfig | null>(null);
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
   const [customButtons, setCustomButtons] = useState<CustomButton[]>([]);
+  const [badges, setBadges] = useState<AwardedBadge[]>([]);
+  const [canClaimFirstAdmin, setCanClaimFirstAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
+  const loadDashboard = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     try {
-      const bundle = await api.getDashboard();
+      const [bundle, adminStatus] = await Promise.all([
+        api.getDashboard(),
+        api.getAdminStatus().catch(() => ({ isAdmin: false, canClaimFirstAdmin: false })),
+      ]);
       setProfile(bundle.profile);
       setSocialLinks(bundle.socialLinks);
       setCustomButtons(bundle.customButtons);
+      setBadges(bundle.badges || []);
       setUserDirect(bundle.user);
-      setDirty(false);
+      setCanClaimFirstAdmin(Boolean(adminStatus.canClaimFirstAdmin));
+      if (!silent) {
+        setDirty(false);
+      }
     } catch (err) {
       setSaveFeedback({
         type: 'err',
         text: err instanceof Error ? err.message : 'Unable to load dashboard.',
       });
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [setUserDirect]);
 
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
+
+  const visibleTabs = useMemo(() => {
+    if (user?.isAdmin) {
+      return [...BASE_TABS.slice(0, 9), ADMIN_BADGES_TAB, BASE_TABS[9]];
+    }
+    return [...BASE_TABS];
+  }, [user?.isAdmin]);
 
   const handleProfilePatch = (patch: Partial<ProfileConfig>) => {
     setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -122,7 +151,7 @@ export function DashboardPage({ onNavigate }: Props) {
     onNavigate('/');
   };
 
-  const currentTabMeta = TABS.find((t) => t.id === activeTab) || TABS[0];
+  const currentTabMeta = visibleTabs.find((t) => t.id === activeTab) || visibleTabs[0];
 
   if (loading || !profile || !user) {
     return (
@@ -150,7 +179,7 @@ export function DashboardPage({ onNavigate }: Props) {
         </div>
 
         <nav className="flex gap-1 overflow-x-auto p-3 lg:flex-col">
-          {TABS.map((tab) => {
+          {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
@@ -285,7 +314,21 @@ export function DashboardPage({ onNavigate }: Props) {
                 />
               )}
               {activeTab === 'analytics' && <AnalyticsPanel />}
-              {activeTab === 'settings' && <SettingsPanel user={user} onLogout={handleLogout} />}
+              {activeTab === 'badges' && user.isAdmin && (
+                <AdminBadgesPanel onBadgesChanged={() => loadDashboard(true)} />
+              )}
+              {activeTab === 'settings' && (
+                <SettingsPanel
+                  user={user}
+                  canClaimFirstAdmin={canClaimFirstAdmin}
+                  onAdminClaimed={(claimedUser) => {
+                    setUserDirect(claimedUser);
+                    setCanClaimFirstAdmin(false);
+                    setActiveTab('badges');
+                  }}
+                  onLogout={handleLogout}
+                />
+              )}
             </div>
 
             {/* Live Preview Pane */}
@@ -331,6 +374,7 @@ export function DashboardPage({ onNavigate }: Props) {
                       profile={profile}
                       socialLinks={socialLinks}
                       customButtons={customButtons}
+                      badges={badges}
                       isPreview
                       mobileFrame={previewDevice === 'mobile'}
                     />

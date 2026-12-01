@@ -8,18 +8,21 @@ import {
   Volume2,
   VolumeX,
   ArrowUpRight,
+  X,
 } from 'lucide-react';
-import { CustomButton, ProfileData, SocialLink } from '../types';
+import { AwardedBadge, CustomButton, ProfileData, SocialLink } from '../types';
 import { isSafeDisplayUrl } from '../lib/constants';
 import { resolveMediaUrl } from '../lib/api';
 import { ProfileEffectsCanvas } from './ProfileEffectsCanvas';
 import { CustomCursorLayer } from './CustomCursorLayer';
 import { CustomButtonIcon, SocialPlatformIcon } from './SocialIcons';
+import { BadgeIcon } from './BadgeIcon';
 
 interface ProfileRendererProps {
   profile: ProfileData;
   socialLinks: SocialLink[];
   customButtons: CustomButton[];
+  badges?: AwardedBadge[];
   isPreview?: boolean;
   mobileFrame?: boolean;
   onSocialClick?: (link: SocialLink) => void;
@@ -37,6 +40,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
   profile,
   socialLinks,
   customButtons,
+  badges = [],
   isPreview = false,
   mobileFrame = false,
   onSocialClick,
@@ -53,10 +57,17 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
   const [duration, setDuration] = useState(0);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
+  const [selectedBadge, setSelectedBadge] = useState<AwardedBadge | null>(null);
 
   useEffect(() => {
     setEntered(!profile.clickToEnter);
   }, [profile.clickToEnter]);
+
+  useEffect(() => {
+    if (selectedBadge && !badges.some((b) => b.id === selectedBadge.id)) {
+      setSelectedBadge(null);
+    }
+  }, [badges, selectedBadge]);
 
   useEffect(() => {
     setAvatarFailed(false);
@@ -307,6 +318,113 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                 >
                   {profile.bio}
                 </p>
+              )}
+
+              {/* Earned Badges Grid */}
+              {badges.length > 0 && (
+                <div className={`w-full space-y-2.5 ${isCentered ? 'text-center' : 'text-left'}`}>
+                  <div
+                    className={`flex flex-wrap gap-2 ${
+                      isCentered ? 'justify-center' : 'justify-start'
+                    }`}
+                  >
+                    {badges.map((badge) => {
+                      const badgeColor = /^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent;
+                      const isSelected = selectedBadge?.id === badge.id;
+                      return (
+                        <button
+                          key={badge.id}
+                          type="button"
+                          onClick={() =>
+                            setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))
+                          }
+                          title={badge.name}
+                          aria-label={`${badge.name} badge`}
+                          aria-pressed={isSelected}
+                          className={`group relative flex h-10 w-10 items-center justify-center rounded-xl border bg-white/[0.04] transition-all duration-150 hover:-translate-y-0.5 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 cursor-pointer ${
+                            isSelected ? 'scale-105 bg-white/[0.09]' : ''
+                          }`}
+                          style={{
+                            borderColor: isSelected ? `${badgeColor}B3` : `${badgeColor}4D`,
+                            boxShadow: isSelected
+                              ? `0 0 20px ${badgeColor}50, inset 0 0 10px ${badgeColor}24`
+                              : `0 0 14px ${badgeColor}26`,
+                            ['--tw-ring-color' as string]: badgeColor,
+                          }}
+                        >
+                          <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-5 w-5" />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {selectedBadge && (
+                    <div
+                      role="dialog"
+                      aria-label={selectedBadge.name}
+                      className="mx-auto w-full rounded-xl border bg-black/55 p-3 text-left backdrop-blur-md transition-all"
+                      style={{
+                        borderColor: `${
+                          /^#[0-9a-fA-F]{6}$/.test(selectedBadge.color)
+                            ? selectedBadge.color
+                            : accent
+                        }55`,
+                        boxShadow: `0 10px 28px rgba(0,0,0,0.45), 0 0 20px ${
+                          /^#[0-9a-fA-F]{6}$/.test(selectedBadge.color)
+                            ? selectedBadge.color
+                            : accent
+                        }22`,
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-white/[0.04]"
+                            style={{
+                              borderColor: `${
+                                /^#[0-9a-fA-F]{6}$/.test(selectedBadge.color)
+                                  ? selectedBadge.color
+                                  : accent
+                              }55`,
+                            }}
+                          >
+                            <BadgeIcon
+                              svgIcon={selectedBadge.svgIcon}
+                              name={selectedBadge.name}
+                              className="h-4.5 w-4.5"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-semibold text-white">
+                                {selectedBadge.name}
+                              </span>
+                              <span className="rounded border border-white/10 bg-white/[0.05] px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-[#A1A7B3]">
+                                {selectedBadge.category}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-xs leading-relaxed text-[#C4C9D4]">
+                              {selectedBadge.description || 'Awarded profile badge.'}
+                            </p>
+                            {selectedBadge.awardedAt && (
+                              <p className="mt-1 font-mono-tabular text-[10px] text-[#7D8596]">
+                                Awarded {new Date(selectedBadge.awardedAt).toLocaleDateString()}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBadge(null)}
+                          aria-label="Close badge details"
+                          className="rounded-md p-1 text-[#7D8596] hover:bg-white/10 hover:text-white cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 

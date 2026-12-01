@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { Activity, CheckCircle2, Download, LogOut, Mail, Trash2 } from 'lucide-react';
+import { Activity, CheckCircle2, Download, LogOut, Mail, ShieldCheck, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { AuthUser } from '../../types/vexra';
 
 interface Props {
   user: AuthUser;
+  canClaimFirstAdmin?: boolean;
+  onAdminClaimed?: (user: AuthUser) => void;
   onLogout: () => Promise<void>;
 }
 
-export function SettingsPanel({ user, onLogout }: Props) {
+export function SettingsPanel({ user, canClaimFirstAdmin = false, onAdminClaimed, onLogout }: Props) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [pwStatus, setPwStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -34,6 +36,22 @@ export function SettingsPanel({ user, onLogout }: Props) {
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
+
+  const [claimingAdmin, setClaimingAdmin] = useState(false);
+  const [claimError, setClaimError] = useState('');
+
+  const handleClaimAdmin = async () => {
+    setClaimingAdmin(true);
+    setClaimError('');
+    try {
+      const res = await api.claimFirstAdmin();
+      onAdminClaimed?.(res.user);
+    } catch (err) {
+      setClaimError(err instanceof Error ? err.message : 'Unable to activate administrator access.');
+    } finally {
+      setClaimingAdmin(false);
+    }
+  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,6 +143,30 @@ export function SettingsPanel({ user, onLogout }: Props) {
 
   return (
     <div className="space-y-6">
+      {/* First-Run Admin Activation (only shown when server has zero admins configured) */}
+      {canClaimFirstAdmin && !user.isAdmin && (
+        <div className="rounded-xl border border-[#168BFF]/35 bg-[#168BFF]/[0.07] p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-[#168BFF]" />
+              Initial Administrator Setup
+            </h2>
+            <p className="mt-1 text-xs text-[#C4C9D4]">
+              No administrator has been assigned yet. Claim owner admin access to unlock Badge Management.
+            </p>
+            {claimError && <p className="mt-1.5 text-xs text-rose-400">{claimError}</p>}
+          </div>
+          <button
+            type="button"
+            disabled={claimingAdmin}
+            onClick={handleClaimAdmin}
+            className="shrink-0 rounded-lg bg-[#168BFF] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#2A96FF] disabled:opacity-60 cursor-pointer"
+          >
+            {claimingAdmin ? 'Activating...' : 'Claim Admin Role'}
+          </button>
+        </div>
+      )}
+
       {/* Account Info & Verification */}
       <div className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-4">
         <h2 className="text-sm font-semibold text-white">Account Identity</h2>

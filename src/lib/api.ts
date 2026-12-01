@@ -1,6 +1,9 @@
 import {
+  AdminUserBadgeEntry,
   AnalyticsResponse,
   AuthUser,
+  AwardedBadge,
+  BadgeDefinition,
   CustomButton,
   DashboardBundle,
   FeaturedProfile,
@@ -247,6 +250,7 @@ export const api = {
       profile: ProfileData;
       socialLinks: SocialLink[];
       customButtons: CustomButton[];
+      badges: AwardedBadge[];
     }>(`/api/profiles/${encodeURIComponent(username)}`);
   },
 
@@ -265,5 +269,88 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ type, id }),
     });
+  },
+
+  getAdminStatus() {
+    return request<{ isAdmin: boolean; canClaimFirstAdmin: boolean }>('/api/admin/status');
+  },
+
+  claimFirstAdmin() {
+    return request<{ user: AuthUser }>('/api/admin/claim', {
+      method: 'POST',
+    });
+  },
+
+  getAdminBadges() {
+    return request<{ badges: BadgeDefinition[] }>('/api/admin/badges');
+  },
+
+  createBadge(payload: {
+    id?: string;
+    name: string;
+    description: string;
+    svgIcon: string;
+    category: string;
+    color: string;
+  }) {
+    return request<{ badge: BadgeDefinition }>('/api/admin/badges', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateBadge(
+    id: string,
+    payload: {
+      name: string;
+      description: string;
+      svgIcon: string;
+      category: string;
+      color: string;
+    }
+  ) {
+    return request<{ badge: BadgeDefinition }>(`/api/admin/badges/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteBadge(id: string) {
+    return request<{ success: boolean }>(`/api/admin/badges/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  uploadBadgeSvg(file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    return request<{ svgIcon: string }>('/api/admin/badges/upload-svg', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
+  searchAdminUsers(query: string) {
+    const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
+    return request<{ users: AdminUserBadgeEntry[] }>(`/api/admin/users${qs}`);
+  },
+
+  awardBadge(userId: string, badgeId: string) {
+    return request<{ userId: string; badge: AwardedBadge; badges: AwardedBadge[] }>(
+      `/api/admin/users/${encodeURIComponent(userId)}/badges`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ badgeId }),
+      }
+    );
+  },
+
+  revokeBadge(userId: string, badgeId: string) {
+    return request<{ success: boolean; userId: string; badges: AwardedBadge[] }>(
+      `/api/admin/users/${encodeURIComponent(userId)}/badges/${encodeURIComponent(badgeId)}`,
+      {
+        method: 'DELETE',
+      }
+    );
   },
 };

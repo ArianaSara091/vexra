@@ -27,6 +27,7 @@ var import_fs3 = __toESM(require("fs"), 1);
 var import_express = __toESM(require("express"), 1);
 var import_cors = __toESM(require("cors"), 1);
 var import_express_rate_limit = __toESM(require("express-rate-limit"), 1);
+var import_multer2 = __toESM(require("multer"), 1);
 var import_path4 = __toESM(require("path"), 1);
 
 // backend/config.ts
@@ -73,6 +74,7 @@ var config = {
   get smtp() {
     return getSmtpConfig();
   },
+  adminEmails: (process.env.ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),
   allowedOrigins: Array.from(
     new Set(
       [
@@ -268,6 +270,7 @@ var SCHEMA_SQL = `
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
     email_verified INTEGER NOT NULL DEFAULT 0,
+    is_admin INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
@@ -381,12 +384,37 @@ var SCHEMA_SQL = `
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS badges (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    svg_icon TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    color TEXT NOT NULL DEFAULT '#168BFF',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS user_badges (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    badge_id TEXT NOT NULL,
+    awarded_by TEXT NOT NULL DEFAULT '',
+    awarded_at TEXT NOT NULL,
+    UNIQUE(user_id, badge_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
+  );
+
   CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
   CREATE INDEX IF NOT EXISTS idx_email_tokens_user_id ON email_tokens(user_id);
   CREATE INDEX IF NOT EXISTS idx_social_links_user_id ON social_links(user_id, sort_order);
   CREATE INDEX IF NOT EXISTS idx_custom_buttons_user_id ON custom_buttons(user_id, sort_order);
   CREATE INDEX IF NOT EXISTS idx_analytics_user_created ON analytics_events(user_id, created_at);
   CREATE INDEX IF NOT EXISTS idx_uploaded_files_user ON uploaded_files(user_id, category);
+  CREATE INDEX IF NOT EXISTS idx_badges_category ON badges(category);
+  CREATE INDEX IF NOT EXISTS idx_user_badges_user ON user_badges(user_id, awarded_at);
+  CREATE INDEX IF NOT EXISTS idx_user_badges_badge ON user_badges(badge_id);
 `;
 function initDatabase() {
   if (rawDb) return Promise.resolve();
@@ -420,6 +448,14 @@ function initDatabase() {
     rawDb.exec("PRAGMA foreign_keys = ON;");
     rawDb.exec("PRAGMA journal_mode = DELETE;");
     rawDb.exec(SCHEMA_SQL);
+    const userColsResult = rawDb.exec("PRAGMA table_info(users);");
+    const userColNames = new Set(
+      (userColsResult[0]?.values || []).map((row) => String(row[1] || "").toLowerCase())
+    );
+    if (!userColNames.has("is_admin")) {
+      rawDb.exec("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;");
+      needsInitialPersist = true;
+    }
     if (needsInitialPersist) {
       persistToDisk();
     }
@@ -852,6 +888,60 @@ function hashOpaqueToken(token) {
 function generateOpaqueToken() {
   return import_crypto2.default.randomBytes(32).toString("hex");
 }
+function validateBadgeId(rawId) {
+  if (typeof rawId !== "string") {
+    return { valid: false, normalized: "", error: "Badge ID is required." };
+  }
+  const normalized = rawId.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9_-]/g, "");
+  if (normalized.length < 2 || normalized.length > 48) {
+    return { valid: false, normalized, error: "Badge ID must be between 2 and 48 characters (a-z, 0-9, -, _)." };
+  }
+  if (!/^[a-z0-9][a-z0-9_-]*[a-z0-9]$/.test(normalized) && !/^[a-z0-9]{2}$/.test(normalized)) {
+    return { valid: false, normalized, error: "Badge ID must start and end with a letter or number." };
+  }
+  return { valid: true, normalized };
+}
+function validateAndSanitizeSvg(rawSvg) {
+  if (typeof rawSvg !== "string") {
+    return { valid: false, error: "SVG markup must be a text string." };
+  }
+  let cleaned = rawSvg.replace(/^\uFEFF/, "").replace(/<\?xml[\s\S]*?\?>/gi, "").replace(/<!--[\s\S]*?-->/g, "").trim();
+  if (!cleaned) {
+    return { valid: false, error: "SVG file is empty." };
+  }
+  if (Buffer.byteLength(cleaned, "utf8") > 128 * 1024) {
+    return { valid: false, error: "SVG file exceeds the 128 KB size limit." };
+  }
+  if (/\x00/.test(cleaned)) {
+    return { valid: false, error: "SVG contains invalid binary bytes." };
+  }
+  const forbiddenPatterns = [
+    [/<!DOCTYPE/i, "DOCTYPE declarations are not permitted in SVGs."],
+    [/<!ENTITY/i, "XML entity declarations are not permitted in SVGs."],
+    [/<!ELEMENT/i, "XML element declarations are not permitted in SVGs."],
+    [/<script\b/i, "Script tags are not permitted in SVG icons."],
+    [/<foreignObject\b/i, "foreignObject elements are not permitted in SVG icons."],
+    [/<iframe\b|<object\b|<embed\b|<applet\b|<base\b|<meta\b|<link\b/i, "Embedded HTML elements are not permitted in SVG icons."],
+    [/\son[a-z]+\s*=/i, "Inline event handlers (on*) are not permitted in SVG icons."],
+    [/javascript:|vbscript:|data\s*:\s*text\/html/i, "Executable URI schemes are not permitted in SVG icons."],
+    [/(?:xlink:)?href\s*=\s*["']\s*(?!#)/i, "External href references are not permitted in SVG icons."],
+    [/url\(\s*["']?\s*(?!#)/i, "External CSS url() references are not permitted in SVG icons."],
+    [/@import/i, "CSS @import rules are not permitted in SVG icons."]
+  ];
+  for (const [pattern, reason] of forbiddenPatterns) {
+    if (pattern.test(cleaned)) {
+      return { valid: false, error: reason };
+    }
+  }
+  const startMatch = cleaned.match(/^<svg\b([^>]*)>/i);
+  if (!startMatch || !/<\/svg>\s*$/i.test(cleaned)) {
+    return { valid: false, error: "File must contain a valid root <svg>...</svg> element." };
+  }
+  if (!/\bxmlns\s*=/i.test(startMatch[1])) {
+    cleaned = cleaned.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  return { valid: true, svg: cleaned };
+}
 
 // backend/storage.ts
 var import_crypto3 = __toESM(require("crypto"), 1);
@@ -964,6 +1054,32 @@ var ALLOWED_PLATFORMS = /* @__PURE__ */ new Set([
   "email",
   "website"
 ]);
+function isUserAdmin(row) {
+  return Boolean(row.is_admin) || config.adminEmails.includes(row.email.toLowerCase());
+}
+var ALLOWED_BADGE_CATEGORIES = /* @__PURE__ */ new Set([
+  "general",
+  "staff",
+  "community",
+  "verified",
+  "event",
+  "supporter",
+  "creator",
+  "achievement"
+]);
+var svgUploadMiddleware = (0, import_multer2.default)({
+  storage: import_multer2.default.memoryStorage(),
+  limits: { fileSize: 128 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = import_path4.default.extname(file.originalname).toLowerCase();
+    const mime = (file.mimetype || "").toLowerCase();
+    if (ext !== ".svg" && mime !== "image/svg+xml") {
+      cb(new Error("Only .svg files are allowed."));
+      return;
+    }
+    cb(null, true);
+  }
+}).single("file");
 function parseCookies(cookieHeader) {
   if (!cookieHeader) return {};
   const result = {};
@@ -1046,7 +1162,7 @@ function resolveOptionalUser(req) {
   if (!payload) return void 0;
   const tokenHash = hashOpaqueToken(extracted.token);
   const row = db.prepare(
-    `SELECT s.id AS session_id, s.expires_at, u.id, u.username, u.email, u.email_verified
+    `SELECT s.id AS session_id, s.expires_at, u.id, u.username, u.email, u.email_verified, u.is_admin
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.id = ? AND s.token_hash = ?`
@@ -1061,6 +1177,7 @@ function resolveOptionalUser(req) {
     username: row.username,
     email: row.email,
     emailVerified: Boolean(row.email_verified),
+    isAdmin: isUserAdmin(row),
     sessionId: row.session_id,
     authSource: extracted.source
   };
@@ -1077,6 +1194,15 @@ function requireAuth(req, res, next) {
   }
   req.authUser = user;
   next();
+}
+function requireAdmin(req, res, next) {
+  requireAuth(req, res, () => {
+    if (!req.authUser?.isAdmin) {
+      res.status(403).json({ error: "Administrator access required." });
+      return;
+    }
+    next();
+  });
 }
 function getRequestOrigin(req) {
   const proto = req.get("x-forwarded-proto") || req.protocol || "https";
@@ -1172,6 +1298,38 @@ function serializeCustomButton(row) {
     enabled: Boolean(row.enabled),
     clicksCount: row.clicks_count
   };
+}
+function serializeBadge(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    svgIcon: row.svg_icon,
+    category: row.category,
+    color: row.color,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    ...typeof row.awarded_count === "number" ? { awardedCount: row.awarded_count } : {}
+  };
+}
+function getAwardedBadgesForUser(userId) {
+  const rows = db.prepare(
+    `SELECT b.id, b.name, b.description, b.svg_icon, b.category, b.color, b.created_at, b.updated_at, ub.awarded_at
+       FROM user_badges ub
+       JOIN badges b ON b.id = ub.badge_id
+       WHERE ub.user_id = ?
+       ORDER BY ub.awarded_at DESC, b.name ASC`
+  ).all(userId);
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    svgIcon: row.svg_icon,
+    category: row.category,
+    color: row.color,
+    createdAt: row.created_at,
+    awardedAt: row.awarded_at
+  }));
 }
 function resolveFrontendDistDir() {
   const baseDir = typeof __dirname !== "undefined" ? __dirname : process.cwd();
@@ -1342,6 +1500,7 @@ function createBackendApp(options) {
       const baseUrl = getFrontendBaseUrl(req);
       const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
       const mailResult = await sendVerificationEmail(emailCheck.normalized, userCheck.normalized, verifyUrl);
+      const isAdminEmail = config.adminEmails.includes(emailCheck.normalized);
       setSessionCookie(res, req, token);
       res.status(201).json({
         token,
@@ -1350,6 +1509,7 @@ function createBackendApp(options) {
           username: userCheck.normalized,
           email: emailCheck.normalized,
           emailVerified: false,
+          isAdmin: isAdminEmail,
           createdAt: now
         },
         emailSent: mailResult.sent,
@@ -1399,6 +1559,7 @@ function createBackendApp(options) {
           username: user.username,
           email: user.email,
           emailVerified: Boolean(user.email_verified),
+          isAdmin: isUserAdmin(user),
           createdAt: user.created_at
         }
       });
@@ -1413,7 +1574,7 @@ function createBackendApp(options) {
       res.status(401).json({ error: "Not authenticated." });
       return;
     }
-    const row = db.prepare("SELECT id, username, email, email_verified, created_at FROM users WHERE id = ?").get(user.id);
+    const row = db.prepare("SELECT id, username, email, email_verified, is_admin, created_at FROM users WHERE id = ?").get(user.id);
     if (!row) {
       res.status(401).json({ error: "Session invalid." });
       return;
@@ -1424,6 +1585,7 @@ function createBackendApp(options) {
         username: row.username,
         email: row.email,
         emailVerified: Boolean(row.email_verified),
+        isAdmin: isUserAdmin(row),
         createdAt: row.created_at
       }
     });
@@ -1630,32 +1792,35 @@ function createBackendApp(options) {
   });
   app.get("/api/dashboard/profile", requireAuth, (req, res) => {
     const userId = req.authUser.id;
-    const user = db.prepare("SELECT id, username, email, email_verified, created_at FROM users WHERE id = ?").get(userId);
+    const user = db.prepare("SELECT id, username, email, email_verified, is_admin, created_at FROM users WHERE id = ?").get(userId);
     const profile = db.prepare("SELECT * FROM profiles WHERE user_id = ?").get(userId);
     const socialLinks = db.prepare("SELECT * FROM social_links WHERE user_id = ? ORDER BY sort_order ASC, created_at ASC").all(userId);
     const customButtons = db.prepare("SELECT * FROM custom_buttons WHERE user_id = ? ORDER BY sort_order ASC, created_at ASC").all(userId);
     const uploadedFiles = db.prepare(
       "SELECT id, category, original_name, mime_type, size_bytes, url, created_at FROM uploaded_files WHERE user_id = ? ORDER BY created_at DESC"
     ).all(userId);
+    const badges = getAwardedBadgesForUser(userId);
     res.json({
       user: {
         id: user.id,
         username: user.username,
         email: user.email,
         emailVerified: Boolean(user.email_verified),
+        isAdmin: isUserAdmin(user),
         createdAt: user.created_at
       },
       profile: serializeProfile(user, profile),
       socialLinks: socialLinks.map(serializeSocialLink),
       customButtons: customButtons.map(serializeCustomButton),
-      uploadedFiles
+      uploadedFiles,
+      badges
     });
   });
   app.put("/api/dashboard/profile", requireAuth, (req, res) => {
     const userId = req.authUser.id;
     const body = req.body ?? {};
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    const currentUser = db.prepare("SELECT id, username, email, email_verified, created_at FROM users WHERE id = ?").get(userId);
+    const currentUser = db.prepare("SELECT id, username, email, email_verified, is_admin, created_at FROM users WHERE id = ?").get(userId);
     const currentProfile = db.prepare("SELECT * FROM profiles WHERE user_id = ?").get(userId);
     let nextUsername = currentUser.username;
     if (typeof body.username === "string" && body.username.trim().toLowerCase() !== currentUser.username.toLowerCase()) {
@@ -1754,7 +1919,7 @@ function createBackendApp(options) {
         userId
       );
     })();
-    const updatedUser = db.prepare("SELECT id, username, email, email_verified, created_at FROM users WHERE id = ?").get(userId);
+    const updatedUser = db.prepare("SELECT id, username, email, email_verified, is_admin, created_at FROM users WHERE id = ?").get(userId);
     const updatedProfile = db.prepare("SELECT * FROM profiles WHERE user_id = ?").get(userId);
     res.json({
       user: {
@@ -1762,6 +1927,7 @@ function createBackendApp(options) {
         username: updatedUser.username,
         email: updatedUser.email,
         emailVerified: Boolean(updatedUser.email_verified),
+        isAdmin: isUserAdmin(updatedUser),
         createdAt: updatedUser.created_at
       },
       profile: serializeProfile(updatedUser, updatedProfile)
@@ -2048,11 +2214,276 @@ function createBackendApp(options) {
     const profile = db.prepare("SELECT * FROM profiles WHERE user_id = ?").get(userId);
     const socialLinks = db.prepare("SELECT * FROM social_links WHERE user_id = ? ORDER BY sort_order ASC").all(userId);
     const customButtons = db.prepare("SELECT * FROM custom_buttons WHERE user_id = ? ORDER BY sort_order ASC").all(userId);
+    const badges = getAwardedBadgesForUser(userId);
     res.json({
       exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
       profile: serializeProfile(user, profile),
       socialLinks: socialLinks.map(serializeSocialLink),
-      customButtons: customButtons.map(serializeCustomButton)
+      customButtons: customButtons.map(serializeCustomButton),
+      badges
+    });
+  });
+  app.get("/api/admin/status", requireAuth, (req, res) => {
+    const adminCountRow = db.prepare("SELECT COUNT(*) AS count FROM users WHERE is_admin = 1").get();
+    const canClaimFirstAdmin = !req.authUser.isAdmin && adminCountRow.count === 0 && config.adminEmails.length === 0;
+    res.json({
+      isAdmin: req.authUser.isAdmin,
+      canClaimFirstAdmin
+    });
+  });
+  app.post("/api/admin/claim", authLimiter, requireAuth, (req, res) => {
+    if (config.adminEmails.length > 0) {
+      res.status(403).json({ error: "Administrator accounts are managed by server configuration." });
+      return;
+    }
+    let claimed = false;
+    db.transaction(() => {
+      const adminCountRow = db.prepare("SELECT COUNT(*) AS count FROM users WHERE is_admin = 1").get();
+      if (adminCountRow.count > 0) {
+        return;
+      }
+      db.prepare("UPDATE users SET is_admin = 1, updated_at = ? WHERE id = ?").run(
+        (/* @__PURE__ */ new Date()).toISOString(),
+        req.authUser.id
+      );
+      claimed = true;
+    })();
+    if (!claimed && !req.authUser.isAdmin) {
+      res.status(403).json({ error: "An administrator account already exists." });
+      return;
+    }
+    const row = db.prepare("SELECT id, username, email, email_verified, is_admin, created_at FROM users WHERE id = ?").get(req.authUser.id);
+    res.json({
+      user: {
+        id: row.id,
+        username: row.username,
+        email: row.email,
+        emailVerified: Boolean(row.email_verified),
+        isAdmin: isUserAdmin(row),
+        createdAt: row.created_at
+      }
+    });
+  });
+  app.post("/api/admin/badges/upload-svg", uploadLimiter, requireAdmin, (req, res) => {
+    svgUploadMiddleware(req, res, (err) => {
+      if (err) {
+        res.status(400).json({ error: err.message || "SVG upload failed." });
+        return;
+      }
+      if (!req.file || !req.file.buffer) {
+        res.status(400).json({ error: "No SVG file uploaded." });
+        return;
+      }
+      const rawSvg = req.file.buffer.toString("utf8");
+      const check = validateAndSanitizeSvg(rawSvg);
+      if (!check.valid || !check.svg) {
+        res.status(400).json({ error: check.error || "Invalid SVG file." });
+        return;
+      }
+      res.json({ svgIcon: check.svg });
+    });
+  });
+  app.get("/api/admin/badges", requireAdmin, (_req, res) => {
+    const rows = db.prepare(
+      `SELECT b.*, COUNT(ub.id) AS awarded_count
+         FROM badges b
+         LEFT JOIN user_badges ub ON ub.badge_id = b.id
+         GROUP BY b.id
+         ORDER BY b.created_at DESC, b.name ASC`
+    ).all();
+    res.json({
+      badges: rows.map(serializeBadge)
+    });
+  });
+  app.post("/api/admin/badges", requireAdmin, (req, res) => {
+    const body = req.body ?? {};
+    const name = typeof body.name === "string" ? body.name.trim().slice(0, 48) : "";
+    if (!name || name.length < 2) {
+      res.status(400).json({ error: "Badge name must be at least 2 characters." });
+      return;
+    }
+    const rawId = typeof body.id === "string" && body.id.trim() ? body.id : name;
+    const idCheck = validateBadgeId(rawId);
+    if (!idCheck.valid) {
+      res.status(400).json({ error: idCheck.error });
+      return;
+    }
+    const existing = db.prepare("SELECT id FROM badges WHERE id = ?").get(idCheck.normalized);
+    if (existing) {
+      res.status(409).json({ error: `A badge with ID "${idCheck.normalized}" already exists.` });
+      return;
+    }
+    const svgCheck = validateAndSanitizeSvg(body.svgIcon);
+    if (!svgCheck.valid || !svgCheck.svg) {
+      res.status(400).json({ error: svgCheck.error || "A valid SVG icon is required." });
+      return;
+    }
+    const description = typeof body.description === "string" ? body.description.trim().slice(0, 240) : "";
+    const rawCat = typeof body.category === "string" ? body.category.trim().toLowerCase() : "general";
+    const category = ALLOWED_BADGE_CATEGORIES.has(rawCat) ? rawCat : "general";
+    const color = typeof body.color === "string" && /^#[0-9a-fA-F]{6}$/.test(body.color.trim()) ? body.color.trim().toUpperCase() : "#168BFF";
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    db.prepare(
+      `INSERT INTO badges (id, name, description, svg_icon, category, color, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(idCheck.normalized, name, description, svgCheck.svg, category, color, now, now);
+    const created = db.prepare("SELECT * FROM badges WHERE id = ?").get(idCheck.normalized);
+    res.status(201).json({
+      badge: serializeBadge({ ...created, awarded_count: 0 })
+    });
+  });
+  app.put("/api/admin/badges/:id", requireAdmin, (req, res) => {
+    const idCheck = validateBadgeId(req.params.id);
+    if (!idCheck.valid) {
+      res.status(400).json({ error: idCheck.error });
+      return;
+    }
+    const existing = db.prepare("SELECT * FROM badges WHERE id = ?").get(idCheck.normalized);
+    if (!existing) {
+      res.status(404).json({ error: "Badge not found." });
+      return;
+    }
+    const body = req.body ?? {};
+    const name = typeof body.name === "string" ? body.name.trim().slice(0, 48) : existing.name;
+    if (!name || name.length < 2) {
+      res.status(400).json({ error: "Badge name must be at least 2 characters." });
+      return;
+    }
+    let svgIcon = existing.svg_icon;
+    if (body.svgIcon !== void 0) {
+      const svgCheck = validateAndSanitizeSvg(body.svgIcon);
+      if (!svgCheck.valid || !svgCheck.svg) {
+        res.status(400).json({ error: svgCheck.error || "Invalid SVG icon." });
+        return;
+      }
+      svgIcon = svgCheck.svg;
+    }
+    const description = typeof body.description === "string" ? body.description.trim().slice(0, 240) : existing.description;
+    const rawCat = typeof body.category === "string" ? body.category.trim().toLowerCase() : existing.category;
+    const category = ALLOWED_BADGE_CATEGORIES.has(rawCat) ? rawCat : existing.category;
+    const color = typeof body.color === "string" && /^#[0-9a-fA-F]{6}$/.test(body.color.trim()) ? body.color.trim().toUpperCase() : existing.color;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    db.prepare(
+      `UPDATE badges SET name = ?, description = ?, svg_icon = ?, category = ?, color = ?, updated_at = ?
+       WHERE id = ?`
+    ).run(name, description, svgIcon, category, color, now, existing.id);
+    const updated = db.prepare(
+      `SELECT b.*, COUNT(ub.id) AS awarded_count
+         FROM badges b
+         LEFT JOIN user_badges ub ON ub.badge_id = b.id
+         WHERE b.id = ?
+         GROUP BY b.id`
+    ).get(existing.id);
+    res.json({ badge: serializeBadge(updated) });
+  });
+  app.delete("/api/admin/badges/:id", requireAdmin, (req, res) => {
+    const idCheck = validateBadgeId(req.params.id);
+    if (!idCheck.valid) {
+      res.status(400).json({ error: idCheck.error });
+      return;
+    }
+    const result = db.prepare("DELETE FROM badges WHERE id = ?").run(idCheck.normalized);
+    if (result.changes === 0) {
+      res.status(404).json({ error: "Badge not found." });
+      return;
+    }
+    res.json({ success: true });
+  });
+  app.get("/api/admin/users", requireAdmin, (req, res) => {
+    const rawQ = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const likePattern = `%${rawQ.replace(/[%_\\]/g, "\\$&")}%`;
+    const users = rawQ ? db.prepare(
+      `SELECT u.id, u.username, u.email, u.email_verified, u.is_admin, u.created_at,
+                      COALESCE(p.display_name, u.username) AS display_name,
+                      COALESCE(p.avatar_url, '') AS avatar_url
+               FROM users u
+               LEFT JOIN profiles p ON p.user_id = u.id
+               WHERE LOWER(u.username) LIKE LOWER(?) ESCAPE '\\'
+                  OR LOWER(u.email) LIKE LOWER(?) ESCAPE '\\'
+                  OR LOWER(COALESCE(p.display_name, '')) LIKE LOWER(?) ESCAPE '\\'
+               ORDER BY u.created_at DESC
+               LIMIT 40`
+    ).all(likePattern, likePattern, likePattern) : db.prepare(
+      `SELECT u.id, u.username, u.email, u.email_verified, u.is_admin, u.created_at,
+                      COALESCE(p.display_name, u.username) AS display_name,
+                      COALESCE(p.avatar_url, '') AS avatar_url
+               FROM users u
+               LEFT JOIN profiles p ON p.user_id = u.id
+               ORDER BY u.created_at DESC
+               LIMIT 40`
+    ).all();
+    res.json({
+      users: users.map((u) => ({
+        id: u.id,
+        username: u.username,
+        email: u.email,
+        displayName: u.display_name,
+        avatarUrl: u.avatar_url,
+        emailVerified: Boolean(u.email_verified),
+        isAdmin: isUserAdmin(u),
+        createdAt: u.created_at,
+        badges: getAwardedBadgesForUser(u.id)
+      }))
+    });
+  });
+  app.post("/api/admin/users/:userId/badges", requireAdmin, (req, res) => {
+    const userId = String(req.params.userId || "").trim();
+    const idCheck = validateBadgeId(req.body?.badgeId);
+    if (!userId || !idCheck.valid) {
+      res.status(400).json({ error: idCheck.error || "Valid userId and badgeId are required." });
+      return;
+    }
+    const targetUser = db.prepare("SELECT id, username FROM users WHERE id = ?").get(userId);
+    if (!targetUser) {
+      res.status(404).json({ error: "User not found." });
+      return;
+    }
+    const badge = db.prepare("SELECT * FROM badges WHERE id = ?").get(idCheck.normalized);
+    if (!badge) {
+      res.status(404).json({ error: "Badge not found." });
+      return;
+    }
+    const existing = db.prepare("SELECT id FROM user_badges WHERE user_id = ? AND badge_id = ?").get(targetUser.id, badge.id);
+    if (existing) {
+      res.status(409).json({ error: `@${targetUser.username} already has the "${badge.name}" badge.` });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    db.prepare(
+      `INSERT INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at)
+       VALUES (?, ?, ?, ?, ?)`
+    ).run(import_crypto4.default.randomUUID(), targetUser.id, badge.id, req.authUser.id, now);
+    res.status(201).json({
+      userId: targetUser.id,
+      badge: {
+        id: badge.id,
+        name: badge.name,
+        description: badge.description,
+        svgIcon: badge.svg_icon,
+        category: badge.category,
+        color: badge.color,
+        createdAt: badge.created_at,
+        awardedAt: now
+      },
+      badges: getAwardedBadgesForUser(targetUser.id)
+    });
+  });
+  app.delete("/api/admin/users/:userId/badges/:badgeId", requireAdmin, (req, res) => {
+    const userId = String(req.params.userId || "").trim();
+    const idCheck = validateBadgeId(req.params.badgeId);
+    if (!userId || !idCheck.valid) {
+      res.status(400).json({ error: "Valid userId and badgeId are required." });
+      return;
+    }
+    const result = db.prepare("DELETE FROM user_badges WHERE user_id = ? AND badge_id = ?").run(userId, idCheck.normalized);
+    if (result.changes === 0) {
+      res.status(404).json({ error: "Badge assignment not found." });
+      return;
+    }
+    res.json({
+      success: true,
+      userId,
+      badges: getAwardedBadgesForUser(userId)
     });
   });
   app.get("/api/profiles/featured", (_req, res) => {
@@ -2100,11 +2531,13 @@ function createBackendApp(options) {
     }
     const socialLinks = db.prepare("SELECT * FROM social_links WHERE user_id = ? AND enabled = 1 ORDER BY sort_order ASC").all(user.id);
     const customButtons = db.prepare("SELECT * FROM custom_buttons WHERE user_id = ? AND enabled = 1 ORDER BY sort_order ASC").all(user.id);
+    const badges = getAwardedBadgesForUser(user.id);
     res.json({
       isOwnerPreview: isOwner && !profile.is_published,
       profile: serializeProfile(user, profile),
       socialLinks: socialLinks.map(serializeSocialLink),
-      customButtons: customButtons.map(serializeCustomButton)
+      customButtons: customButtons.map(serializeCustomButton),
+      badges
     });
   });
   app.post("/api/profiles/:username/view", publicEventLimiter, (req, res) => {

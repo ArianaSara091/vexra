@@ -207,6 +207,7 @@ const SCHEMA_SQL = `
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
     email_verified INTEGER NOT NULL DEFAULT 0,
+    is_admin INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
@@ -320,12 +321,37 @@ const SCHEMA_SQL = `
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS badges (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    svg_icon TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    color TEXT NOT NULL DEFAULT '#168BFF',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS user_badges (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    badge_id TEXT NOT NULL,
+    awarded_by TEXT NOT NULL DEFAULT '',
+    awarded_at TEXT NOT NULL,
+    UNIQUE(user_id, badge_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
+  );
+
   CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
   CREATE INDEX IF NOT EXISTS idx_email_tokens_user_id ON email_tokens(user_id);
   CREATE INDEX IF NOT EXISTS idx_social_links_user_id ON social_links(user_id, sort_order);
   CREATE INDEX IF NOT EXISTS idx_custom_buttons_user_id ON custom_buttons(user_id, sort_order);
   CREATE INDEX IF NOT EXISTS idx_analytics_user_created ON analytics_events(user_id, created_at);
   CREATE INDEX IF NOT EXISTS idx_uploaded_files_user ON uploaded_files(user_id, category);
+  CREATE INDEX IF NOT EXISTS idx_badges_category ON badges(category);
+  CREATE INDEX IF NOT EXISTS idx_user_badges_user ON user_badges(user_id, awarded_at);
+  CREATE INDEX IF NOT EXISTS idx_user_badges_badge ON user_badges(badge_id);
 `;
 
 export function initDatabase(): Promise<void> {
@@ -365,6 +391,16 @@ export function initDatabase(): Promise<void> {
     rawDb.exec('PRAGMA journal_mode = DELETE;');
     rawDb.exec(SCHEMA_SQL);
 
+    // Idempotent column migration for existing vexra.db databases
+    const userColsResult = rawDb.exec('PRAGMA table_info(users);');
+    const userColNames = new Set(
+      (userColsResult[0]?.values || []).map((row) => String(row[1] || '').toLowerCase())
+    );
+    if (!userColNames.has('is_admin')) {
+      rawDb.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;');
+      needsInitialPersist = true;
+    }
+
     if (needsInitialPersist) {
       persistToDisk();
     }
@@ -382,8 +418,28 @@ export interface UserRow {
   email: string;
   password_hash: string;
   email_verified: number;
+  is_admin?: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface BadgeRow {
+  id: string;
+  name: string;
+  description: string;
+  svg_icon: string;
+  category: string;
+  color: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserBadgeRow {
+  id: string;
+  user_id: string;
+  badge_id: string;
+  awarded_by: string;
+  awarded_at: string;
 }
 
 export interface ProfileRow {

@@ -3,8 +3,11 @@ export interface AuthUser {
   username: string;
   email: string;
   emailVerified: boolean;
+  isAdmin?: boolean;
   createdAt: string;
 }
+
+export type { AwardedBadge, BadgeCategory, BadgeDefinition, AdminUserBadgeEntry } from '../types';
 
 export type ProfileEffect = 'none' | 'snow' | 'rain' | 'starfield' | 'embers' | 'scanlines';
 export type CursorPreset = 'default' | 'ring' | 'dot' | 'crosshair' | 'spark' | 'custom';

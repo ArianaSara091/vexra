@@ -9,7 +9,53 @@ export interface AuthUser {
   username: string;
   email: string;
   emailVerified: boolean;
+  isAdmin?: boolean;
   createdAt: string;
+}
+
+export type BadgeCategory =
+  | 'general'
+  | 'staff'
+  | 'community'
+  | 'verified'
+  | 'event'
+  | 'supporter'
+  | 'creator'
+  | 'achievement';
+
+export interface BadgeDefinition {
+  id: string;
+  name: string;
+  description: string;
+  svgIcon: string;
+  category: string;
+  color: string;
+  createdAt: string;
+  updatedAt?: string;
+  awardedCount?: number;
+}
+
+export interface AwardedBadge {
+  id: string;
+  name: string;
+  description: string;
+  svgIcon: string;
+  category: string;
+  color: string;
+  createdAt: string;
+  awardedAt: string;
+}
+
+export interface AdminUserBadgeEntry {
+  id: string;
+  username: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string;
+  emailVerified: boolean;
+  isAdmin: boolean;
+  createdAt: string;
+  badges: AwardedBadge[];
 }
 
 export interface ProfileData {
@@ -86,6 +132,7 @@ export interface DashboardBundle {
   socialLinks: SocialLink[];
   customButtons: CustomButton[];
   uploadedFiles: UploadedFileItem[];
+  badges: AwardedBadge[];
 }
 
 export interface FeaturedProfile {

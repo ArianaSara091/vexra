@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { api } from '../lib/api';
-import { CustomButton, ProfileData, SocialLink } from '../types';
+import { AwardedBadge, CustomButton, ProfileData, SocialLink } from '../types';
 import { ProfileRenderer } from '../components/ProfileRenderer';
 
 interface Props {
@@ -16,6 +16,7 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
   const [customButtons, setCustomButtons] = useState<CustomButton[]>([]);
+  const [badges, setBadges] = useState<AwardedBadge[]>([]);
   const viewRecordedRef = useRef<string>('');
 
   useEffect(() => {
@@ -30,6 +31,7 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
         setProfile(res.profile);
         setSocialLinks(res.socialLinks);
         setCustomButtons(res.customButtons);
+        setBadges(res.badges || []);
         setIsOwnerPreview(res.isOwnerPreview);
 
         if (!res.isOwnerPreview && viewRecordedRef.current !== username.toLowerCase()) {
@@ -121,6 +123,7 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
         profile={profile}
         socialLinks={socialLinks}
         customButtons={customButtons}
+        badges={badges}
         onSocialClick={handleSocialClick}
         onButtonClick={handleButtonClick}
       />

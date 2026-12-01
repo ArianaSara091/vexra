@@ -72,6 +72,10 @@ export const config = {
   get smtp(): SmtpRuntimeConfig {
     return getSmtpConfig();
   },
+  adminEmails: (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean),
   allowedOrigins: Array.from(
     new Set(
       [
