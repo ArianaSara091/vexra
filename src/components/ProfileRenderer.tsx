@@ -227,7 +227,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
       {/* Main Centered Profile Viewport */}
       <div
-        className={`relative z-20 mx-auto flex min-h-full w-full items-center justify-center ${
+        className={`relative z-20 mx-auto flex min-h-screen w-full items-center justify-center ${
           mobileFrame ? 'px-4 py-8' : 'px-4 py-12 sm:px-6'
         }`}
       >
@@ -239,7 +239,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
             backgroundColor: `rgba(12, 14, 19, ${cardBgAlpha})`,
             backdropFilter: `blur(${profile.cardBlur}px)`,
             WebkitBackdropFilter: `blur(${profile.cardBlur}px)`,
-            borderRadius: `${profile.cardRadius}px`,
+            borderRadius: `${Math.max(profile.cardRadius || 0, 30)}px`,
             border: profile.cardBorderGlow
               ? `1px solid ${accent}44`
               : '1px solid rgba(255, 255, 255, 0.08)',
@@ -398,7 +398,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                       }
                       onSocialClick?.(link);
                     }}
-                    className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#C4C9D4] transition-all duration-150 hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.09] hover:text-white focus-visible:outline-none focus-visible:ring-2"
+                    className="group flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-[#C4C9D4] transition-all duration-150 hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.09] hover:text-white focus-visible:outline-none focus-visible:ring-2"
                     style={{ ['--tw-ring-color' as string]: accent }}
                   >
                     <SocialPlatformIcon platform={link.platform} className="h-4.5 w-4.5" />
@@ -442,7 +442,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                         }
                         onButtonClick?.(btn);
                       }}
-                      className="group flex min-h-[48px] items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-all duration-150 hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2"
+                      className="group flex min-h-[52px] items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition-all duration-150 hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2"
                       style={baseStyle}
                     >
                       <div className="flex min-w-0 items-center gap-3">
@@ -475,9 +475,9 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
             {/* Embedded Music Player */}
             {profile.musicVisible && safeMusicUrl && (
-              <div className="rounded-xl border border-white/10 bg-black/35 p-3.5">
+              <div className="rounded-2xl border border-white/10 bg-black/35 p-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#141720]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#141720]">
                     {safeCoverUrl ? (
                       <img
                         src={safeCoverUrl}
