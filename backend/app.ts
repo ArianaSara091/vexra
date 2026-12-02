@@ -4989,7 +4989,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   });
 
   // Admin: Award a badge to a user (prevents duplicate assignments)
-  app.post('/api/admin/users/:userId/badges', requireAdmin, (req: AuthedRequest, res) => {
+  app.post('/api/admin/users/:userId/badges', requireOwner, (req: AuthedRequest, res) => {
     const userId = String(req.params.userId || '').trim();
     const idCheck = validateBadgeId(req.body?.badgeId);
     if (!userId || !idCheck.valid) {
@@ -5035,7 +5035,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         },
         targetUserId: targetUser.id,
         targetUsername: targetUser.username,
-        reason: `Awarded badge "${badge.name}"`,
+        reason: typeof req.body?.reason === 'string' && req.body.reason.trim() ? req.body.reason.trim().slice(0, 300) : `Awarded badge "${badge.name}"`,
       });
     })();
 
@@ -5050,7 +5050,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   });
 
   // Admin: Revoke a badge from a user
-  app.delete('/api/admin/users/:userId/badges/:badgeId', requireAdmin, (req: AuthedRequest, res) => {
+  app.delete('/api/admin/users/:userId/badges/:badgeId', requireOwner, (req: AuthedRequest, res) => {
     const userId = String(req.params.userId || '').trim();
     const idCheck = validateBadgeId(req.params.badgeId);
     if (!userId || !idCheck.valid) {
@@ -5077,7 +5077,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       },
       targetUserId: userId,
       targetUsername: targetUser?.username || '',
-      reason: `Revoked badge "${idCheck.normalized}"`,
+      reason: typeof req.body?.reason === 'string' && req.body.reason.trim() ? req.body.reason.trim().slice(0, 300) : `Revoked badge "${idCheck.normalized}"`,
     });
 
     res.json({
