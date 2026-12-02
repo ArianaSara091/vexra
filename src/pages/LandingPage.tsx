@@ -197,73 +197,80 @@ export function LandingPage({ onNavigate }: Props) {
 
       <SiteNoticesBar mode="public" onNavigate={onNavigate} />
 
-      {/* Centered Biolink-inspired hero */}
+      {/* Centered Vexra hero — reference-matched composition */}
       <section className="relative isolate min-h-[calc(100vh-68px)] overflow-hidden border-b border-white/[0.06] bg-[#050407]">
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-          <div className="absolute inset-x-0 top-0 h-[34rem] opacity-40" style={{ backgroundImage: "linear-gradient(rgba(216,121,245,.14) 1px, transparent 1px), linear-gradient(90deg, rgba(216,121,245,.14) 1px, transparent 1px)", backgroundSize: "54px 54px", transform: "perspective(620px) rotateX(58deg) scale(1.7)", transformOrigin: "top center", maskImage: "linear-gradient(to bottom, black, transparent 85%)" }} />
-          <div className="absolute left-1/2 top-0 h-80 w-px -translate-x-1/2 bg-gradient-to-b from-fuchsia-100 via-fuchsia-400/30 to-transparent shadow-[0_0_70px_25px_rgba(216,121,245,.35)]" />
-          <div className="absolute left-1/2 top-28 h-[30rem] w-[48rem] -translate-x-1/2 rounded-full bg-fuchsia-600/[0.10] blur-[130px]" />
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#050407]/15 to-[#050407]" />
+          <div className="absolute inset-x-[-35%] top-0 h-[680px] opacity-45" style={{ backgroundImage: "linear-gradient(rgba(216,121,245,.16) 1px, transparent 1px), linear-gradient(90deg, rgba(216,121,245,.16) 1px, transparent 1px)", backgroundSize: "52px 52px", transform: "perspective(680px) rotateX(62deg)", transformOrigin: "top center", maskImage: "linear-gradient(to bottom, black 0%, transparent 90%)" }} />
+          <div className="absolute left-1/2 top-0 h-80 w-px -translate-x-1/2 bg-gradient-to-b from-fuchsia-100 via-fuchsia-300/30 to-transparent shadow-[0_0_75px_28px_rgba(216,121,245,.35)]" />
+          <div className="absolute left-1/2 top-28 h-[30rem] w-[52rem] -translate-x-1/2 rounded-full bg-fuchsia-600/[0.10] blur-[140px]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#050407]/10 to-[#050407]" />
         </div>
 
         <div className="relative mx-auto flex max-w-7xl flex-col items-center px-5 pb-20 pt-16 text-center sm:px-8 sm:pt-20 lg:pt-24">
-          <div className="inline-flex items-center gap-2 rounded-full border border-fuchsia-300/25 bg-fuchsia-400/[0.09] px-4 py-2 text-[11px] font-medium text-fuchsia-100 shadow-[0_0_35px_rgba(216,121,245,.16)]">
-            <Sparkles className="h-3.5 w-3.5" />
-            Your space, connected
+          <div className="inline-flex items-center gap-2 rounded-full border border-fuchsia-300/25 bg-[#170F1D]/80 px-4 py-2 text-xs font-medium text-[#F2DDF8] shadow-[0_0_35px_rgba(216,121,245,.18)] backdrop-blur-xl">
+            <Sparkles className="h-3.5 w-3.5 text-fuchsia-200" />
+            New: Your own Vexra presence
           </div>
-          <h1 className="mt-7 max-w-4xl font-display text-5xl font-semibold leading-[.98] tracking-[-.06em] text-white sm:text-6xl md:text-7xl lg:text-[5.5rem]">
+
+          <h1 className="mt-7 max-w-5xl text-5xl font-semibold leading-[.98] tracking-[-.055em] text-white sm:text-6xl md:text-7xl lg:text-[4.7rem]">
             Create your bio
             <br />
             in <span className="bg-gradient-to-r from-white via-fuchsia-100 to-fuchsia-400 bg-clip-text text-transparent">seconds.</span>
           </h1>
-          <p className="mt-6 max-w-xl text-sm leading-6 text-[#B4AAB9] sm:text-base sm:leading-7">
+          <p className="mt-6 max-w-[620px] text-sm leading-6 text-[#BDB4C2] sm:text-base sm:leading-7">
             One link. All your socials, content, and more. Build a beautiful bio page and make your presence easier to find.
           </p>
+
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <button type="button" onClick={() => onNavigate(user ? '/dashboard' : '/register')} className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-xs font-semibold text-[#100A13] shadow-[0_0_35px_rgba(255,255,255,.14)] transition hover:bg-fuchsia-100">
+            <button type="button" onClick={() => onNavigate(user ? '/dashboard' : '/register')} className="inline-flex min-w-[142px] items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#100A13] shadow-[0_0_35px_rgba(255,255,255,.14)] transition hover:bg-fuchsia-100">
               Get started <ArrowRight className="h-4 w-4" />
             </button>
-            <a href="#directory" className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/[0.025] px-6 py-3 text-xs font-medium text-white transition hover:border-fuchsia-200/50 hover:bg-white/[0.06]">
+            <a href="#directory" className="inline-flex min-w-[142px] items-center justify-center gap-2 rounded-full border border-white/30 bg-black/20 px-6 py-3 text-sm font-medium text-white transition hover:border-fuchsia-200/60 hover:bg-white/[0.06]">
               View examples
             </a>
           </div>
 
           <div className="relative mt-12 w-full max-w-[1000px] sm:mt-16">
             <div className="pointer-events-none absolute -inset-8 rounded-[3rem] bg-gradient-to-r from-fuchsia-500/20 via-violet-500/15 to-fuchsia-300/20 blur-3xl" />
-            <div className="relative overflow-hidden rounded-[1.4rem] border border-fuchsia-100/25 bg-[#0A0910]/95 shadow-[0_30px_110px_rgba(0,0,0,.7),0_0_65px_rgba(216,121,245,.16)] backdrop-blur-2xl">
-              <div className="flex h-9 items-center gap-2 border-b border-white/[0.08] bg-white/[0.025] px-4">
-                <span className="h-2 w-2 rounded-full bg-[#FF6B8A]" />
-                <span className="h-2 w-2 rounded-full bg-[#FFD166]" />
-                <span className="h-2 w-2 rounded-full bg-[#78D6A2]" />
-                <div className="mx-auto flex max-w-xs flex-1 items-center justify-center rounded-md border border-white/[0.07] bg-black/30 px-3 py-1 text-[9px] text-[#9A91A2]">
+            <div className="relative overflow-hidden rounded-[1.4rem] border border-fuchsia-100/25 bg-[#09080E]/95 text-left shadow-[0_30px_110px_rgba(0,0,0,.7),0_0_65px_rgba(216,121,245,.16)] backdrop-blur-2xl">
+              <div className="flex h-10 items-center gap-2 border-b border-white/[0.08] bg-white/[0.025] px-4">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#FF6B8A]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#FFD166]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#78D6A2]" />
+                <div className="mx-auto flex max-w-sm flex-1 items-center justify-center rounded-md border border-white/[0.07] bg-black/30 px-3 py-1 text-[10px] text-[#A59AAA]">
                   <span className="mr-1.5">⌑</span> yourname.vexra.wtf
                 </div>
               </div>
-              <div className="grid min-h-[310px] grid-cols-1 md:grid-cols-[170px_minmax(0,1fr)_190px]">
-                <aside className="hidden border-r border-white/[0.07] bg-black/25 p-4 text-left md:block">
-                  <div className="mb-7 flex items-center gap-2 text-xs font-semibold text-white"><span className="text-lg text-fuchsia-300">✦</span> vexra</div>
-                  {['Profile','Links','Appearance','Analytics','Settings'].map((item,i)=><div key={item} className={`mb-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[10px] ${i===0?'bg-white/[0.08] text-white':'text-[#81798A]'}`}><span className="text-fuchsia-200">{['◉','↗','◈','⌁','⚙'][i]}</span>{item}</div>)}
-                  <div className="mt-8 rounded-xl border border-fuchsia-200/10 bg-fuchsia-300/[0.06] p-3"><div className="text-[9px] font-semibold text-fuchsia-100">Upgrade to Premium</div><div className="mt-1 text-[8px] leading-4 text-[#8F8497]">Unlock more ways to customise your page.</div></div>
+
+              <div className="grid min-h-[350px] grid-cols-1 md:grid-cols-[190px_minmax(0,1fr)_205px]">
+                <aside className="hidden border-r border-white/[0.07] bg-black/25 p-5 text-left md:block">
+                  <div className="mb-7 flex items-center gap-2 text-sm font-semibold text-white"><span className="text-xl text-fuchsia-300">✦</span> Vexra</div>
+                  {['Profile','Links','Appearance','Analytics','Settings'].map((item,i)=><div key={item} className={`mb-2 flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-[11px] ${i===0?'bg-white/[0.08] text-white':'text-[#8D8496]'}`}><span className="text-fuchsia-200">{['◉','↗','◈','⌁','⚙'][i]}</span>{item}</div>)}
+                  <div className="mt-9 rounded-xl border border-fuchsia-200/10 bg-fuchsia-300/[0.06] p-3.5"><div className="text-[10px] font-semibold text-fuchsia-100">Upgrade to Premium</div><div className="mt-1 text-[9px] leading-4 text-[#9A8FA0]">Unlock more ways to customise your page.</div><div className="mt-2 text-right text-fuchsia-200">→</div></div>
                 </aside>
-                <div className="relative flex min-h-[310px] flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,rgba(190,100,220,.25),transparent_60%),linear-gradient(180deg,#21142B,#0C0A12_75%)] px-5 py-8">
+
+                <div className="relative flex min-h-[350px] flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,rgba(190,100,220,.25),transparent_60%),linear-gradient(180deg,#21142B,#0C0A12_75%)] px-5 py-9 sm:px-8">
                   <div className="pointer-events-none absolute inset-0 opacity-30" style={{ backgroundImage: "linear-gradient(transparent 65%,rgba(255,255,255,.05)), radial-gradient(rgba(255,255,255,.5) .7px,transparent .7px)", backgroundSize: "100% 100%, 22px 22px" }} />
-                  <div className="relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-fuchsia-100/80 bg-gradient-to-br from-fuchsia-300/40 to-violet-800/60 text-2xl shadow-[0_0_35px_rgba(216,121,245,.35)]">✦</div>
+                  <div className="relative flex h-[68px] w-[68px] items-center justify-center rounded-full border-2 border-fuchsia-100/80 bg-gradient-to-br from-fuchsia-300/40 to-violet-800/60 text-2xl shadow-[0_0_35px_rgba(216,121,245,.35)]">✦</div>
                   <div className="relative mt-3 text-xl font-semibold text-white">Nova <span className="text-fuchsia-300">✦</span></div>
-                  <div className="relative mt-1 text-[10px] text-[#B6AABD]">@novax</div>
-                  <p className="relative mt-3 max-w-xs text-center text-[10px] text-[#C3B9C9]">Building cool things on the internet.<br/>Designer · Developer · Dreamer</p>
-                  <div className="relative mt-4 flex gap-2">{['𝕏','◉','◎','▶','⌘','◍'].map((v,i)=><span key={i} className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-black/35 text-xs text-white">{v}</span>)}</div>
-                  <div className="relative mt-5 w-full max-w-[360px] space-y-2">
-                    {['Latest Project','YouTube','Spotify'].map((v,i)=><div key={v} className="flex items-center justify-between rounded-full border border-white/[0.09] bg-[#11101A]/90 px-4 py-3 text-left shadow-lg"><div><div className="text-[10px] font-medium text-white">{v}</div><div className="text-[8px] text-[#91889A]">{['Check out what I’m working on','Videos, tutorials and more','My favorite tracks'][i]}</div></div><ArrowRight className="h-3.5 w-3.5 text-fuchsia-200"/></div>)}
+                  <div className="relative mt-1 text-[11px] text-[#B6AABD]">@novax</div>
+                  <p className="relative mt-3 max-w-xs text-center text-[11px] leading-5 text-[#C3B9C9]">Building cool things on the internet.<br/>Designer · Developer · Dreamer</p>
+                  <div className="relative mt-4 flex gap-2">{['𝕏','◉','◎','▶','⌘','◍'].map((v,i)=><span key={i} className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-black/35 text-sm text-white">{v}</span>)}</div>
+                  <div className="relative mt-5 w-full max-w-[390px] space-y-2.5">
+                    {['Latest Project','YouTube','Spotify'].map((v,i)=><div key={v} className="flex items-center justify-between rounded-full border border-white/[0.09] bg-[#11101A]/90 px-4 py-3.5 text-left shadow-lg"><div><div className="text-[11px] font-medium text-white">{v}</div><div className="text-[9px] text-[#91889A]">{['Check out what I’m working on','Videos, tutorials and more','My favorite tracks'][i]}</div></div><ArrowRight className="h-4 w-4 text-fuchsia-200"/></div>)}
                   </div>
                 </div>
-                <aside className="hidden border-l border-white/[0.07] bg-black/25 p-4 text-left md:block">
-                  <div className="rounded-xl border border-white/[0.08] bg-white/[0.035] p-3"><div className="text-[9px] text-[#8D8494]">Total clicks</div><div className="mt-1 text-lg font-semibold text-white">24,892</div><div className="text-[9px] text-emerald-300">↗ +12%</div></div>
-                  <div className="mt-5 text-[9px] font-semibold text-[#A99EAF]">QUICK LINKS</div>
-                  {['Edit profile','Customize theme','Share link'].map(v=><div key={v} className="mt-3 flex items-center justify-between text-[9px] text-[#C7BDCE]">{v}<span className="text-fuchsia-200">›</span></div>)}
-                  <div className="mt-6 rounded-xl border border-white/[0.08] bg-white/[0.035] p-3 text-[9px] text-[#C7BDCE]">↗ yourname.vexra.wtf</div>
+
+                <aside className="hidden border-l border-white/[0.07] bg-black/25 p-5 text-left md:block">
+                  <div className="rounded-xl border border-white/[0.08] bg-white/[0.035] p-3.5"><div className="text-[10px] text-[#9A91A2]">Total clicks</div><div className="mt-1 text-xl font-semibold text-white">24,892</div><div className="text-[10px] text-emerald-300">↗ +12%</div><div className="mt-2 flex h-7 items-end gap-1">{[20,30,22,44,36,55,48,70,62,90].map((h,i)=><span key={i} className="flex-1 rounded-t bg-fuchsia-300/70" style={{height:`${h}%`}} />)}</div></div>
+                  <div className="mt-6 text-[10px] font-semibold text-[#A99EAF]">QUICK LINKS</div>
+                  {['Edit profile','Customize theme','Share link'].map(v=><div key={v} className="mt-4 flex items-center justify-between text-[10px] text-[#C7BDCE]">{v}<span className="text-fuchsia-200">›</span></div>)}
+                  <div className="mt-7 text-[10px] font-semibold text-[#A99EAF]">YOUR LINK</div>
+                  <div className="mt-2 rounded-xl border border-white/[0.08] bg-white/[0.035] p-3 text-[9px] text-[#C7BDCE]">↗ yourname.vexra.wtf</div>
                 </aside>
               </div>
             </div>
+            <div className="absolute -bottom-5 -left-5 hidden rounded-2xl border border-white/[0.10] bg-[#17101D]/95 px-4 py-3 shadow-xl backdrop-blur-xl sm:block"><div className="text-[9px] tracking-wide text-[#9A8FA0]">PERSONALISE</div><div className="mt-1 text-[11px] font-medium text-white">Every detail is yours</div></div>
           </div>
         </div>
       </section>
