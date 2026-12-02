@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Image as ImageIcon,
   LayoutDashboard,
+  LayoutTemplate,
   Link2,
   LogOut,
   Monitor,
@@ -36,25 +37,53 @@ import { AnalyticsPanel } from '../components/dashboard/AnalyticsPanel';
 import { SettingsPanel } from '../components/dashboard/SettingsPanel';
 import { AdminBadgesPanel } from '../components/dashboard/AdminBadgesPanel';
 import { BadgesCatalogPanel } from '../components/dashboard/BadgesCatalogPanel';
+import { TemplatesPanel } from '../components/dashboard/TemplatesPanel';
 
 interface Props {
   onNavigate: (path: string) => void;
 }
 
-const TABS = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
-  { id: 'editor', label: 'Profile Editor', icon: UserCog, preview: true },
-  { id: 'appearance', label: 'Appearance', icon: Palette, preview: true },
-  { id: 'music', label: 'Music', icon: Music, preview: true },
-  { id: 'backgrounds', label: 'Backgrounds', icon: ImageIcon, preview: true },
-  { id: 'cursors', label: 'Cursors', icon: MousePointer, preview: true },
-  { id: 'fonts', label: 'Fonts', icon: Type, preview: true },
-  { id: 'links', label: 'Social Links', icon: Link2, preview: true },
-  { id: 'analytics', label: 'Analytics', icon: BarChart3, preview: false },
-  { id: 'badges', label: 'Badges', icon: Award, preview: false },
-  { id: 'settings', label: 'Settings', icon: Settings, preview: false },
+const NAV_GROUPS = [
+  {
+    label: 'Workspace',
+    items: [
+      { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
+      { id: 'analytics', label: 'Analytics', icon: BarChart3, preview: false },
+      { id: 'badges', label: 'Badges', icon: Award, preview: false },
+    ],
+  },
+  {
+    label: 'Discover',
+    items: [
+      { id: 'templates', label: 'Templates', icon: LayoutTemplate, preview: false },
+    ],
+  },
+  {
+    label: 'Profile',
+    items: [
+      { id: 'editor', label: 'Profile Editor', icon: UserCog, preview: true },
+      { id: 'appearance', label: 'Appearance', icon: Palette, preview: true },
+      { id: 'backgrounds', label: 'Backgrounds', icon: ImageIcon, preview: true },
+      { id: 'fonts', label: 'Fonts', icon: Type, preview: true },
+      { id: 'cursors', label: 'Cursors', icon: MousePointer, preview: true },
+      { id: 'music', label: 'Music', icon: Music, preview: true },
+    ],
+  },
+  {
+    label: 'Connections',
+    items: [
+      { id: 'links', label: 'Social Links', icon: Link2, preview: true },
+    ],
+  },
+  {
+    label: 'Account',
+    items: [
+      { id: 'settings', label: 'Settings', icon: Settings, preview: false },
+    ],
+  },
 ] as const;
 
+const TABS = NAV_GROUPS.flatMap((group) => group.items);
 type TabId = (typeof TABS)[number]['id'];
 
 export function DashboardPage({ onNavigate }: Props) {
@@ -183,38 +212,56 @@ export function DashboardPage({ onNavigate }: Props) {
 
         <nav
           aria-label="Dashboard navigation"
-          className="flex w-full max-w-full items-center gap-1 overflow-x-auto p-3 lg:flex-col lg:items-stretch"
+          className="flex w-full max-w-full items-start gap-4 overflow-x-auto p-3 lg:flex-col lg:items-stretch lg:gap-5 lg:overflow-visible lg:px-3 lg:py-5"
         >
-          {visibleTabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                data-tab-id={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#168BFF]/15 text-white border border-[#168BFF]/40'
-                    : 'text-[#9EA6B5] border border-transparent hover:bg-white/[0.04] hover:text-white'
-                }`}
-              >
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#168BFF]' : 'text-[#7D8596]'}`} />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+          {NAV_GROUPS.map((group) => (
+            <section key={group.label} className="min-w-max lg:min-w-0">
+              <h2 className="hidden px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#626D80] lg:block">
+                {group.label}
+              </h2>
+              <div className="flex items-center gap-1 lg:flex-col lg:items-stretch">
+                {group.items.map((tab) => {
+                  const Icon = tab.icon;
+                  const active = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      data-tab-id={tab.id}
+                      onClick={() => setActiveTab(tab.id)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`group flex shrink-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:w-full ${
+                        active
+                          ? 'border-[#168BFF]/30 bg-[#168BFF]/[0.12] text-white shadow-[inset_0_0_18px_rgba(22,139,255,0.06)]'
+                          : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'
+                      }`}
+                    >
+                      <Icon className={`h-4 w-4 shrink-0 transition-colors ${
+                        active ? 'text-[#65B0FF]' : 'text-[#687386] group-hover:text-[#B7C2D3]'
+                      }`} />
+                      <span>{tab.label}</span>
+                      {active && <span className="ml-auto hidden h-1.5 w-1.5 rounded-full bg-[#65B0FF] lg:block" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
           {(user.role === 'owner' || user.role === 'admin' || user.isAdmin) && (
-            <button
-              type="button"
-              data-nav-admin="true"
-              onClick={() => onNavigate('/admin')}
-              className="flex shrink-0 items-center gap-2.5 rounded-lg border border-[#168BFF]/35 bg-[#168BFF]/10 px-3 py-2 text-xs font-medium text-[#E2E8F0] whitespace-nowrap transition-colors hover:bg-[#168BFF]/20 hover:text-white cursor-pointer lg:mt-2"
-            >
-              <Shield className="h-4 w-4 shrink-0 text-[#168BFF]" />
-              <span>Admin Panel</span>
-            </button>
+            <section className="min-w-max border-t border-white/[0.06] pt-3 lg:mt-1 lg:w-full">
+              <h2 className="hidden px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#626D80] lg:block">
+                Administration
+              </h2>
+              <button
+                type="button"
+                data-nav-admin="true"
+                onClick={() => onNavigate('/admin')}
+                className="flex shrink-0 items-center gap-3 rounded-xl border border-[#168BFF]/20 bg-[#168BFF]/[0.07] px-3 py-2.5 text-xs font-medium text-[#C9DFFF] whitespace-nowrap transition-colors hover:bg-[#168BFF]/[0.14] hover:text-white cursor-pointer lg:w-full"
+              >
+                <Shield className="h-4 w-4 shrink-0 text-[#65B0FF]" />
+                <span>Admin Panel</span>
+              </button>
+            </section>
           )}
         </nav>
 
@@ -282,6 +329,7 @@ export function DashboardPage({ onNavigate }: Props) {
             }`}
           >
             <div className={currentTabMeta.preview ? 'xl:col-span-7' : 'max-w-5xl'}>
+              {activeTab === 'templates' && <TemplatesPanel onApply={handleProfilePatch} />}
               {activeTab === 'overview' && (
                 <OverviewPanel
                   user={user}
