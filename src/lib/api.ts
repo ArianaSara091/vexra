@@ -599,21 +599,22 @@ export const api = {
     );
   },
 
-  awardBadge(userId: string, badgeId: string) {
+  awardBadge(userId: string, badgeId: string, reason?: string) {
     return request<{ userId: string; badge: AwardedBadge; badges: AwardedBadge[] }>(
       `/api/admin/users/${encodeURIComponent(userId)}/badges`,
       {
         method: 'POST',
-        body: JSON.stringify({ badgeId }),
+        body: JSON.stringify({ badgeId, reason }),
       }
     );
   },
 
-  revokeBadge(userId: string, badgeId: string) {
+  revokeBadge(userId: string, badgeId: string, reason?: string) {
     return request<{ success: boolean; userId: string; badges: AwardedBadge[] }>(
       `/api/admin/users/${encodeURIComponent(userId)}/badges/${encodeURIComponent(badgeId)}`,
       {
         method: 'DELETE',
+        body: JSON.stringify({ reason }),
       }
     );
   },

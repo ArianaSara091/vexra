@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { PremiumInvestigationSection } from '../components/admin/PremiumInvestigationSection';
+import { OwnerBadgeManagementSection } from '../components/admin/OwnerBadgeManagementSection';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/authContext';
 import {
@@ -58,13 +59,13 @@ const ADMIN_TABS = [
 ] as const;
 
 // TEMPORARY DIAGNOSTIC TAB (Owner-only) - SAFE TO REMOVE AFTER INVESTIGATION
-const OWNER_DIAGNOSTIC_TAB = {
+const OWNER_BADGE_TAB = {\n  id: 'badge-management',\n  label: 'Badge Management',\n  icon: ShieldCheck,\n} as const;\n\nconst OWNER_DIAGNOSTIC_TAB = {
   id: 'investigation',
   label: 'Premium Investigation',
   icon: ShieldAlert,
 } as const;
 
-type AdminTabId = (typeof ADMIN_TABS)[number]['id'] | typeof OWNER_DIAGNOSTIC_TAB.id;
+type AdminTabId = (typeof ADMIN_TABS)[number]['id'] | typeof OWNER_DIAGNOSTIC_TAB.id | typeof OWNER_BADGE_TAB.id;
 
 interface ConfirmModalState {
   title: string;
@@ -225,7 +226,7 @@ export function AdminPage({ onNavigate }: Props) {
   }, [authLoading, hasAdminAccess, onNavigate, user]);
 
   useEffect(() => {
-    if (!authLoading && user && !isOwner && activeTab === 'investigation') {
+    if (!authLoading && user && !isOwner && (activeTab === 'investigation' || activeTab === 'badge-management')) {
       setActiveTab('overview');
     }
   }, [activeTab, authLoading, isOwner, user]);
@@ -694,7 +695,7 @@ export function AdminPage({ onNavigate }: Props) {
     );
   }
 
-  const visibleTabs = isOwner ? [...ADMIN_TABS, OWNER_DIAGNOSTIC_TAB] : [...ADMIN_TABS];
+  const visibleTabs = isOwner ? [...ADMIN_TABS, OWNER_BADGE_TAB, OWNER_DIAGNOSTIC_TAB] : [...ADMIN_TABS];
   const currentTabMeta = visibleTabs.find((t) => t.id === activeTab) || ADMIN_TABS[0];
 
   return (
@@ -2013,7 +2014,7 @@ export function AdminPage({ onNavigate }: Props) {
             )}
 
             {/* TEMPORARY OWNER DIAGNOSTIC: PREMIUM INVESTIGATION */}
-            {activeTab === 'investigation' && isOwner && <PremiumInvestigationSection />}
+            {activeTab === 'badge-management' && isOwner && <OwnerBadgeManagementSection />}\n            {activeTab === 'investigation' && isOwner && <PremiumInvestigationSection />}
           </div>
         </main>
       </div>
