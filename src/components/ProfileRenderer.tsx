@@ -227,9 +227,10 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
       {/* Main Centered Profile Viewport */}
       <div
-        className={`relative z-20 mx-auto flex min-h-screen w-full items-center justify-center ${
-          mobileFrame ? 'px-4 py-8' : 'px-4 py-12 sm:px-6'
+        className={`relative z-20 mx-auto flex w-full items-center justify-center ${
+          mobileFrame ? 'min-h-[100dvh] px-4 py-8' : 'min-h-[100dvh] px-4 py-8 sm:px-6 sm:py-10'
         }`}
+        style={{ minHeight: '100dvh' }}
       >
         <div
           className={`w-full transition-all duration-300 ${
