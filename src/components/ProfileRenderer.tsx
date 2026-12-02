@@ -233,7 +233,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       >
         <div
           className={`w-full transition-all duration-300 ${
-            mobileFrame ? 'max-w-[360px]' : 'max-w-[520px]'
+            mobileFrame ? 'max-w-[420px]' : 'max-w-[760px]'
           }`}
           style={{
             backgroundColor: `rgba(12, 14, 19, ${cardBgAlpha})`,
@@ -251,12 +251,12 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
           <div className={`${mobileFrame ? 'p-5' : 'p-6 sm:p-8'} flex flex-col gap-5`}>
             {/* Header / Identity */}
             <div
-              className={`flex flex-col gap-4 ${
-                isCentered ? 'items-center text-center' : 'items-start text-left'
+              className={`flex flex-col sm:flex-row sm:items-center gap-5 ${
+                isCentered ? 'sm:justify-center text-center' : 'sm:justify-start text-left'
               }`}
             >
               <div
-                className="relative h-22 w-22 shrink-0 overflow-hidden rounded-full border border-white/15 bg-[#12151C]"
+                className="relative h-28 w-28 sm:h-36 sm:w-36 shrink-0 overflow-hidden rounded-full border-2 bg-[#12151C]"
                 style={{
                   boxShadow: profile.cardBorderGlow ? `0 0 24px ${accent}30` : undefined,
                 }}
@@ -276,13 +276,14 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                 )}
               </div>
 
+              <div className="min-w-0 flex-1 space-y-3">
               <div className="min-w-0 max-w-full">
                 <div
                   className={`flex items-center gap-1.5 ${
                     isCentered ? 'justify-center' : 'justify-start'
                   }`}
                 >
-                  <h1 className="truncate text-2xl font-semibold tracking-tight text-white">
+                  <h1 className="truncate text-3xl sm:text-4xl font-semibold tracking-tight" style={{ color: accent }}>
                     {profile.displayName || profile.username}
                   </h1>
                   {profile.emailVerified && (
@@ -320,11 +321,18 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                 </p>
               )}
 
+              {profile.createdAt && (
+                <div className={`mt-1 flex items-center gap-2 text-xs ${isCentered ? 'justify-center' : 'justify-start'}`} style={{ color: `${accent}CC` }}>
+                  <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ backgroundColor: accent, boxShadow: `0 0 10px ${accent}` }} />
+                  Joined {new Date(profile.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
+                </div>
+              )}
+
               {/* Earned Badges Grid */}
               {badges.length > 0 && (
-                <div className={`w-full space-y-2.5 ${isCentered ? 'text-center' : 'text-left'}`}>
+                <div className={`w-full space-y-2 ${isCentered ? 'text-center' : 'text-left'}`}>
                   <div
-                    className={`flex flex-wrap gap-2 ${
+                    className={`flex flex-wrap items-center gap-1.5 ${
                       isCentered ? 'justify-center' : 'justify-start'
                     }`}
                   >
@@ -341,7 +349,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                           title={badge.name}
                           aria-label={`${badge.name} badge`}
                           aria-pressed={isSelected}
-                          className={`group relative flex h-10 w-10 items-center justify-center rounded-xl border bg-white/[0.04] transition-all duration-150 hover:-translate-y-0.5 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 cursor-pointer ${
+                          className={`group relative flex h-7 min-w-7 items-center justify-center rounded-full border bg-black/25 px-2 transition-all duration-150 hover:-translate-y-0.5 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 cursor-pointer ${
                             isSelected ? 'scale-105 bg-white/[0.09]' : ''
                           }`}
                           style={{
@@ -352,7 +360,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                             ['--tw-ring-color' as string]: badgeColor,
                           }}
                         >
-                          <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-5 w-5" />
+                          <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-3.5 w-3.5" />
                         </button>
                       );
                     })}
@@ -431,6 +439,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                   )}
                 </div>
               )}
+              </div>
             </div>
 
             {/* Social Media Row */}
