@@ -198,77 +198,89 @@ export function LandingPage({ onNavigate }: Props) {
       <SiteNoticesBar mode="public" onNavigate={onNavigate} />
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-white/[0.06]">
-        <div className="pointer-events-none absolute inset-0">
-          <img
-            src={HERO_BACKDROP_IMAGE}
-            alt=""
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover opacity-35"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#080808]/60 via-[#080808]/80 to-[#080808]" />
+      <section className="relative isolate overflow-hidden border-b border-white/[0.06]">
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+          <div className="absolute -top-40 left-1/2 h-[34rem] w-[54rem] -translate-x-1/2 rounded-full bg-[#2878ff]/[0.13] blur-[120px]" />
+          <div className="absolute -bottom-56 right-[-8rem] h-[28rem] w-[28rem] rounded-full bg-violet-500/[0.10] blur-[110px]" />
+          <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.12)_1px,transparent_1px)] [background-size:34px_34px] opacity-[0.12]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#080808]/15 via-[#080808]/55 to-[#080808]" />
         </div>
-
-        <div className="relative mx-auto max-w-6xl px-6 py-20 lg:py-28">
+        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-6 pb-24 pt-20 sm:pt-28 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:pb-32 lg:pt-28">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-wide text-[#9EA6B5]">
-              Minimalist Biolink Platform · Custom Cursors · Audio & Video
-            </p>
-            <h1
-              className="mt-4 font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl lg:text-[56px] lg:leading-[1.08]"
-              style={{ textWrap: 'balance' }}
-            >
-              Your minimalist digital identity at vexra.wtf
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#168BFF]/25 bg-[#168BFF]/[0.08] px-3.5 py-1.5 text-[11px] font-medium tracking-wide text-[#9BCBFF] shadow-[0_0_35px_rgba(22,139,255,0.08)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#56A9FF] shadow-[0_0_10px_#56A9FF]" />
+              YOUR SPACE ON THE INTERNET
+            </div>
+            <h1 className="mt-7 max-w-[13ch] font-display text-5xl font-semibold leading-[1.02] tracking-[-0.055em] text-white sm:text-6xl lg:text-[4.65rem]">
+              Make your
+              <span className="block bg-gradient-to-r from-white via-[#B8D9FF] to-[#6BAEFF] bg-clip-text text-transparent">
+                presence
+              </span>
+              unforgettable.
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#A1A7B3]">
-              Build a custom obsidian profile page with ambient video backdrops, embedded audio playback, precision cursors, atmospheric particle effects, and real-time traffic analytics.
+            <p className="mt-6 max-w-xl text-base leading-7 text-[#A1A7B3] sm:text-lg sm:leading-8">
+              One link for everything that makes you, you. Build a profile that brings your socials, projects and personality together — with the freedom to make it yours.
             </p>
-
-            {/* Claim Handle Form */}
-            <form onSubmit={handleClaimSubmit} className="mt-8 max-w-lg">
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <div className="flex flex-1 items-center rounded-xl border border-white/15 bg-[#0E1015]/90 px-4 py-3 focus-within:border-[#168BFF]">
-                  <span className="font-mono-tabular text-sm text-[#7D8596] select-none">vexra.wtf/</span>
+            <form onSubmit={handleClaimSubmit} className="mt-9 max-w-xl">
+              <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.10] bg-[#10131B]/85 p-2 shadow-[0_24px_80px_rgba(0,0,0,0.38)] backdrop-blur-xl sm:flex-row sm:items-center">
+                <div className="flex min-w-0 flex-1 items-center px-3 py-2">
+                  <span className="select-none whitespace-nowrap font-mono-tabular text-sm text-[#7D8596]">vexra.wtf/</span>
                   <input
                     type="text"
                     value={handleInput}
                     onChange={(e) => setHandleInput(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ''))}
-                    placeholder="username"
+                    placeholder="yourname"
                     maxLength={24}
                     aria-label="Choose your username"
-                    className="w-full bg-transparent pl-0.5 font-mono-tabular text-sm text-white placeholder-[#5B6374] focus:outline-none"
+                    className="w-full min-w-0 bg-transparent pl-0.5 font-mono-tabular text-sm text-white placeholder-[#596274] focus:outline-none"
                   />
-                  {availability.checking && (
-                    <span className="text-[11px] text-[#9EA6B5]">...</span>
-                  )}
-                  {!availability.checking && availability.available === true && (
-                    <Check className="h-4 w-4 shrink-0 text-emerald-400" />
-                  )}
-                  {!availability.checking && availability.available === false && (
-                    <X className="h-4 w-4 shrink-0 text-rose-400" />
-                  )}
+                  {availability.checking && <span className="text-[11px] text-[#9EA6B5]">...</span>}
+                  {!availability.checking && availability.available === true && <Check className="h-4 w-4 shrink-0 text-emerald-400" />}
+                  {!availability.checking && availability.available === false && <X className="h-4 w-4 shrink-0 text-rose-400" />}
                 </div>
-                <button
-                  type="submit"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#168BFF] px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-[#2A96FF] whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Claim Handle
+                <button type="submit" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#080B12] transition-all hover:bg-[#DCEBFF] hover:shadow-[0_0_28px_rgba(150,198,255,0.22)] cursor-pointer">
+                  {user ? 'Create another profile' : 'Claim your username'}
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
-              {availability.error && (
-                <p className="mt-2 text-xs text-rose-400">{availability.error}</p>
-              )}
-              {availability.available && (
-                <p className="mt-2 text-xs text-emerald-400">
-                  vexra.wtf/{handleInput} is available.
-                </p>
-              )}
+              {availability.error && <p className="mt-2 px-2 text-xs text-rose-400">{availability.error}</p>}
+              {availability.available && <p className="mt-2 px-2 text-xs text-emerald-400">vexra.wtf/{handleInput} is available.</p>}
             </form>
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#7D8596]">
+              <span className="inline-flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#6BAEFF]" /> Your identity, your design</span>
+              <span className="inline-flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#6BAEFF]" /> Made for every screen</span>
+            </div>
+          </div>
+          <div className="relative mx-auto w-full max-w-[34rem] lg:justify-self-end">
+            <div className="pointer-events-none absolute -inset-8 rounded-[3rem] bg-gradient-to-br from-[#168BFF]/20 via-violet-500/10 to-transparent blur-3xl" />
+            <div className="relative overflow-hidden rounded-[2rem] border border-white/[0.12] bg-[#11141D]/80 p-3 shadow-[0_35px_100px_rgba(0,0,0,0.6)] backdrop-blur-2xl sm:p-4">
+              <div className="flex items-center justify-between border-b border-white/[0.07] px-2 pb-3">
+                <div className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#5B9FFF]" /><span className="text-[11px] font-medium tracking-wide text-[#A1A7B3]">VEXRA / PROFILE PREVIEW</span></div>
+                <span className="rounded-full border border-emerald-400/20 bg-emerald-400/[0.08] px-2.5 py-1 text-[10px] text-emerald-300">LIVE DESIGN</span>
+              </div>
+              <div className="relative mt-3 overflow-hidden rounded-[1.5rem] border border-white/[0.08] bg-[#080B12] p-5 sm:p-7">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(35,120,255,0.22),transparent_65%)]" />
+                <div className="relative flex flex-col items-center text-center">
+                  <div className="rounded-full bg-gradient-to-br from-[#5AA8FF] to-violet-500 p-[2px] shadow-[0_0_36px_rgba(60,130,255,0.25)]">
+                    <img src={DEFAULT_AVATAR_IMAGE} alt="Vexra profile preview" className="h-24 w-24 rounded-full border-4 border-[#0A0D14] object-cover sm:h-28 sm:w-28" />
+                  </div>
+                  <div className="mt-4 flex items-center gap-2"><span className="text-xl font-semibold tracking-tight text-white">Your name</span><span className="rounded-full border border-[#168BFF]/30 bg-[#168BFF]/10 px-2 py-0.5 text-[9px] font-medium text-[#8FC5FF]">CREATOR</span></div>
+                  <p className="mt-2 max-w-[24rem] text-xs leading-6 text-[#8E98AA]">A little corner of the internet that feels like you.</p>
+                  <div className="mt-5 flex flex-wrap justify-center gap-2">
+                    {['Socials','Projects','Music'].map((item) => <span key={item} className="rounded-full border border-white/[0.09] bg-white/[0.035] px-3 py-1.5 text-[10px] text-[#C2CAD8]">{item}</span>)}
+                  </div>
+                  <div className="mt-6 w-full space-y-2.5">
+                    <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] px-4 py-3 text-left"><div className="text-xs font-medium text-white">Your main link</div><div className="mt-1 text-[10px] text-[#7D8596]">A place to start exploring</div></div>
+                    <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3 text-left"><div className="text-xs font-medium text-[#D8E4F7]">Your latest project</div><div className="mt-1 text-[10px] text-[#7D8596]">Show what you are creating</div></div>
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between px-2 pt-3 text-[10px] text-[#687386]"><span>Designed by you</span><span>vexra.wtf/yourname</span></div>
+            </div>
+            <div className="absolute -bottom-5 -left-5 hidden rounded-2xl border border-white/[0.10] bg-[#171B27]/90 px-4 py-3 shadow-xl backdrop-blur-xl sm:block"><div className="text-[10px] text-[#7D8596]">PERSONALISE</div><div className="mt-1 text-xs font-medium text-white">Every detail is yours</div></div>
           </div>
         </div>
       </section>
-
       {/* Interactive Profile Showcase */}
       <section id="showcase" className="border-b border-white/[0.06] py-20">
         <div className="mx-auto max-w-6xl px-6">
