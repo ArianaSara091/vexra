@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Image as ImageIcon,
   LayoutDashboard,
+  LayoutTemplate,
   Link2,
   LogOut,
   Monitor,
@@ -36,6 +37,7 @@ import { AnalyticsPanel } from '../components/dashboard/AnalyticsPanel';
 import { SettingsPanel } from '../components/dashboard/SettingsPanel';
 import { AdminBadgesPanel } from '../components/dashboard/AdminBadgesPanel';
 import { BadgesCatalogPanel } from '../components/dashboard/BadgesCatalogPanel';
+import { TemplatesPanel } from '../components/dashboard/TemplatesPanel';
 
 interface Props {
   onNavigate: (path: string) => void;
@@ -48,6 +50,12 @@ const NAV_GROUPS = [
       { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
       { id: 'analytics', label: 'Analytics', icon: BarChart3, preview: false },
       { id: 'badges', label: 'Badges', icon: Award, preview: false },
+    ],
+  },
+  {
+    label: 'Discover',
+    items: [
+      { id: 'templates', label: 'Templates', icon: LayoutTemplate, preview: false },
     ],
   },
   {
@@ -321,6 +329,7 @@ export function DashboardPage({ onNavigate }: Props) {
             }`}
           >
             <div className={currentTabMeta.preview ? 'xl:col-span-7' : 'max-w-5xl'}>
+              {activeTab === 'templates' && <TemplatesPanel onApply={handleProfilePatch} />}
               {activeTab === 'overview' && (
                 <OverviewPanel
                   user={user}
