@@ -8,7 +8,6 @@ import {
   LayoutTemplate,
   Link2,
   LogOut,
-  Monitor,
   MousePointer,
   Music,
   Palette,
@@ -18,7 +17,6 @@ import {
   X,
   Settings,
   Shield,
-  Smartphone,
   Type,
   UserCog,
 } from 'lucide-react';
@@ -112,7 +110,6 @@ export function DashboardPage({ onNavigate }: Props) {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [navSearchOpen, setNavSearchOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
@@ -269,15 +266,15 @@ export function DashboardPage({ onNavigate }: Props) {
                       aria-current={active ? 'page' : undefined}
                       className={`group flex shrink-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:w-full lg:gap-3 ${
                         active
-                          ? 'border-[#168BFF]/30 bg-[#168BFF]/[0.12] text-white shadow-[inset_0_0_18px_rgba(22,139,255,0.06)]'
+                          ? 'border-[#D879F5]/30 bg-[#D879F5]/[0.12] text-white shadow-[inset_0_0_18px_rgba(216,121,245,0.06)]'
                           : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'
                       }`}
                     >
                       <Icon className={`h-4 w-4 shrink-0 transition-colors ${
-                        active ? 'text-[#65B0FF]' : 'text-[#687386] group-hover:text-[#B7C2D3]'
+                        active ? 'text-[#F0ABFC]' : 'text-[#687386] group-hover:text-[#B7C2D3]'
                       }`} />
                       <span>{tab.label}</span>
-                      {active && <span className="ml-auto hidden h-1.5 w-1.5 rounded-full bg-[#65B0FF] lg:block" />}
+                      {active && <span className="ml-auto hidden h-1.5 w-1.5 rounded-full bg-[#F0ABFC] lg:block" />}
                     </button>
                   );
                 })}
@@ -293,9 +290,9 @@ export function DashboardPage({ onNavigate }: Props) {
                 type="button"
                 data-nav-admin="true"
                 onClick={() => { setMobileNavOpen(false); onNavigate('/admin'); }}
-                className="flex shrink-0 items-center gap-2.5 rounded-xl border border-[#168BFF]/20 bg-[#168BFF]/[0.07] px-3 py-2.5 text-xs font-medium text-[#C9DFFF] whitespace-nowrap transition-colors hover:bg-[#168BFF]/[0.14] hover:text-white cursor-pointer lg:w-full lg:gap-3"
+                className="flex shrink-0 items-center gap-2.5 rounded-xl border border-[#D879F5]/20 bg-[#D879F5]/[0.07] px-3 py-2.5 text-xs font-medium text-[#C9DFFF] whitespace-nowrap transition-colors hover:bg-[#D879F5]/[0.14] hover:text-white cursor-pointer lg:w-full lg:gap-3"
               >
-                <Shield className="h-4 w-4 shrink-0 text-[#65B0FF]" />
+                <Shield className="h-4 w-4 shrink-0 text-[#F0ABFC]" />
                 <span>Admin Panel</span>
               </button>
             </section>
@@ -347,7 +344,7 @@ export function DashboardPage({ onNavigate }: Props) {
               type="button"
               disabled={saving}
               onClick={handleSaveProfile}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#168BFF] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#2A96FF] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#D879F5] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#E879F9] disabled:opacity-60 whitespace-nowrap cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
               {saving ? 'Saving...' : 'Save & Publish'}
@@ -429,7 +426,7 @@ export function DashboardPage({ onNavigate }: Props) {
                         onClick={() => setBadgesView('catalog')}
                         className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                           badgesView === 'catalog'
-                            ? 'bg-[#168BFF] text-white'
+                            ? 'bg-[#D879F5] text-white'
                             : 'text-[#9EA6B5] hover:text-white'
                         }`}
                       >
@@ -440,7 +437,7 @@ export function DashboardPage({ onNavigate }: Props) {
                         onClick={() => setBadgesView('admin')}
                         className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                           badgesView === 'admin'
-                            ? 'bg-[#168BFF] text-white'
+                            ? 'bg-[#D879F5] text-white'
                             : 'text-[#9EA6B5] hover:text-white'
                         }`}
                       >
@@ -475,47 +472,16 @@ export function DashboardPage({ onNavigate }: Props) {
               <div className="xl:col-span-5">
                 <div className="sticky top-20 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-[#C4C9D4]">
-                      Live Preview · vexra.wtf/{profile.username}
-                    </span>
-                    <div className="inline-flex rounded-lg border border-white/10 bg-[#0F1116] p-1">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewDevice('desktop')}
-                        aria-label="Desktop preview"
-                        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                          previewDevice === 'desktop' ? 'bg-[#168BFF] text-white' : 'text-[#9EA6B5] hover:text-white'
-                        }`}
-                      >
-                        <Monitor className="h-3.5 w-3.5" />
-                        Desktop
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewDevice('mobile')}
-                        aria-label="Mobile preview"
-                        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                          previewDevice === 'mobile' ? 'bg-[#168BFF] text-white' : 'text-[#9EA6B5] hover:text-white'
-                        }`}
-                      >
-                        <Smartphone className="h-3.5 w-3.5" />
-                        Mobile
-                      </button>
-                    </div>
+                    <span className="text-xs font-medium text-[#D8C6E2]">Live Preview · vexra.wtf/{profile.username}</span>
                   </div>
 
-                  <div
-                    className={`mx-auto overflow-hidden rounded-2xl border border-white/12 bg-[#080808] transition-all ${
-                      previewDevice === 'mobile' ? 'max-w-[390px]' : 'w-full'
-                    }`}
-                  >
+                  <div className="mx-auto w-full overflow-hidden rounded-[2rem] border border-fuchsia-200/15 bg-[#08060B] shadow-[0_24px_90px_rgba(0,0,0,.45),0_0_45px_rgba(216,121,245,.08)]">
                     <ProfileRenderer
                       profile={profile}
                       socialLinks={socialLinks}
                       customButtons={customButtons}
                       badges={badges}
                       isPreview
-                      mobileFrame={previewDevice === 'mobile'}
                     />
                   </div>
                 </div>
