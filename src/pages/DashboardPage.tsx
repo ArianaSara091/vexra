@@ -212,14 +212,14 @@ export function DashboardPage({ onNavigate }: Props) {
 
         <nav
           aria-label="Dashboard navigation"
-          className="flex w-full max-w-full items-start gap-4 overflow-x-auto p-3 lg:flex-col lg:items-stretch lg:gap-5 lg:overflow-visible lg:px-3 lg:py-5"
+          className="flex w-full max-w-full flex-col items-stretch gap-4 overflow-visible p-3 lg:gap-5 lg:px-3 lg:py-5"
         >
           {NAV_GROUPS.map((group) => (
-            <section key={group.label} className="min-w-max lg:min-w-0">
-              <h2 className="hidden px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#626D80] lg:block">
+            <section key={group.label} className="min-w-0">
+              <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397]">
                 {group.label}
               </h2>
-              <div className="flex items-center gap-1 lg:flex-col lg:items-stretch">
+              <div className="flex flex-wrap items-center gap-1 lg:flex-col lg:items-stretch">
                 {group.items.map((tab) => {
                   const Icon = tab.icon;
                   const active = activeTab === tab.id;
@@ -230,7 +230,7 @@ export function DashboardPage({ onNavigate }: Props) {
                       data-tab-id={tab.id}
                       onClick={() => setActiveTab(tab.id)}
                       aria-current={active ? 'page' : undefined}
-                      className={`group flex shrink-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:w-full ${
+                      className={`group flex shrink-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:w-full lg:gap-3 ${
                         active
                           ? 'border-[#168BFF]/30 bg-[#168BFF]/[0.12] text-white shadow-[inset_0_0_18px_rgba(22,139,255,0.06)]'
                           : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'
@@ -248,15 +248,15 @@ export function DashboardPage({ onNavigate }: Props) {
             </section>
           ))}
           {(user.role === 'owner' || user.role === 'admin' || user.isAdmin) && (
-            <section className="min-w-max border-t border-white/[0.06] pt-3 lg:mt-1 lg:w-full">
-              <h2 className="hidden px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#626D80] lg:block">
+            <section className="min-w-0 border-t border-white/[0.06] pt-3 lg:mt-1 lg:w-full">
+              <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397]">
                 Administration
               </h2>
               <button
                 type="button"
                 data-nav-admin="true"
                 onClick={() => onNavigate('/admin')}
-                className="flex shrink-0 items-center gap-3 rounded-xl border border-[#168BFF]/20 bg-[#168BFF]/[0.07] px-3 py-2.5 text-xs font-medium text-[#C9DFFF] whitespace-nowrap transition-colors hover:bg-[#168BFF]/[0.14] hover:text-white cursor-pointer lg:w-full"
+                className="flex shrink-0 items-center gap-2.5 rounded-xl border border-[#168BFF]/20 bg-[#168BFF]/[0.07] px-3 py-2.5 text-xs font-medium text-[#C9DFFF] whitespace-nowrap transition-colors hover:bg-[#168BFF]/[0.14] hover:text-white cursor-pointer lg:w-full lg:gap-3"
               >
                 <Shield className="h-4 w-4 shrink-0 text-[#65B0FF]" />
                 <span>Admin Panel</span>
