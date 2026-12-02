@@ -149,9 +149,9 @@ export function LandingPage({ onNavigate }: Props) {
           <button
             type="button"
             onClick={() => onNavigate('/')}
-            className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
           >
-            vexra.wtf
+            <Sparkles className="h-5 w-5 text-fuchsia-300" /> vexra
           </button>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#A1A7B3]">
