@@ -1442,6 +1442,14 @@ function isUserAdmin(row) {
   const role = resolveUserRole(row);
   return role === "owner" || role === "admin";
 }
+function getActiveOwnerUsers() {
+  const candidates = db.prepare(
+    `SELECT id, username, email, role, is_admin, staff_role, account_status
+       FROM users
+       WHERE account_status = 'active'`
+  ).all();
+  return candidates.filter((u) => resolveUserRole(u) === "owner");
+}
 function isProtectedAdminIdentity(row) {
   const emailLower = (row.email || "").trim().toLowerCase();
   if (emailLower && config.adminEmails.includes(emailLower)) {
@@ -3637,19 +3645,16 @@ function createBackendApp(options) {
         return;
       }
     }
-    if (target.id === req.authUser.id && nextRole !== currentTargetRole) {
-      if (currentTargetRole === "owner") {
-        const ownerCountRow = db.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'owner'").get();
-        if (ownerCountRow.count <= 1 && nextRole !== "owner") {
-          res.status(400).json({ error: "You cannot demote the sole Owner account." });
-          return;
-        }
-      }
-    }
     if (currentTargetRole === "owner" && nextRole !== "owner") {
-      const ownerCountRow = db.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'owner'").get();
-      if (ownerCountRow.count <= 1) {
-        res.status(400).json({ error: "At least one Owner account must remain." });
+      if (config.adminEmails.indexOf((target.email || "").toLowerCase()) === 0) {
+        res.status(403).json({ error: "The primary Owner configured by server policy cannot be demoted." });
+        return;
+      }
+      const remainingActiveOwners = getActiveOwnerUsers().filter((o) => o.id !== target.id).length;
+      if (remainingActiveOwners === 0) {
+        res.status(400).json({
+          error: target.id === req.authUser.id ? "You cannot demote the sole Owner account." : "At least one Owner account must remain."
+        });
         return;
       }
     }
@@ -3718,9 +3723,13 @@ function createBackendApp(options) {
       return;
     }
     if (nextStatus === "suspended" && targetRole === "owner") {
-      const ownerCountRow = db.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'owner'").get();
-      if (ownerCountRow.count <= 1) {
-        res.status(400).json({ error: "Cannot suspend the sole Owner account." });
+      if (config.adminEmails.indexOf((target.email || "").toLowerCase()) === 0) {
+        res.status(403).json({ error: "The primary Owner configured by server policy cannot be suspended." });
+        return;
+      }
+      const remainingActiveOwners = getActiveOwnerUsers().filter((o) => o.id !== target.id).length;
+      if (remainingActiveOwners === 0) {
+        res.status(400).json({ error: "Cannot suspend the sole active Owner account." });
         return;
       }
     }
