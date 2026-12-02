@@ -1,87 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Check, ExternalLink, Eye, Sliders, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, Eye, Sparkles, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/authContext';
 import {
-  BACKGROUND_PRESETS,
-  DEFAULT_AVATAR_IMAGE,
   HERO_BACKDROP_IMAGE,
 } from '../lib/constants';
-import { FeaturedProfile, ProfileConfig, ProfileEffect } from '../types/vexra';
-import { CustomButton, SocialLink } from '../types';
-import { ProfileRenderer } from '../components/ProfileRenderer';
+import { FeaturedProfile } from '../types/vexra';
 import { SiteNoticesBar } from '../components/SiteNoticesBar';
 
 interface Props {
   onNavigate: (path: string) => void;
 }
-
-const SHOWCASE_PROFILE_BASE: ProfileConfig = {
-  username: 'vexra',
-  emailVerified: true,
-  displayName: 'vexra',
-  bio: 'Obsidian biolink studio.\nCustom cursors, audio loops, and live telemetry.',
-  avatarUrl: DEFAULT_AVATAR_IMAGE,
-  backgroundUrl: BACKGROUND_PRESETS[0].url,
-  backgroundType: 'image',
-  backgroundBlur: 2,
-  backgroundOpacity: 62,
-  musicUrl: '',
-  musicTitle: 'Obsidian Signal',
-  musicArtist: 'vexra studio',
-  musicCoverUrl: '',
-  musicAutoplay: false,
-  musicVisible: false,
-  cursorPreset: 'ring',
-  cursorUrl: '',
-  cursorTrail: false,
-  fontFamily: 'Outfit',
-  accentColor: '#D879F5',
-  cardOpacity: 74,
-  cardBlur: 18,
-  cardRadius: 16,
-  cardBorderGlow: true,
-  layoutAlign: 'center',
-  profileEffect: 'starfield',
-  clickToEnter: false,
-  enterText: 'Click to enter',
-  showViews: true,
-  isPublished: true,
-  viewsCount: 1284,
-  updatedAt: new Date().toISOString(),
-};
-
-const SHOWCASE_SOCIALS: SocialLink[] = [
-  { id: 's1', platform: 'discord', url: 'https://discord.com', label: 'Discord', sortOrder: 0, enabled: true, clicksCount: 0 },
-  { id: 's2', platform: 'github', url: 'https://github.com', label: 'GitHub', sortOrder: 1, enabled: true, clicksCount: 0 },
-  { id: 's3', platform: 'x', url: 'https://x.com', label: 'X', sortOrder: 2, enabled: true, clicksCount: 0 },
-  { id: 's4', platform: 'spotify', url: 'https://open.spotify.com', label: 'Spotify', sortOrder: 3, enabled: true, clicksCount: 0 },
-];
-
-const SHOWCASE_BUTTONS: CustomButton[] = [
-  {
-    id: 'b1',
-    title: 'Claim Your Handle',
-    subtitle: 'vexra.wtf/username',
-    url: 'https://vexra.wtf',
-    icon: 'zap',
-    style: 'solid',
-    sortOrder: 0,
-    enabled: true,
-    clicksCount: 0,
-  },
-  {
-    id: 'b2',
-    title: 'Obsidian Theme Spec',
-    subtitle: 'Typography, glass & effects',
-    url: 'https://vexra.wtf',
-    icon: 'code',
-    style: 'glass',
-    sortOrder: 1,
-    enabled: true,
-    clicksCount: 0,
-  },
-];
 
 export function LandingPage({ onNavigate }: Props) {
   const { user } = useAuth();
@@ -94,9 +23,6 @@ export function LandingPage({ onNavigate }: Props) {
   const [featured, setFeatured] = useState<FeaturedProfile[]>([]);
   const [loadingFeatured, setLoadingFeatured] = useState(true);
 
-  const [demoEffect, setDemoEffect] = useState<ProfileEffect>('starfield');
-  const [demoFont, setDemoFont] = useState<string>('Outfit');
-  const [demoBgIdx, setDemoBgIdx] = useState<number>(0);
 
   useEffect(() => {
     api
@@ -134,13 +60,6 @@ export function LandingPage({ onNavigate }: Props) {
     }
   };
 
-  const liveDemoProfile: ProfileConfig = {
-    ...SHOWCASE_PROFILE_BASE,
-    profileEffect: demoEffect,
-    fontFamily: demoFont,
-    backgroundUrl: BACKGROUND_PRESETS[demoBgIdx]?.url || BACKGROUND_PRESETS[0].url,
-  };
-
   return (
     <div className="min-h-screen bg-[#080808] text-[#F8FAFC]">
       {/* 3-Zone Top Bar */}
@@ -157,9 +76,6 @@ export function LandingPage({ onNavigate }: Props) {
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#A1A7B3]">
             <a href="#features" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
               Features
-            </a>
-            <a href="#showcase" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
-              Interactive Preview
             </a>
             <a href="#directory" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
               Directory
@@ -274,112 +190,6 @@ export function LandingPage({ onNavigate }: Props) {
           </div>
         </div>
       </section>
-      {/* Interactive Profile Showcase */}
-      <section id="showcase" className="border-b border-white/[0.06] py-20">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
-            <div className="flex flex-col justify-between lg:col-span-5">
-              <div>
-                <div className="flex items-center gap-2 text-xs font-medium text-[#D879F5]">
-                  <Sliders className="h-3.5 w-3.5" />
-                  <span>Interactive Sandbox</span>
-                </div>
-                <h2 className="mt-3 font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                  Test live effects and typography before signing up
-                </h2>
-                <p className="mt-3 text-sm leading-relaxed text-[#A1A7B3]">
-                  Every element on your public page—from background blur and glass opacity to custom cursors and particle physics—updates live in the editor.
-                </p>
-
-                <div className="mt-8 space-y-5">
-                  <div>
-                    <div className="text-xs font-medium text-[#C4C9D4]">Atmospheric Effect</div>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {(['starfield', 'rain', 'embers', 'snow', 'scanlines', 'none'] as ProfileEffect[]).map((ef) => (
-                        <button
-                          key={ef}
-                          type="button"
-                          onClick={() => setDemoEffect(ef)}
-                          className={`rounded-lg border px-3 py-1.5 text-xs font-medium capitalize transition-colors cursor-pointer ${
-                            demoEffect === ef
-                              ? 'border-[#D879F5] bg-[#D879F5]/15 text-white'
-                              : 'border-white/10 bg-[#0F1116] text-[#9EA6B5] hover:text-white'
-                          }`}
-                        >
-                          {ef}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-xs font-medium text-[#C4C9D4]">Typography</div>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {['Outfit', 'Syne', 'JetBrains Mono', 'Cormorant Garamond'].map((f) => (
-                        <button
-                          key={f}
-                          type="button"
-                          onClick={() => setDemoFont(f)}
-                          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                            demoFont === f
-                              ? 'border-[#D879F5] bg-[#D879F5]/15 text-white'
-                              : 'border-white/10 bg-[#0F1116] text-[#9EA6B5] hover:text-white'
-                          }`}
-                        >
-                          {f}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-xs font-medium text-[#C4C9D4]">Backdrop Preset</div>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {BACKGROUND_PRESETS.slice(0, 3).map((bg, idx) => (
-                        <button
-                          key={bg.id}
-                          type="button"
-                          onClick={() => setDemoBgIdx(idx)}
-                          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                            demoBgIdx === idx
-                              ? 'border-[#D879F5] bg-[#D879F5]/15 text-white'
-                              : 'border-white/10 bg-[#0F1116] text-[#9EA6B5] hover:text-white'
-                          }`}
-                        >
-                          {bg.name}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-8 pt-6 border-t border-white/[0.06]">
-                <button
-                  type="button"
-                  onClick={() => onNavigate(user ? '/dashboard' : '/register')}
-                  className="inline-flex items-center gap-2 text-sm font-medium text-[#D879F5] hover:text-[#4CA5FF] cursor-pointer"
-                >
-                  <span>{user ? 'Customize your live profile' : 'Create your account'}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0B0C10]">
-              <ProfileRenderer
-                profile={liveDemoProfile}
-                socialLinks={SHOWCASE_SOCIALS}
-                customButtons={SHOWCASE_BUTTONS}
-                isPreview
-                onSocialClick={() => {}}
-                onButtonClick={() => onNavigate(user ? '/dashboard' : '/register')}
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Capabilities Bento */}
       <section id="features" className="border-b border-white/[0.06] py-20">
         <div className="mx-auto max-w-6xl px-6">
