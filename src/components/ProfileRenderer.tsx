@@ -276,7 +276,8 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                 )}
               </div>
 
-              <div className="min-w-0 max-w-full flex-1">
+              <div className="min-w-0 flex-1 space-y-3">
+              <div className="min-w-0 max-w-full">
                 <div
                   className={`flex items-center gap-1.5 ${
                     isCentered ? 'justify-center' : 'justify-start'
@@ -438,6 +439,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                   )}
                 </div>
               )}
+              </div>
             </div>
 
             {/* Social Media Row */}
