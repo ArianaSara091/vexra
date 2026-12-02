@@ -36,7 +36,7 @@ const SHOWCASE_PROFILE_BASE: ProfileConfig = {
   cursorUrl: '',
   cursorTrail: false,
   fontFamily: 'Outfit',
-  accentColor: '#168BFF',
+  accentColor: '#D879F5',
   cardOpacity: 74,
   cardBlur: 18,
   cardRadius: 16,
@@ -144,7 +144,7 @@ export function LandingPage({ onNavigate }: Props) {
   return (
     <div className="min-h-screen bg-[#080808] text-[#F8FAFC]">
       {/* 3-Zone Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#080808]/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#050407]/80 backdrop-blur-2xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-6 py-4">
           <button
             type="button"
@@ -187,7 +187,7 @@ export function LandingPage({ onNavigate }: Props) {
             <button
               type="button"
               onClick={() => onNavigate(user ? '/dashboard' : '/register')}
-              className="rounded-lg bg-[#168BFF] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#2A96FF] whitespace-nowrap shrink-0 cursor-pointer"
+              className="rounded-lg bg-[#D879F5] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#E879F9] whitespace-nowrap shrink-0 cursor-pointer"
             >
               {user ? 'Open Dashboard' : 'Claim Handle'}
             </button>
@@ -200,20 +200,22 @@ export function LandingPage({ onNavigate }: Props) {
       {/* Hero Section */}
       <section className="relative isolate overflow-hidden border-b border-white/[0.06]">
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-          <div className="absolute -top-40 left-1/2 h-[34rem] w-[54rem] -translate-x-1/2 rounded-full bg-[#2878ff]/[0.13] blur-[120px]" />
+          <div className="absolute -top-40 left-1/2 h-[34rem] w-[54rem] -translate-x-1/2 rounded-full bg-[#A855F7]/[0.13] blur-[120px]" />
           <div className="absolute -bottom-56 right-[-8rem] h-[28rem] w-[28rem] rounded-full bg-violet-500/[0.10] blur-[110px]" />
           <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.12)_1px,transparent_1px)] [background-size:34px_34px] opacity-[0.12]" />
+          <div className="absolute inset-x-0 top-0 h-[34rem] opacity-40" style={{ backgroundImage: "linear-gradient(rgba(216,121,245,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(216,121,245,.13) 1px, transparent 1px)", backgroundSize: "52px 52px", maskImage: "linear-gradient(to bottom, black, transparent)" }} />
+          <div className="absolute left-1/2 top-0 h-72 w-px -translate-x-1/2 bg-gradient-to-b from-fuchsia-200/80 via-fuchsia-400/20 to-transparent shadow-[0_0_50px_18px_rgba(216,121,245,.25)]" />
           <div className="absolute inset-0 bg-gradient-to-b from-[#080808]/15 via-[#080808]/55 to-[#080808]" />
         </div>
         <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-6 pb-24 pt-20 sm:pt-28 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:pb-32 lg:pt-28">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#168BFF]/25 bg-[#168BFF]/[0.08] px-3.5 py-1.5 text-[11px] font-medium tracking-wide text-[#9BCBFF] shadow-[0_0_35px_rgba(22,139,255,0.08)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#56A9FF] shadow-[0_0_10px_#56A9FF]" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#D879F5]/25 bg-[#D879F5]/[0.08] px-3.5 py-1.5 text-[11px] font-medium tracking-wide text-[#F0ABFC] shadow-[0_0_35px_rgba(216,121,245,0.08)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#E879F9] shadow-[0_0_10px_#E879F9]" />
               YOUR SPACE ON THE INTERNET
             </div>
             <h1 className="mt-7 max-w-[13ch] font-display text-5xl font-semibold leading-[1.02] tracking-[-0.055em] text-white sm:text-6xl lg:text-[4.65rem]">
               Make your
-              <span className="block bg-gradient-to-r from-white via-[#B8D9FF] to-[#6BAEFF] bg-clip-text text-transparent">
+              <span className="block bg-gradient-to-r from-white via-[#F5D0FE] to-[#F0ABFC] bg-clip-text text-transparent">
                 presence
               </span>
               unforgettable.
@@ -238,7 +240,7 @@ export function LandingPage({ onNavigate }: Props) {
                   {!availability.checking && availability.available === true && <Check className="h-4 w-4 shrink-0 text-emerald-400" />}
                   {!availability.checking && availability.available === false && <X className="h-4 w-4 shrink-0 text-rose-400" />}
                 </div>
-                <button type="submit" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#080B12] transition-all hover:bg-[#DCEBFF] hover:shadow-[0_0_28px_rgba(150,198,255,0.22)] cursor-pointer">
+                <button type="submit" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#080B12] transition-all hover:bg-[#DCEBFF] hover:shadow-[0_0_28px_rgba(232,121,249,0.22)] cursor-pointer">
                   {user ? 'Create another profile' : 'Claim your username'}
                   <ArrowRight className="h-4 w-4" />
                 </button>
@@ -247,24 +249,24 @@ export function LandingPage({ onNavigate }: Props) {
               {availability.available && <p className="mt-2 px-2 text-xs text-emerald-400">vexra.wtf/{handleInput} is available.</p>}
             </form>
             <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#7D8596]">
-              <span className="inline-flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#6BAEFF]" /> Your identity, your design</span>
-              <span className="inline-flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#6BAEFF]" /> Made for every screen</span>
+              <span className="inline-flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#F0ABFC]" /> Your identity, your design</span>
+              <span className="inline-flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#F0ABFC]" /> Made for every screen</span>
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-[34rem] lg:justify-self-end">
-            <div className="pointer-events-none absolute -inset-8 rounded-[3rem] bg-gradient-to-br from-[#168BFF]/20 via-violet-500/10 to-transparent blur-3xl" />
+            <div className="pointer-events-none absolute -inset-8 rounded-[3rem] bg-gradient-to-br from-[#D879F5]/20 via-violet-500/10 to-transparent blur-3xl" />
             <div className="relative overflow-hidden rounded-[2rem] border border-white/[0.12] bg-[#11141D]/80 p-3 shadow-[0_35px_100px_rgba(0,0,0,0.6)] backdrop-blur-2xl sm:p-4">
               <div className="flex items-center justify-between border-b border-white/[0.07] px-2 pb-3">
                 <div className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#5B9FFF]" /><span className="text-[11px] font-medium tracking-wide text-[#A1A7B3]">VEXRA / PROFILE PREVIEW</span></div>
                 <span className="rounded-full border border-emerald-400/20 bg-emerald-400/[0.08] px-2.5 py-1 text-[10px] text-emerald-300">LIVE DESIGN</span>
               </div>
               <div className="relative mt-3 overflow-hidden rounded-[1.5rem] border border-white/[0.08] bg-[#080B12] p-5 sm:p-7">
-                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(35,120,255,0.22),transparent_65%)]" />
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(168,85,247,0.22),transparent_65%)]" />
                 <div className="relative flex flex-col items-center text-center">
-                  <div className="rounded-full bg-gradient-to-br from-[#5AA8FF] to-violet-500 p-[2px] shadow-[0_0_36px_rgba(60,130,255,0.25)]">
+                  <div className="rounded-full bg-gradient-to-br from-[#5AA8FF] to-violet-500 p-[2px] shadow-[0_0_36px_rgba(216,121,245,0.25)]">
                     <img src={DEFAULT_AVATAR_IMAGE} alt="Vexra profile preview" className="h-24 w-24 rounded-full border-4 border-[#0A0D14] object-cover sm:h-28 sm:w-28" />
                   </div>
-                  <div className="mt-4 flex items-center gap-2"><span className="text-xl font-semibold tracking-tight text-white">Your name</span><span className="rounded-full border border-[#168BFF]/30 bg-[#168BFF]/10 px-2 py-0.5 text-[9px] font-medium text-[#8FC5FF]">CREATOR</span></div>
+                  <div className="mt-4 flex items-center gap-2"><span className="text-xl font-semibold tracking-tight text-white">Your name</span><span className="rounded-full border border-[#D879F5]/30 bg-[#D879F5]/10 px-2 py-0.5 text-[9px] font-medium text-[#8FC5FF]">CREATOR</span></div>
                   <p className="mt-2 max-w-[24rem] text-xs leading-6 text-[#8E98AA]">A little corner of the internet that feels like you.</p>
                   <div className="mt-5 flex flex-wrap justify-center gap-2">
                     {['Socials','Projects','Music'].map((item) => <span key={item} className="rounded-full border border-white/[0.09] bg-white/[0.035] px-3 py-1.5 text-[10px] text-[#C2CAD8]">{item}</span>)}
@@ -287,7 +289,7 @@ export function LandingPage({ onNavigate }: Props) {
           <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
             <div className="flex flex-col justify-between lg:col-span-5">
               <div>
-                <div className="flex items-center gap-2 text-xs font-medium text-[#168BFF]">
+                <div className="flex items-center gap-2 text-xs font-medium text-[#D879F5]">
                   <Sliders className="h-3.5 w-3.5" />
                   <span>Interactive Sandbox</span>
                 </div>
@@ -309,7 +311,7 @@ export function LandingPage({ onNavigate }: Props) {
                           onClick={() => setDemoEffect(ef)}
                           className={`rounded-lg border px-3 py-1.5 text-xs font-medium capitalize transition-colors cursor-pointer ${
                             demoEffect === ef
-                              ? 'border-[#168BFF] bg-[#168BFF]/15 text-white'
+                              ? 'border-[#D879F5] bg-[#D879F5]/15 text-white'
                               : 'border-white/10 bg-[#0F1116] text-[#9EA6B5] hover:text-white'
                           }`}
                         >
@@ -329,7 +331,7 @@ export function LandingPage({ onNavigate }: Props) {
                           onClick={() => setDemoFont(f)}
                           className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                             demoFont === f
-                              ? 'border-[#168BFF] bg-[#168BFF]/15 text-white'
+                              ? 'border-[#D879F5] bg-[#D879F5]/15 text-white'
                               : 'border-white/10 bg-[#0F1116] text-[#9EA6B5] hover:text-white'
                           }`}
                         >
@@ -349,7 +351,7 @@ export function LandingPage({ onNavigate }: Props) {
                           onClick={() => setDemoBgIdx(idx)}
                           className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                             demoBgIdx === idx
-                              ? 'border-[#168BFF] bg-[#168BFF]/15 text-white'
+                              ? 'border-[#D879F5] bg-[#D879F5]/15 text-white'
                               : 'border-white/10 bg-[#0F1116] text-[#9EA6B5] hover:text-white'
                           }`}
                         >
@@ -365,7 +367,7 @@ export function LandingPage({ onNavigate }: Props) {
                 <button
                   type="button"
                   onClick={() => onNavigate(user ? '/dashboard' : '/register')}
-                  className="inline-flex items-center gap-2 text-sm font-medium text-[#168BFF] hover:text-[#4CA5FF] cursor-pointer"
+                  className="inline-flex items-center gap-2 text-sm font-medium text-[#D879F5] hover:text-[#4CA5FF] cursor-pointer"
                 >
                   <span>{user ? 'Customize your live profile' : 'Create your account'}</span>
                   <ArrowRight className="h-4 w-4" />
@@ -398,7 +400,7 @@ export function LandingPage({ onNavigate }: Props) {
 
           <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="md:col-span-2 rounded-xl border border-white/[0.08] bg-[#0F1116] p-6">
-              <div className="text-xs font-medium text-[#168BFF]">01. Real-Time Studio Editor</div>
+              <div className="text-xs font-medium text-[#D879F5]">01. Real-Time Studio Editor</div>
               <h3 className="mt-2 text-lg font-semibold text-white">Desktop & Mobile Live Preview</h3>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#A1A7B3]">
                 Adjust card glass opacity, backdrop blur, border radius, accent color, and layout alignment with instant live preview before publishing to vexra.wtf/username.
@@ -406,7 +408,7 @@ export function LandingPage({ onNavigate }: Props) {
             </div>
 
             <div className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-6">
-              <div className="text-xs font-medium text-[#168BFF]">02. Audio & Video</div>
+              <div className="text-xs font-medium text-[#D879F5]">02. Audio & Video</div>
               <h3 className="mt-2 text-lg font-semibold text-white">Embedded Media Engine</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#A1A7B3]">
                 Upload MP3 audio tracks with cover artwork, optional click-to-enter reveal screens, and MP4/WebM background loops.
@@ -414,7 +416,7 @@ export function LandingPage({ onNavigate }: Props) {
             </div>
 
             <div className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-6">
-              <div className="text-xs font-medium text-[#168BFF]">03. Pointer & Particles</div>
+              <div className="text-xs font-medium text-[#D879F5]">03. Pointer & Particles</div>
               <h3 className="mt-2 text-lg font-semibold text-white">Custom Cursors & Effects</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#A1A7B3]">
                 Choose precision reticle cursors or upload your own PNG/CUR cursor, paired with starfield, rain, snowfall, embers, or scanlines.
@@ -422,7 +424,7 @@ export function LandingPage({ onNavigate }: Props) {
             </div>
 
             <div className="md:col-span-2 rounded-xl border border-white/[0.08] bg-[#0F1116] p-6">
-              <div className="text-xs font-medium text-[#168BFF]">04. Real Traffic Telemetry</div>
+              <div className="text-xs font-medium text-[#D879F5]">04. Real Traffic Telemetry</div>
               <h3 className="mt-2 text-lg font-semibold text-white">Verified Views, Clicks & Referrers</h3>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#A1A7B3]">
                 Track every visit, outbound link click, device category, and referrer domain in real time—backed by persistent SQLite storage and zero simulated metrics.
@@ -447,7 +449,7 @@ export function LandingPage({ onNavigate }: Props) {
             <button
               type="button"
               onClick={() => onNavigate(user ? '/dashboard' : '/register')}
-              className="text-xs font-medium text-[#168BFF] hover:text-[#4CA5FF] cursor-pointer"
+              className="text-xs font-medium text-[#D879F5] hover:text-[#4CA5FF] cursor-pointer"
             >
               {user ? 'Edit your profile →' : 'Create yours →'}
             </button>
@@ -463,7 +465,7 @@ export function LandingPage({ onNavigate }: Props) {
             <div className="mt-8 flex flex-col items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#0F1116] p-8 text-center sm:flex-row sm:text-left">
               <div>
                 <div className="flex items-center justify-center gap-2 text-sm font-medium text-white sm:justify-start">
-                  <Sparkles className="h-4 w-4 text-[#168BFF]" />
+                  <Sparkles className="h-4 w-4 text-[#D879F5]" />
                   <span>Be the first profile in the directory</span>
                 </div>
                 <p className="mt-1 text-xs text-[#9EA6B5]">
@@ -473,7 +475,7 @@ export function LandingPage({ onNavigate }: Props) {
               <button
                 type="button"
                 onClick={() => onNavigate('/register')}
-                className="rounded-lg bg-[#168BFF] px-4 py-2 text-xs font-medium text-white hover:bg-[#2A96FF] whitespace-nowrap cursor-pointer"
+                className="rounded-lg bg-[#D879F5] px-4 py-2 text-xs font-medium text-white hover:bg-[#E879F9] whitespace-nowrap cursor-pointer"
               >
                 Register Account
               </button>
@@ -485,7 +487,7 @@ export function LandingPage({ onNavigate }: Props) {
                   key={item.username}
                   type="button"
                   onClick={() => onNavigate(`/${item.username}`)}
-                  className="group flex items-start gap-3.5 rounded-xl border border-white/[0.08] bg-[#0F1116] p-4 text-left transition-colors hover:border-[#168BFF]/60 cursor-pointer"
+                  className="group flex items-start gap-3.5 rounded-xl border border-white/[0.08] bg-[#0F1116] p-4 text-left transition-colors hover:border-[#D879F5]/60 cursor-pointer"
                 >
                   <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-white/15 bg-[#151821]">
                     {item.avatarUrl ? (
@@ -503,7 +505,7 @@ export function LandingPage({ onNavigate }: Props) {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-semibold text-white group-hover:text-[#168BFF]">
+                      <span className="truncate text-sm font-semibold text-white group-hover:text-[#D879F5]">
                         {item.displayName || item.username}
                       </span>
                       <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#7D8596] group-hover:text-white" />
