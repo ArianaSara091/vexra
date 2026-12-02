@@ -129,8 +129,13 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-[#080808] px-6 py-8 text-[#F8FAFC]">
-      <div className="mx-auto flex w-full max-w-md items-center justify-between">
+    <div className="relative flex min-h-screen flex-col justify-between overflow-hidden bg-[#050407] px-6 py-8 text-[#F8FAFC]">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "linear-gradient(rgba(216,121,245,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(216,121,245,.10) 1px, transparent 1px)", backgroundSize: "48px 48px", maskImage: "linear-gradient(to bottom, black, transparent 80%)" }} />
+        <div className="absolute left-1/2 top-0 h-72 w-px -translate-x-1/2 bg-gradient-to-b from-fuchsia-100/80 via-fuchsia-400/20 to-transparent shadow-[0_0_55px_20px_rgba(216,121,245,.2)]" />
+        <div className="absolute left-1/2 top-20 h-80 w-80 -translate-x-1/2 rounded-full bg-fuchsia-500/10 blur-[100px]" />
+      </div>
+      <div className="relative z-10 mx-auto flex w-full max-w-md items-center justify-between">
         <button
           type="button"
           onClick={() => onNavigate('/')}
@@ -142,7 +147,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
         <span className="font-display text-sm font-bold text-white">vexra.wtf</span>
       </div>
 
-      <div className="mx-auto my-12 w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#0F1116] p-7">
+      <div className="relative z-10 mx-auto my-12 w-full max-w-md rounded-[2rem] border border-fuchsia-200/15 bg-[#100B16]/85 p-7 shadow-[0_30px_100px_rgba(0,0,0,.6),0_0_50px_rgba(216,121,245,.08)] backdrop-blur-2xl">
         {mode === 'login' && (
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
@@ -158,7 +163,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 placeholder="handle or you@domain.com"
-                className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#080808] px-3.5 py-2.5 text-sm text-white placeholder-[#5B6374] focus:border-[#168BFF] focus:outline-none"
+                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-[#08060B] px-3.5 py-2.5 text-sm text-white placeholder-[#5B6374] focus:border-[#D879F5] focus:outline-none"
               />
             </div>
 
@@ -168,7 +173,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
                 <button
                   type="button"
                   onClick={() => onNavigate('/forgot-password')}
-                  className="text-xs text-[#168BFF] hover:text-[#4CA5FF] cursor-pointer"
+                  className="text-xs text-[#D879F5] hover:text-[#4CA5FF] cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -178,7 +183,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#080808] px-3.5 py-2.5 text-sm text-white focus:border-[#168BFF] focus:outline-none"
+                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-[#08060B] px-3.5 py-2.5 text-sm text-white focus:border-[#D879F5] focus:outline-none"
               />
             </div>
 
@@ -187,7 +192,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-[#168BFF] py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#2A96FF] disabled:opacity-60 cursor-pointer"
+              className="w-full rounded-full bg-gradient-to-r from-[#D879F5] to-[#A855F7] py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#E879F9] disabled:opacity-60 cursor-pointer"
             >
               {submitting ? 'Signing in...' : 'Sign In'}
             </button>
@@ -197,7 +202,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('/register')}
-                className="font-medium text-white hover:text-[#168BFF] cursor-pointer"
+                className="font-medium text-white hover:text-[#D879F5] cursor-pointer"
               >
                 Create account
               </button>
@@ -216,7 +221,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
 
             <div>
               <label className="block text-xs font-medium text-[#C4C9D4]">Username</label>
-              <div className="mt-1.5 flex items-center rounded-lg border border-white/12 bg-[#080808] px-3.5 focus-within:border-[#168BFF]">
+              <div className="mt-1.5 flex items-center rounded-2xl border border-white/10 bg-[#08060B] px-3.5 focus-within:border-[#D879F5]">
                 <span className="font-mono-tabular text-xs text-[#7D8596]">vexra.wtf/</span>
                 <input
                   type="text"
@@ -243,7 +248,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@domain.com"
-                className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#080808] px-3.5 py-2.5 text-sm text-white placeholder-[#5B6374] focus:border-[#168BFF] focus:outline-none"
+                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-[#08060B] px-3.5 py-2.5 text-sm text-white placeholder-[#5B6374] focus:border-[#D879F5] focus:outline-none"
               />
             </div>
 
@@ -256,7 +261,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 8 characters"
-                className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#080808] px-3.5 py-2.5 text-sm text-white placeholder-[#5B6374] focus:border-[#168BFF] focus:outline-none"
+                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-[#08060B] px-3.5 py-2.5 text-sm text-white placeholder-[#5B6374] focus:border-[#D879F5] focus:outline-none"
               />
             </div>
 
@@ -265,7 +270,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-[#168BFF] py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#2A96FF] disabled:opacity-60 cursor-pointer"
+              className="w-full rounded-full bg-gradient-to-r from-[#D879F5] to-[#A855F7] py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#E879F9] disabled:opacity-60 cursor-pointer"
             >
               {submitting ? 'Creating account...' : 'Create Account'}
             </button>
@@ -275,7 +280,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('/login')}
-                className="font-medium text-white hover:text-[#168BFF] cursor-pointer"
+                className="font-medium text-white hover:text-[#D879F5] cursor-pointer"
               >
                 Sign in
               </button>
@@ -295,7 +300,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
                 <button
                   type="button"
                   onClick={() => onNavigate('/dashboard')}
-                  className="mt-2 w-full rounded-lg bg-[#168BFF] py-2.5 text-sm font-medium text-white hover:bg-[#2A96FF] cursor-pointer"
+                  className="mt-2 w-full rounded-full bg-gradient-to-r from-[#D879F5] to-[#A855F7] py-2.5 text-sm font-medium text-white hover:bg-[#E879F9] cursor-pointer"
                 >
                   Continue to Dashboard
                 </button>
@@ -334,7 +339,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@domain.com"
-                className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#080808] px-3.5 py-2.5 text-sm text-white focus:border-[#168BFF] focus:outline-none"
+                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-[#08060B] px-3.5 py-2.5 text-sm text-white focus:border-[#D879F5] focus:outline-none"
               />
             </div>
 
@@ -344,7 +349,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-[#168BFF] py-2.5 text-sm font-medium text-white hover:bg-[#2A96FF] disabled:opacity-60 cursor-pointer"
+              className="w-full rounded-full bg-gradient-to-r from-[#D879F5] to-[#A855F7] py-2.5 text-sm font-medium text-white hover:bg-[#E879F9] disabled:opacity-60 cursor-pointer"
             >
               {submitting ? 'Sending...' : 'Send Reset Link'}
             </button>
@@ -353,7 +358,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('/login')}
-                className="font-medium text-white hover:text-[#168BFF] cursor-pointer"
+                className="font-medium text-white hover:text-[#D879F5] cursor-pointer"
               >
                 Return to Sign In
               </button>
@@ -377,7 +382,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Minimum 8 characters"
-                className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#080808] px-3.5 py-2.5 text-sm text-white focus:border-[#168BFF] focus:outline-none"
+                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-[#08060B] px-3.5 py-2.5 text-sm text-white focus:border-[#D879F5] focus:outline-none"
               />
             </div>
 
@@ -388,7 +393,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('/login')}
-                className="w-full rounded-lg bg-[#168BFF] py-2.5 text-sm font-medium text-white hover:bg-[#2A96FF] cursor-pointer"
+                className="w-full rounded-full bg-gradient-to-r from-[#D879F5] to-[#A855F7] py-2.5 text-sm font-medium text-white hover:bg-[#E879F9] cursor-pointer"
               >
                 Sign In with New Password
               </button>
@@ -396,7 +401,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
               <button
                 type="submit"
                 disabled={submitting || !queryToken}
-                className="w-full rounded-lg bg-[#168BFF] py-2.5 text-sm font-medium text-white hover:bg-[#2A96FF] disabled:opacity-60 cursor-pointer"
+                className="w-full rounded-full bg-gradient-to-r from-[#D879F5] to-[#A855F7] py-2.5 text-sm font-medium text-white hover:bg-[#E879F9] disabled:opacity-60 cursor-pointer"
               >
                 {submitting ? 'Updating...' : 'Update Password'}
               </button>
@@ -405,7 +410,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
         )}
       </div>
 
-      <div className="text-center text-xs text-[#6E7685]">vexra.wtf</div>
+      <div className="relative z-10 text-center text-xs text-[#8F829B]">vexra.wtf</div>
     </div>
   );
 }
