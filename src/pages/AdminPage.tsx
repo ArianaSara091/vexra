@@ -59,7 +59,13 @@ const ADMIN_TABS = [
 ] as const;
 
 // TEMPORARY DIAGNOSTIC TAB (Owner-only) - SAFE TO REMOVE AFTER INVESTIGATION
-const OWNER_BADGE_TAB = {\n  id: 'badge-management',\n  label: 'Badge Management',\n  icon: ShieldCheck,\n} as const;\n\nconst OWNER_DIAGNOSTIC_TAB = {
+const OWNER_BADGE_TAB = {
+  id: 'badge-management',
+  label: 'Badge Management',
+  icon: ShieldCheck,
+} as const;
+
+const OWNER_DIAGNOSTIC_TAB = {
   id: 'investigation',
   label: 'Premium Investigation',
   icon: ShieldAlert,
