@@ -13,6 +13,9 @@ import {
   Music,
   Palette,
   Save,
+  Search,
+  Menu,
+  X,
   Settings,
   Shield,
   Smartphone,
@@ -110,6 +113,9 @@ export function DashboardPage({ onNavigate }: Props) {
   const [dirty, setDirty] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [navSearchOpen, setNavSearchOpen] = useState(false);
+  const [navSearch, setNavSearch] = useState('');
 
   const loadDashboard = useCallback(async (silent = false) => {
     if (!silent) {
@@ -146,6 +152,12 @@ export function DashboardPage({ onNavigate }: Props) {
   }, [loadDashboard]);
 
   const visibleTabs = useMemo(() => [...TABS], []);
+  const filteredNavGroups = useMemo(() => NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) =>
+      `${group.label} ${item.label}`.toLowerCase().includes(navSearch.trim().toLowerCase())
+    ),
+  })).filter((group) => group.items.length > 0), [navSearch]);
 
   const handleProfilePatch = (patch: Partial<ProfileConfig>) => {
     setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -195,8 +207,22 @@ export function DashboardPage({ onNavigate }: Props) {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#080808] text-[#F8FAFC] lg:flex-row">
+      {/* Mobile navigation controls */}
+      <div className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.06] bg-[#0B0C10]/95 px-4 py-3 backdrop-blur lg:hidden">
+        <button type="button" onClick={() => setMobileNavOpen(true)} aria-label="Open dashboard categories" className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.06] bg-white/[0.035] text-white">
+          <Menu className="h-6 w-6" />
+        </button>
+        <span className="text-sm font-semibold tracking-tight text-white">vexra.wtf</span>
+        <button type="button" onClick={() => { setNavSearchOpen((open) => !open); setMobileNavOpen(true); }} aria-label="Search dashboard sections" className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.06] bg-white/[0.035] text-white">
+          <Search className="h-6 w-6" />
+        </button>
+      </div>
+
+      {/* Mobile backdrop */}
+      {mobileNavOpen && <button type="button" aria-label="Close dashboard menu" onClick={() => setMobileNavOpen(false)} className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden" />}
+
       {/* Sidebar */}
-      <aside className="w-full min-w-0 shrink-0 border-b border-white/[0.06] bg-[#0B0C10] lg:w-64 lg:border-b-0 lg:border-r">
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-[min(84vw,320px)] min-w-0 shrink-0 flex-col overflow-y-auto border-r border-white/[0.06] bg-[#0B0C10] transition-transform duration-200 lg:sticky lg:top-0 lg:z-20 lg:h-screen lg:w-64 lg:translate-x-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
           <button
             type="button"
@@ -205,16 +231,27 @@ export function DashboardPage({ onNavigate }: Props) {
           >
             vexra.wtf
           </button>
-          <span className="font-mono-tabular text-xs text-[#7D8596] truncate max-w-[120px]">
-            @{user.username}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono-tabular text-xs text-[#7D8596] truncate max-w-[120px]">@{user.username}</span>
+            <button type="button" onClick={() => setMobileNavOpen(false)} aria-label="Close categories" className="rounded-lg p-2 text-[#929BAD] hover:bg-white/[0.06] lg:hidden"><X className="h-5 w-5" /></button>
+          </div>
         </div>
+
+        {navSearchOpen && (
+          <div className="px-3 pt-3">
+            <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#08090D] px-3">
+              <Search className="h-4 w-4 shrink-0 text-[#748096]" />
+              <input autoFocus value={navSearch} onChange={(e) => setNavSearch(e.target.value)} placeholder="Search categories..." className="w-full bg-transparent py-3 text-sm text-white outline-none placeholder:text-[#667085]" />
+              {navSearch && <button type="button" onClick={() => setNavSearch('')} className="text-xs text-[#929BAD]">Clear</button>}
+            </div>
+          </div>
+        )}
 
         <nav
           aria-label="Dashboard navigation"
           className="flex w-full max-w-full flex-col items-stretch gap-4 overflow-visible p-3 lg:gap-5 lg:px-3 lg:py-5"
         >
-          {NAV_GROUPS.map((group) => (
+          {filteredNavGroups.map((group) => (
             <section key={group.label} className="min-w-0">
               <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397]">
                 {group.label}
@@ -228,7 +265,7 @@ export function DashboardPage({ onNavigate }: Props) {
                       key={tab.id}
                       type="button"
                       data-tab-id={tab.id}
-                      onClick={() => setActiveTab(tab.id)}
+                      onClick={() => { setActiveTab(tab.id); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
                       aria-current={active ? 'page' : undefined}
                       className={`group flex shrink-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:w-full lg:gap-3 ${
                         active
@@ -255,7 +292,7 @@ export function DashboardPage({ onNavigate }: Props) {
               <button
                 type="button"
                 data-nav-admin="true"
-                onClick={() => onNavigate('/admin')}
+                onClick={() => { setMobileNavOpen(false); onNavigate('/admin'); }}
                 className="flex shrink-0 items-center gap-2.5 rounded-xl border border-[#168BFF]/20 bg-[#168BFF]/[0.07] px-3 py-2.5 text-xs font-medium text-[#C9DFFF] whitespace-nowrap transition-colors hover:bg-[#168BFF]/[0.14] hover:text-white cursor-pointer lg:w-full lg:gap-3"
               >
                 <Shield className="h-4 w-4 shrink-0 text-[#65B0FF]" />
