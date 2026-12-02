@@ -237,6 +237,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
             mobileFrame ? 'max-w-[420px]' : 'max-w-[760px]'
           }`}
           style={{
+            transform: 'translateY(-7dvh)',
             backgroundColor: `rgba(12, 14, 19, ${cardBgAlpha})`,
             backdropFilter: `blur(${profile.cardBlur}px)`,
             WebkitBackdropFilter: `blur(${profile.cardBlur}px)`,
