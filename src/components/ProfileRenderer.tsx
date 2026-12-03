@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  BadgeCheck,
   Eye,
   Music2,
   Pause,
@@ -288,7 +287,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                   <h1 className="min-w-0 truncate text-2xl sm:text-3xl font-semibold tracking-tight" style={{ color: accent }}>
                     {profile.displayName || profile.username}
                   </h1>
-                  {profile.emailVerified && <span title="Verified account" className="shrink-0" style={{ color: accent }}><BadgeCheck className="h-4 w-4" /></span>}
+
                   {badges.length > 0 && (
                     <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-black/35 px-2 py-1 shadow-inner backdrop-blur-md">
                       {badges.map((badge) => {
