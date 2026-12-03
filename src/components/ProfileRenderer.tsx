@@ -15,7 +15,7 @@ import { isSafeDisplayUrl } from '../lib/constants';
 import { resolveMediaUrl } from '../lib/api';
 import { ProfileEffectsCanvas } from './ProfileEffectsCanvas';
 import { CustomCursorLayer } from './CustomCursorLayer';
-import { CustomButtonIcon } from './SocialIcons';
+import { CustomButtonIcon, SocialPlatformIcon } from './SocialIcons';
 import { BadgeIcon } from './BadgeIcon';
 
 interface ProfileRendererProps {
@@ -120,6 +120,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
     }
   };
 
+  const enabledSocials = socialLinks.filter((l) => l.enabled && isSafeDisplayUrl(l.url));
   const enabledButtons = customButtons.filter((b) => b.enabled && isSafeDisplayUrl(b.url));
 
   const accent = /^#[0-9a-fA-F]{6}$/.test(profile.accentColor) ? profile.accentColor : '#168BFF';
@@ -355,6 +356,30 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
               </div>
             </div>
+
+            {/* Social Media Links */}
+            {enabledSocials.length > 0 && (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {enabledSocials.map((link) => (
+                  <a
+                    key={link.id}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={link.label || link.platform}
+                    aria-label={link.label || link.platform}
+                    onClick={(e) => {
+                      if (isPreview) e.preventDefault();
+                      onSocialClick?.(link);
+                    }}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/30 text-[#E5E7EB] shadow-sm backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2"
+                    style={{ ['--tw-ring-color' as string]: accent }}
+                  >
+                    <SocialPlatformIcon platform={link.platform} className="h-4 w-4" />
+                  </a>
+                ))}
+              </div>
+            )}
 
             {/* Custom Action Buttons */}
             {enabledButtons.length > 0 && (
