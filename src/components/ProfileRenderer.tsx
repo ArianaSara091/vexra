@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  BadgeCheck,
   Eye,
   Music2,
   Pause,
@@ -234,7 +233,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       >
         <div
           className={`w-full transition-all duration-300 ${
-            mobileFrame ? 'max-w-[360px]' : 'max-w-[620px]'
+            mobileFrame ? 'max-w-[360px]' : 'max-w-[680px]'
           }`}
           style={{
             transform: 'translateY(-7dvh)',
@@ -288,19 +287,35 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                   <h1 className="min-w-0 truncate text-2xl sm:text-3xl font-semibold tracking-tight" style={{ color: accent }}>
                     {profile.displayName || profile.username}
                   </h1>
-                  {profile.emailVerified && <span title="Verified account" className="shrink-0" style={{ color: accent }}><BadgeCheck className="h-4 w-4" /></span>}
-                  {badges.length > 0 && <div className="flex shrink-0 flex-wrap items-center gap-1">
-                    {badges.map((badge) => {
-                      const badgeColor = /^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent;
-                      const isSelected = selectedBadge?.id === badge.id;
-                      return <span key={badge.id} className="relative inline-flex">
-                        <button type="button" onClick={() => setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))} title={badge.name} aria-label={badge.name + ' badge'} aria-pressed={isSelected} className={'flex h-6 w-6 items-center justify-center rounded-full border bg-black/25 transition-all hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 cursor-pointer ' + (isSelected ? 'scale-105 bg-white/[0.09]' : '')} style={{ borderColor: isSelected ? badgeColor + 'B3' : badgeColor + '4D', boxShadow: isSelected ? '0 0 14px ' + badgeColor + '50' : '0 0 8px ' + badgeColor + '26', ['--tw-ring-color' as string]: badgeColor }}>
-                          <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-3 w-3" />
-                        </button>
-                        {isSelected && <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#292326]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">{badge.name}</span>}
-                      </span>;
-                    })}
-                  </div>}
+
+                  {badges.length > 0 && (
+                    <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-black/35 px-2 py-1 shadow-inner backdrop-blur-md">
+                      {badges.map((badge) => {
+                        const badgeColor = /^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent;
+                        const isSelected = selectedBadge?.id === badge.id;
+                        return (
+                          <span key={badge.id} className="relative inline-flex">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))}
+                              title={badge.name}
+                              aria-label={badge.name + ' badge'}
+                              aria-pressed={isSelected}
+                              className={'flex h-5 w-5 items-center justify-center rounded-full transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 cursor-pointer ' + (isSelected ? 'bg-white/10' : '')}
+                              style={{ color: badgeColor, ['--tw-ring-color' as string]: badgeColor }}
+                            >
+                              <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-3.5 w-3.5" />
+                            </button>
+                            {isSelected && (
+                              <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#17191f]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">
+                                {badge.name}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div
@@ -341,13 +356,9 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
               </div>
             </div>
 
-            {/* Social Media Row */}
+            {/* Social Media Links */}
             {enabledSocials.length > 0 && (
-              <div
-                className={`flex flex-wrap gap-2.5 ${
-                  isCentered ? 'justify-center' : 'justify-start'
-                }`}
-              >
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 {enabledSocials.map((link) => (
                   <a
                     key={link.id}
@@ -357,15 +368,13 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                     title={link.label || link.platform}
                     aria-label={link.label || link.platform}
                     onClick={(e) => {
-                      if (isPreview) {
-                        e.preventDefault();
-                      }
+                      if (isPreview) e.preventDefault();
                       onSocialClick?.(link);
                     }}
-                    className="group flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-[#C4C9D4] transition-all duration-150 hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.09] hover:text-white focus-visible:outline-none focus-visible:ring-2"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/30 text-[#E5E7EB] shadow-sm backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2"
                     style={{ ['--tw-ring-color' as string]: accent }}
                   >
-                    <SocialPlatformIcon platform={link.platform} className="h-4.5 w-4.5" />
+                    <SocialPlatformIcon platform={link.platform} className="h-4 w-4" />
                   </a>
                 ))}
               </div>
@@ -439,9 +448,9 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
             {/* Embedded Music Player */}
             {profile.musicVisible && safeMusicUrl && (
-              <div className="rounded-2xl border border-white/10 bg-black/35 p-4">
+              <div className="rounded-xl border border-white/10 bg-black/35 px-3 py-2.5">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#141720]">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#141720]">
                     {safeCoverUrl ? (
                       <img
                         src={safeCoverUrl}
@@ -450,15 +459,15 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <Music2 className="h-5 w-5 text-[#A1A7B3]" />
+                      <Music2 className="h-4 w-4 text-[#A1A7B3]" />
                     )}
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-white">
+                    <div className="truncate text-xs font-medium text-white">
                       {profile.musicTitle || 'Untitled Track'}
                     </div>
-                    <div className="truncate text-xs text-[#A1A7B3]">
+                    <div className="truncate text-[10px] text-[#A1A7B3]">
                       {profile.musicArtist || 'Audio'}
                     </div>
                   </div>
@@ -468,23 +477,23 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                       type="button"
                       onClick={() => setIsMuted((m) => !m)}
                       aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-[#A1A7B3] transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-[#A1A7B3] transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
                     >
-                      {isMuted || volume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                      {isMuted || volume === 0 ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
                     </button>
                     <button
                       type="button"
                       onClick={toggleAudio}
                       aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-white transition-transform hover:scale-105 cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-white transition-transform hover:scale-105 cursor-pointer"
                       style={{ backgroundColor: accent }}
                     >
-                      {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 ml-0.5" />}
+                      {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 ml-0.5" />}
                     </button>
                   </div>
                 </div>
 
-                <div className="mt-3 flex items-center gap-2.5 text-[11px] font-mono-tabular text-[#A1A7B3]">
+                <div className="mt-2 flex items-center gap-2 text-[10px] font-mono-tabular text-[#A1A7B3]">
                   <span className="w-8 shrink-0">{formatDuration(currentTime)}</span>
                   <input
                     type="range"
