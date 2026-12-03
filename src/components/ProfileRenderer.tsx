@@ -461,7 +461,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                       type="button"
                       onClick={toggleAudio}
                       aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-white transition-transform hover:scale-105 cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-white transition-transform hover:scale-105 cursor-pointer"
                       style={{ backgroundColor: accent }}
                     >
                       {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 ml-0.5" />}
