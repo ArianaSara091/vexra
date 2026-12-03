@@ -338,6 +338,9 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                 </div>
               )}
 
+              </div>
+            </div>
+
             {/* Social Media Row */}
             {enabledSocials.length > 0 && (
               <div
