@@ -234,7 +234,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       >
         <div
           className={`w-full transition-all duration-300 ${
-            mobileFrame ? 'max-w-[420px]' : 'max-w-[760px]'
+            mobileFrame ? 'max-w-[360px]' : 'max-w-[620px]'
           }`}
           style={{
             transform: 'translateY(-7dvh)',
@@ -250,15 +250,15 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
               : '0 24px 60px rgba(0, 0, 0, 0.65)',
           }}
         >
-          <div className={`${mobileFrame ? 'p-5' : 'p-6 sm:p-8'} flex flex-col gap-5`}>
+          <div className={`${mobileFrame ? 'p-4' : 'p-5 sm:p-6'} flex flex-col gap-3.5`}>
             {/* Header / Identity */}
             <div
-              className={`flex flex-col sm:flex-row sm:items-center gap-5 ${
+              className={`flex flex-row items-start gap-4 ${
                 isCentered ? 'sm:justify-center text-center' : 'sm:justify-start text-left'
               }`}
             >
               <div
-                className="relative h-28 w-28 sm:h-36 sm:w-36 shrink-0 overflow-hidden rounded-full border-2 bg-[#12151C]"
+                className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-full border-2 bg-[#12151C]"
                 style={{
                   boxShadow: profile.cardBorderGlow ? `0 0 24px ${accent}30` : undefined,
                 }}
@@ -278,21 +278,29 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                 )}
               </div>
 
-              <div className="min-w-0 flex-1 space-y-3">
+              <div className="min-w-0 flex-1 space-y-2">
               <div className="min-w-0 max-w-full">
                 <div
                   className={`flex items-center gap-1.5 ${
                     isCentered ? 'justify-center' : 'justify-start'
                   }`}
                 >
-                  <h1 className="truncate text-3xl sm:text-4xl font-semibold tracking-tight" style={{ color: accent }}>
+                  <h1 className="min-w-0 truncate text-2xl sm:text-3xl font-semibold tracking-tight" style={{ color: accent }}>
                     {profile.displayName || profile.username}
                   </h1>
-                  {profile.emailVerified && (
-                    <span title="Verified account" className="shrink-0" style={{ color: accent }}>
-                      <BadgeCheck className="h-5 w-5" />
-                    </span>
-                  )}
+                  {profile.emailVerified && <span title="Verified account" className="shrink-0" style={{ color: accent }}><BadgeCheck className="h-4 w-4" /></span>}
+                  {badges.length > 0 && <div className="flex shrink-0 flex-wrap items-center gap-1">
+                    {badges.map((badge) => {
+                      const badgeColor = /^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent;
+                      const isSelected = selectedBadge?.id === badge.id;
+                      return <span key={badge.id} className="relative inline-flex">
+                        <button type="button" onClick={() => setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))} title={badge.name} aria-label={badge.name + ' badge'} aria-pressed={isSelected} className={'flex h-6 w-6 items-center justify-center rounded-full border bg-black/25 transition-all hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 cursor-pointer ' + (isSelected ? 'scale-105 bg-white/[0.09]' : '')} style={{ borderColor: isSelected ? badgeColor + 'B3' : badgeColor + '4D', boxShadow: isSelected ? '0 0 14px ' + badgeColor + '50' : '0 0 8px ' + badgeColor + '26', ['--tw-ring-color' as string]: badgeColor }}>
+                          <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-3 w-3" />
+                        </button>
+                        {isSelected && <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#292326]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">{badge.name}</span>}
+                      </span>;
+                    })}
+                  </div>}
                 </div>
 
                 <div
@@ -329,55 +337,6 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                   Joined {new Date(profile.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
                 </div>
               )}
-
-              {/* Earned Badges Grid */}
-              {badges.length > 0 && (
-                <div className={`w-full space-y-2 ${isCentered ? 'text-center' : 'text-left'}`}>
-                  <div
-                    className={`flex flex-wrap items-center gap-1.5 ${
-                      isCentered ? 'justify-center' : 'justify-start'
-                    }`}
-                  >
-                    {badges.map((badge) => {
-                      const badgeColor = /^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent;
-                      const isSelected = selectedBadge?.id === badge.id;
-                      return (
-                        <span key={badge.id} className="relative inline-flex">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))
-                            }
-                            title={badge.name}
-                            aria-label={badge.name + ' badge'}
-                            aria-pressed={isSelected}
-                            className={'group relative flex h-7 min-w-7 items-center justify-center rounded-full border bg-black/25 px-2 transition-all duration-150 hover:-translate-y-0.5 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 cursor-pointer ' + (isSelected ? 'scale-105 bg-white/[0.09]' : '')}
-                            style={{
-                              borderColor: isSelected ? badgeColor + 'B3' : badgeColor + '4D',
-                              boxShadow: isSelected
-                                ? '0 0 20px ' + badgeColor + '50, inset 0 0 10px ' + badgeColor + '24'
-                                : '0 0 14px ' + badgeColor + '26',
-                              ['--tw-ring-color' as string]: badgeColor,
-                            }}
-                          >
-                            <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-3.5 w-3.5" />
-                          </button>
-                          {isSelected && (
-                            <span
-                              role="tooltip"
-                              className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#292326]/95 px-3 py-1.5 text-xs font-medium text-white shadow-xl backdrop-blur-md"
-                            >
-                              {badge.name}
-                            </span>
-                          )}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              </div>
-            </div>
 
             {/* Social Media Row */}
             {enabledSocials.length > 0 && (
