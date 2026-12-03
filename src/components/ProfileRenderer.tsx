@@ -233,10 +233,10 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       >
         <div
           className={`w-full transition-all duration-300 ${
-            mobileFrame ? 'max-w-[360px]' : 'max-w-[680px]'
+            mobileFrame ? 'max-w-[320px]' : 'max-w-[580px]'
           }`}
           style={{
-            transform: 'translateY(-7dvh)',
+            transform: 'translateY(-2dvh)',
             backgroundColor: `rgba(12, 14, 19, ${cardBgAlpha})`,
             backdropFilter: `blur(${profile.cardBlur}px)`,
             WebkitBackdropFilter: `blur(${profile.cardBlur}px)`,
@@ -257,7 +257,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
               }`}
             >
               <div
-                className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-full border-2 bg-[#12151C]"
+                className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-full border-2 bg-[#12151C]"
                 style={{
                   boxShadow: profile.cardBorderGlow ? `0 0 24px ${accent}30` : undefined,
                 }}
@@ -324,15 +324,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                   }`}
                 >
                   <span className="font-mono-tabular">@{profile.username}</span>
-                  {profile.showViews && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="inline-flex items-center gap-1 font-mono-tabular">
-                        <Eye className="h-3.5 w-3.5" />
-                        {profile.viewsCount.toLocaleString()} views
-                      </span>
-                    </>
-                  )}
+
                 </div>
               </div>
 
@@ -508,6 +500,15 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                 </div>
               </div>
             )}
+            {profile.showViews && (
+              <div className="flex justify-end pt-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1.5 text-[10px] font-mono-tabular text-[#C4C9D4] shadow-sm backdrop-blur-md">
+                  <Eye className="h-3 w-3" />
+                  {profile.viewsCount.toLocaleString()} views
+                </span>
+              </div>
+            )}
+
           </div>
         </div>
       </div>
