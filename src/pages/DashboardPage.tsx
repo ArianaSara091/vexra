@@ -197,10 +197,45 @@ export function DashboardPage({ onNavigate }: Props) {
 
   const currentTabMeta = visibleTabs.find((t) => t.id === activeTab) || visibleTabs[0];
 
-  if (loading || !profile || !user) {
+  if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#080808] text-sm text-[#9EA6B5]">
         Loading workspace...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#080808] px-6 text-center text-sm text-[#9EA6B5]">
+        <p>Your session could not be restored. Please sign in again.</p>
+        <button
+          type="button"
+          onClick={() => onNavigate('/login')}
+          className="rounded-xl border border-white/10 bg-white/[0.06] px-4 py-2.5 font-medium text-white transition hover:bg-white/[0.1]"
+        >
+          Go to sign in
+        </button>
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#080808] px-6 text-center">
+        <div className="max-w-md">
+          <h1 className="text-base font-semibold text-white">Workspace couldn't load</h1>
+          <p className="mt-2 text-sm leading-6 text-[#9EA6B5]">
+            {saveFeedback?.text || 'We could not load your profile. Please try again.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => loadDashboard()}
+          className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500"
+        >
+          Try again
+        </button>
       </div>
     );
   }
