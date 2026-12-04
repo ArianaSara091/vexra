@@ -1578,23 +1578,16 @@ function setSessionCookie(res, req, token) {
     `vexra_session=${encodeURIComponent(token)}`,
     "Path=/",
     "HttpOnly",
+    "SameSite=Lax",
     `Max-Age=${60 * 60 * 24 * 7}`
   ];
-  if (isHttps) {
-    parts.push("Secure", "SameSite=None", "Partitioned");
-  } else {
-    parts.push("SameSite=Lax");
-  }
+  if (isHttps) parts.push("Secure");
   res.setHeader("Set-Cookie", parts.join("; "));
 }
 function clearSessionCookie(res, req) {
   const isHttps = req.secure || req.get("x-forwarded-proto") === "https";
-  const parts = ["vexra_session=", "Path=/", "HttpOnly", "Max-Age=0"];
-  if (isHttps) {
-    parts.push("Secure", "SameSite=None", "Partitioned");
-  } else {
-    parts.push("SameSite=Lax");
-  }
+  const parts = ["vexra_session=", "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=0"];
+  if (isHttps) parts.push("Secure");
   res.setHeader("Set-Cookie", parts.join("; "));
 }
 function extractAuth(req) {
@@ -5248,7 +5241,7 @@ function createBackendApp(options) {
     })();
     res.json({ success: true, message: "Request rejected." });
   });
-  app.post("/api/admin/users/:userId/badges", requireAdmin, (req, res) => {
+  app.post("/api/admin/users/:userId/badges", requireOwner, (req, res) => {
     const userId = String(req.params.userId || "").trim();
     const idCheck = validateBadgeId(req.body?.badgeId);
     if (!userId || !idCheck.valid) {
@@ -5285,7 +5278,7 @@ function createBackendApp(options) {
         },
         targetUserId: targetUser.id,
         targetUsername: targetUser.username,
-        reason: `Awarded badge "${badge.name}"`
+        reason: typeof req.body?.reason === "string" && req.body.reason.trim() ? req.body.reason.trim().slice(0, 300) : `Awarded badge "${badge.name}"`
       });
     })();
     res.status(201).json({
@@ -5297,7 +5290,7 @@ function createBackendApp(options) {
       badges: getAwardedBadgesForUser(targetUser.id)
     });
   });
-  app.delete("/api/admin/users/:userId/badges/:badgeId", requireAdmin, (req, res) => {
+  app.delete("/api/admin/users/:userId/badges/:badgeId", requireOwner, (req, res) => {
     const userId = String(req.params.userId || "").trim();
     const idCheck = validateBadgeId(req.params.badgeId);
     if (!userId || !idCheck.valid) {
@@ -5319,7 +5312,7 @@ function createBackendApp(options) {
       },
       targetUserId: userId,
       targetUsername: targetUser?.username || "",
-      reason: `Revoked badge "${idCheck.normalized}"`
+      reason: typeof req.body?.reason === "string" && req.body.reason.trim() ? req.body.reason.trim().slice(0, 300) : `Revoked badge "${idCheck.normalized}"`
     });
     res.json({
       success: true,
