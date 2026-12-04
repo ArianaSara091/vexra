@@ -121,8 +121,8 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
   const brand = (
     <header className="relative z-10 mx-auto flex w-full max-w-[1180px] items-center justify-between">
       <button type="button" onClick={() => onNavigate('/')} className="flex items-center gap-3 text-left">
-        <span className="flex h-14 w-14 items-center justify-center rounded-[20px] bg-[#ff4169] shadow-[0_10px_35px_rgba(255,65,105,.25)]"><Zap className="h-7 w-7 fill-white text-white" /></span>
-        <span className="text-[27px] font-extrabold tracking-tight text-white">vexra</span>
+        <span className="flex h-12 w-12 items-center justify-center rounded-[17px] sm:h-14 sm:w-14 bg-[#ff4169] shadow-[0_10px_35px_rgba(255,65,105,.25)]"><Zap className="h-7 w-7 fill-white text-white" /></span>
+        <span className="text-[22px] font-extrabold tracking-tight text-white sm:text-[24px]">vexra</span>
       </button>
       <div className="flex items-center gap-3">
         <a href="mailto:support@vexra.wtf" aria-label="Contact support" className="flex h-14 w-14 items-center justify-center rounded-full border border-[#ff4169]/40 bg-[#ff4169]/10 text-[#ff4169]"><Settings className="h-6 w-6" /></a>
@@ -140,14 +140,14 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
       <section className="relative z-10 mx-auto my-auto w-full max-w-[1180px] py-16 sm:py-20">
         {(mode === 'register' || mode === 'verify-email') && (
           <>
-            <h1 className="font-display text-[38px] font-extrabold leading-tight tracking-[-.04em] sm:text-[52px]">
+            <h1 className="font-display text-[29px] font-extrabold leading-tight tracking-[-.04em] sm:text-[36px] lg:text-[44px]">
               {mode === 'verify-email' ? 'Verify Your Email Address' : 'Create Your Account'}
             </h1>
-            <p className="mt-4 max-w-2xl text-lg text-white/60 sm:text-[25px]">
+            <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-white/60 sm:text-[17px] lg:text-[20px]">
               {mode === 'verify-email' ? 'One last step to activate your VEXRA account.' : 'Claim your name and start building your bio.'}
             </p>
             {mode === 'register' && (
-              <div className="mt-12 flex max-w-[900px] items-center gap-4 text-base sm:text-[23px]">
+              <div className="mt-8 flex max-w-[900px] items-center gap-3 text-[13px] sm:mt-10 sm:gap-4 sm:text-[16px] lg:text-[18px]">
                 <div className={`flex items-center gap-3 ${step === 1 ? 'font-semibold text-white' : 'text-white/55'}`}>
                   <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 ${step === 1 ? 'border-[#ff4169] text-[#ff4169]' : 'border-emerald-400 bg-emerald-400 text-white'}`}>{step === 1 ? '1' : <Check className="h-6 w-6" />}</span>
                   <span>Your Name</span>
@@ -163,41 +163,41 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
 
         {mode === 'register' && step === 1 && (
           <div className="mt-12 max-w-[900px]">
-            <div className="mb-10 flex items-start gap-5 rounded-[30px] border border-[#8d8aff]/50 bg-[#34304b]/55 px-7 py-6 text-lg text-white/75 sm:text-[24px]">
+            <div className="mb-7 flex items-start gap-3 rounded-[24px] border border-[#8d8aff]/50 bg-[#34304b]/55 px-5 py-4 text-[14px] leading-relaxed text-white/75 sm:mb-9 sm:gap-4 sm:px-6 sm:py-5 sm:text-[16px] lg:text-[18px]">
               <Info className="mt-1 h-7 w-7 shrink-0 text-[#9b9aff]" />
               <p>A Discord account is required: you'll connect it right after registering to verify your account.</p>
             </div>
-            <label className="mb-4 block text-lg font-medium sm:text-[25px]">Name <span className="text-[#ff4169]">*</span></label>
+            <label className="mb-3 block text-[14px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Name <span className="text-[#ff4169]">*</span></label>
             <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
-              <span className="flex items-center border-r border-white/15 px-5 text-3xl font-semibold text-[#ff4169]">@</span>
-              <span className="flex items-center border-r border-white/15 px-5 text-base text-white/55 sm:text-[23px]">vexra.wtf/</span>
-              <input value={username} onChange={e => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g,''))} minLength={2} maxLength={24} placeholder="yourname" className="min-w-0 flex-1 bg-transparent px-5 py-5 text-lg outline-none placeholder:text-white/35 sm:text-[23px]" />
+              <span className="flex items-center border-r border-white/15 px-4 text-2xl font-semibold text-[#ff4169] sm:px-5 sm:text-3xl">@</span>
+              <span className="flex items-center border-r border-white/15 px-3 text-[13px] text-white/55 sm:px-5 sm:text-[16px] lg:text-[18px]">vexra.wtf/</span>
+              <input value={username} onChange={e => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g,''))} minLength={2} maxLength={24} placeholder="yourname" className="min-w-0 flex-1 bg-transparent px-4 py-4 text-[15px] outline-none placeholder:text-white/35 sm:px-5 sm:py-5 sm:text-[17px] lg:text-[18px]" />
             </div>
             {usernameAvail.checking && <p className="mt-3 text-sm text-white/50">Checking availability…</p>}
             {usernameAvail.error && <p className="mt-3 text-sm text-rose-400">{usernameAvail.error}</p>}
             {usernameAvail.available && <p className="mt-3 text-sm text-emerald-400">This name is available.</p>}
-            <button type="button" disabled={username.trim().length < 2 || usernameAvail.checking || usernameAvail.available === false} onClick={() => { setError(''); setStep(2); }} className={`${buttonClass} mt-10 text-xl`}> <ChevronRight className="h-6 w-6" /> Next </button>
-            <p className="mt-14 text-center text-base text-white/55 sm:text-[23px]">Already have an account? <button onClick={() => onNavigate('/login')} className="font-semibold text-[#ff4169]">Log In</button></p>
+            <button type="button" disabled={username.trim().length < 2 || usernameAvail.checking || usernameAvail.available === false} onClick={() => { setError(''); setStep(2); }} className={`${buttonClass} mt-8 text-base sm:mt-10 sm:text-lg`}> <ChevronRight className="h-6 w-6" /> Next </button>
+            <p className="mt-10 text-center text-[13px] text-white/55 sm:mt-12 sm:text-[15px] lg:text-[16px]">Already have an account? <button onClick={() => onNavigate('/login')} className="font-semibold text-[#ff4169]">Log In</button></p>
           </div>
         )}
 
         {mode === 'register' && step === 2 && (
-          <form onSubmit={handleRegister} className="mt-12 max-w-[900px] space-y-9">
+          <form onSubmit={handleRegister} className="mt-8 max-w-[900px] space-y-6 sm:mt-10 sm:space-y-8">
             <div>
-              <label className="mb-4 block text-lg font-medium sm:text-[25px]">Email Address <span className="text-[#ff4169]">*</span></label>
+              <label className="mb-3 block text-[14px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Email Address <span className="text-[#ff4169]">*</span></label>
               <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
                 <span className="flex items-center border-r border-white/15 px-5 text-[#ff4169]"><Mail className="h-7 w-7" /></span>
                 <input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="min-w-0 flex-1 bg-transparent px-5 py-5 text-lg outline-none sm:text-[23px]" />
               </div>
             </div>
             <div>
-              <label className="mb-4 block text-lg font-medium sm:text-[25px]">Password <span className="text-[#ff4169]">*</span></label>
+              <label className="mb-3 block text-[14px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Password <span className="text-[#ff4169]">*</span></label>
               <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
                 <span className="flex items-center border-r border-white/15 px-5 text-[#ff4169]"><Lock className="h-7 w-7" /></span>
                 <input type={showPassword ? 'text' : 'password'} required autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-5 py-5 text-lg outline-none sm:text-[23px]" />
                 <button type="button" onClick={()=>setShowPassword(v=>!v)} className="border-l border-white/15 px-5 text-[#ff4169]">{showPassword?<EyeOff className="h-7 w-7"/>:<Eye className="h-7 w-7"/>}</button>
               </div>
-              <p className="mt-3 text-base leading-relaxed text-white/60 sm:text-[22px]">At least 16 characters, with lower and upper case letters, a digit and a special character.</p>
+              <p className="mt-3 text-[13px] leading-relaxed text-white/60 sm:text-[15px] lg:text-[17px]">At least 16 characters, with lower and upper case letters, a digit and a special character.</p>
               <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/45 sm:text-sm">
                 {Object.entries({ '16+ characters':passwordChecks.length, 'Lowercase':passwordChecks.lower, 'Uppercase':passwordChecks.upper, 'A digit':passwordChecks.digit, 'Special character':passwordChecks.special }).map(([label,ok])=><span key={label} className={ok?'text-emerald-400':'text-white/45'}>{ok?'✓':'○'} {label}</span>)}
               </div>
@@ -233,7 +233,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
                 </div>
                 <p className="max-w-3xl text-lg leading-relaxed text-white/60 sm:text-[23px]">We sent a 6-digit code to <strong className="font-semibold text-white">{user?.email || email || 'your email address'}</strong> to verify your email address. It can take a few minutes to arrive. If it doesn't show up, check your spam folder.</p>
                 <form onSubmit={handleVerify} className="mt-10">
-                  <label className="mb-4 block text-lg font-medium sm:text-[25px]">Code <span className="text-[#ff4169]">*</span></label>
+                  <label className="mb-3 block text-[14px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Code <span className="text-[#ff4169]">*</span></label>
                   <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
                     <span className="flex items-center border-r border-white/15 px-5 text-[#ff4169]"><KeyRound className="h-7 w-7"/></span>
                     <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="••••••" className="w-full bg-transparent px-4 py-5 text-center text-2xl tracking-[.8em] text-white outline-none placeholder:text-white/30"/>
