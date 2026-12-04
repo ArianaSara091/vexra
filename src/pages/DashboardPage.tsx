@@ -123,7 +123,7 @@ export function DashboardPage({ onNavigate }: Props) {
       const [bundle, adminStatus, badgeData] = await Promise.all([
         api.getDashboard(),
         api.getAdminStatus().catch(() => ({ isAdmin: false, role: 'user' as const, canClaimFirstAdmin: false })),
-        api.getBadges().catch(() => null),
+        api.getBadgeCatalog().catch(() => null),
       ]);
       setProfile(bundle.profile);
       setSocialLinks(bundle.socialLinks);
