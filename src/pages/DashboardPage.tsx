@@ -369,8 +369,9 @@ export function DashboardPage({ onNavigate }: Props) {
             <span className="font-medium text-white">{currentTabMeta.label}</span>
             {dirty && <span className="ml-2 text-xs text-amber-400">· Unsaved edits</span>}
           </div>
-
-
+          <a href="https://discord.gg/vexrawtf" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-[#5865F2]/40 bg-[#5865F2]/15 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#5865F2]/25">
+            <DashboardDiscordIcon /> Connect with Discord
+          </a>
         </header>
 
         {/* Workspace Body */}
@@ -536,4 +537,7 @@ export function DashboardPage({ onNavigate }: Props) {
       </div>
     </div>
   );
+}
+function DashboardDiscordIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-current"><path d="M19.7 5.3A18.2 18.2 0 0 0 15.2 4l-.6 1.2a16.7 16.7 0 0 0-5.2 0L8.8 4a18.2 18.2 0 0 0-4.5 1.3C1.5 9.5.7 13.6 1.1 17.7a18.3 18.3 0 0 0 5.5 2.8l1.2-2a11.8 11.8 0 0 1-1.9-.9l.5-.4a13 13 0 0 0 11.2 0l.5.4a11.8 11.8 0 0 1-1.9.9l1.2 2a18.3 18.3 0 0 0 5.5-2.8c.5-4.8-.8-8.8-3.2-12.4ZM8.7 14.8c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg>;
 }
