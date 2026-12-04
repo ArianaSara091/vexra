@@ -67,7 +67,13 @@ const OWNER_BADGE_TAB = {
   icon: ShieldCheck,
 } as const;
 
-const OWNER_DIRECTORY_TAB = {\n  id: 'user-directory',\n  label: 'User Directory',\n  icon: ContactRound,\n} as const;\n\nconst OWNER_DIAGNOSTIC_TAB = {
+const OWNER_DIRECTORY_TAB = {
+  id: 'user-directory',
+  label: 'User Directory',
+  icon: ContactRound,
+} as const;
+
+const OWNER_DIAGNOSTIC_TAB = {
   id: 'investigation',
   label: 'Premium Investigation',
   icon: ShieldAlert,
