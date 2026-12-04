@@ -219,6 +219,8 @@ const SCHEMA_SQL = `
     donated_eur REAL NOT NULL DEFAULT 0,
     gifted_count INTEGER NOT NULL DEFAULT 0,
     has_image_host INTEGER NOT NULL DEFAULT 0,
+    registration_ip_masked TEXT NOT NULL DEFAULT '',
+    registration_country TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
@@ -647,6 +649,8 @@ export function initDatabase(): Promise<void> {
       ['donated_eur', 'REAL NOT NULL DEFAULT 0'],
       ['gifted_count', 'INTEGER NOT NULL DEFAULT 0'],
       ['has_image_host', 'INTEGER NOT NULL DEFAULT 0'],
+      ['registration_ip_masked', "TEXT NOT NULL DEFAULT ''"],
+      ['registration_country', "TEXT NOT NULL DEFAULT ''"],
     ]);
 
     // Backfill legacy is_admin / staff_role users cleanly into role ('owner' | 'admin' | 'staff' | 'user')
