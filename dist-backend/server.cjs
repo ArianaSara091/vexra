@@ -964,74 +964,28 @@ async function verifySmtpConnection() {
     };
   }
 }
-async function sendVerificationEmail(toEmail, username, verifyUrl) {
+async function sendVerificationCodeEmail(toEmail, username, code) {
   const { transporter, smtp, missingVars } = getTransporter();
-  if (!transporter) {
-    const error = `Missing SMTP environment variables in backend runtime: ${missingVars.join(", ")}.`;
-    console.warn(`[mailer] ${error}`);
-    return { sent: false, configured: false, error };
-  }
-  const safeUser = escapeHtml(username);
-  const safeUrl = escapeHtml(verifyUrl);
+  if (!transporter) return { sent: false, configured: false, error: `Missing SMTP environment variables in backend runtime: ${missingVars.join(", ")}.` };
   try {
     const info = await transporter.sendMail({
       from: `"vexra.wtf" <${smtp.from}>`,
       replyTo: smtp.from,
       to: toEmail,
-      subject: "Verify your vexra.wtf account",
+      subject: "Your vexra.wtf verification code",
       text: `Hello ${username},
 
-Confirm your email address to activate verification on your vexra.wtf/${username} profile:
-${verifyUrl}
-
-This link expires in 24 hours.
+Your verification code is ${code}. It expires in 10 minutes.
 
 \u2014 vexra.wtf`,
-      html: `
-        <div style="background:#080808;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:40px 24px;">
-          <div style="max-width:480px;margin:0 auto;background:#111216;border:1px solid #222631;border-radius:14px;padding:32px;">
-            <div style="font-size:18px;font-weight:700;letter-spacing:-0.02em;color:#FFFFFF;margin-bottom:20px;">vexra.wtf</div>
-            <h1 style="font-size:20px;font-weight:600;margin:0 0 12px;color:#FFFFFF;">Verify your email address</h1>
-            <p style="font-size:14px;line-height:1.6;color:#A1A7B3;margin:0 0 24px;">
-              Your handle <strong style="color:#FFFFFF;">vexra.wtf/${safeUser}</strong> is reserved. Confirm your email address below to verify your account.
-            </p>
-            <a href="${safeUrl}" style="display:inline-block;background:#168BFF;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;">
-              Verify Email
-            </a>
-            <p style="font-size:12px;line-height:1.6;color:#6E7685;margin:24px 0 0;">
-              This link expires in 24 hours. If you did not create a vexra.wtf account, you can safely ignore this message.
-            </p>
-          </div>
-        </div>
-      `
+      html: `<div style="background:#080808;color:#fff;padding:36px;font-family:Arial,sans-serif"><div style="max-width:460px;margin:auto;background:#15100f;border:1px solid #57302e;border-radius:18px;padding:30px"><b style="font-size:20px">vexra.wtf</b><h1>Verify your email address</h1><p>Hi ${escapeHtml(username)}, enter this code to finish creating your account.</p><div style="background:#090707;border:1px solid #57302e;border-radius:12px;padding:20px;text-align:center;color:#ff4169;font-size:32px;font-weight:bold;letter-spacing:12px">${code}</div><p style="color:#aaa;margin-top:22px">This code expires in 10 minutes.</p></div></div>`
     });
-    if (Array.isArray(info.rejected) && info.rejected.length > 0 && (!info.accepted || info.accepted.length === 0)) {
-      console.error("[mailer] Verification email rejected by SMTP server");
-      return {
-        sent: false,
-        configured: true,
-        error: "Verification email was rejected by the SMTP server."
-      };
-    }
+    if (Array.isArray(info.rejected) && info.rejected.length && (!info.accepted || !info.accepted.length)) return { sent: false, configured: true, error: "Verification email was rejected by the SMTP server." };
     return { sent: true, configured: true, messageId: info.messageId };
   } catch (err) {
     const safe = sanitizeSmtpError(err, smtp);
-    console.error("[mailer] Failed to send verification email:", {
-      host: smtp.host,
-      port: smtp.port,
-      secure: smtp.secure,
-      code: safe.code,
-      responseCode: safe.responseCode,
-      command: safe.command,
-      error: safe.message
-    });
-    return {
-      sent: false,
-      configured: true,
-      error: safe.message,
-      code: safe.code,
-      responseCode: safe.responseCode
-    };
+    console.error("[mailer] Verification code delivery failed:", safe);
+    return { sent: false, configured: true, error: safe.message, code: safe.code, responseCode: safe.responseCode };
   }
 }
 async function sendPasswordResetEmail(toEmail, username, resetUrl) {
@@ -2332,9 +2286,9 @@ function createBackendApp(options) {
       const sessionId = import_crypto4.default.randomUUID();
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const sessionExpires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString();
-      const rawVerifyToken = generateOpaqueToken();
-      const verifyTokenHash = hashOpaqueToken(rawVerifyToken);
-      const verifyExpires = new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString();
+      const verificationCode = String(import_crypto4.default.randomInt(0, 1e6)).padStart(6, "0");
+      const verifyTokenHash = hashOpaqueToken(verificationCode);
+      const verifyExpires = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
       const token = signSessionJwt(userId, sessionId, userCheck.normalized);
       const sessionTokenHash = hashOpaqueToken(token);
       const cleanDisplayName = typeof displayName === "string" && displayName.trim() ? displayName.trim().slice(0, 48) : userCheck.normalized;
@@ -2360,9 +2314,7 @@ function createBackendApp(options) {
         ).run(sessionId, userId, sessionTokenHash, String(req.get("user-agent") || "").slice(0, 200), sessionExpires, now);
       });
       createAccountTx();
-      const baseUrl = getFrontendBaseUrl(req);
-      const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
-      const mailResult = await sendVerificationEmail(emailCheck.normalized, userCheck.normalized, verifyUrl);
+      const mailResult = await sendVerificationCodeEmail(emailCheck.normalized, userCheck.normalized, verificationCode);
       setSessionCookie(res, req, token);
       res.status(201).json({
         token,
@@ -2467,18 +2419,16 @@ function createBackendApp(options) {
       });
       return;
     }
-    const rawToken = generateOpaqueToken();
-    const tokenHash = hashOpaqueToken(rawToken);
+    const verificationCode = String(import_crypto4.default.randomInt(0, 1e6)).padStart(6, "0");
+    const tokenHash = hashOpaqueToken(verificationCode);
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
     db.prepare(`DELETE FROM email_tokens WHERE user_id = ? AND type = 'verify' AND used_at IS NULL`).run(user.id);
     db.prepare(
       `INSERT INTO email_tokens (id, user_id, token_hash, type, expires_at, created_at)
        VALUES (?, ?, ?, 'verify', ?, ?)`
     ).run(import_crypto4.default.randomUUID(), user.id, tokenHash, expiresAt, now);
-    const baseUrl = getFrontendBaseUrl(req);
-    const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(rawToken)}`;
-    const mailResult = await sendVerificationEmail(user.email, user.username, verifyUrl);
+    const mailResult = await sendVerificationCodeEmail(user.email, user.username, verificationCode);
     if (!mailResult.configured) {
       res.status(503).json({
         success: false,
@@ -2508,19 +2458,48 @@ function createBackendApp(options) {
       message: `Verification email sent to ${user.email} from noreply@vexra.wtf.`
     });
   });
-  app.post("/api/auth/verify-email", authLimiter, (req, res) => {
-    const { token } = req.body ?? {};
-    if (typeof token !== "string" || !token.trim()) {
-      res.status(400).json({ error: "Verification token is required." });
+  app.post("/api/auth/change-verification-email", authLimiter, requireAuth, async (req, res) => {
+    const user = req.authUser;
+    const emailCheck = validateEmail(req.body?.email);
+    if (!emailCheck.valid) {
+      res.status(400).json({ error: emailCheck.error });
       return;
     }
-    const tokenHash = hashOpaqueToken(token.trim());
+    const existing = db.prepare("SELECT id FROM users WHERE email = ? AND id != ?").get(emailCheck.normalized, user.id);
+    if (existing) {
+      res.status(409).json({ error: "An account with this email already exists." });
+      return;
+    }
+    const verificationCode = String(import_crypto4.default.randomInt(0, 1e6)).padStart(6, "0");
+    const tokenHash = hashOpaqueToken(verificationCode);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
+    const mailResult = await sendVerificationCodeEmail(emailCheck.normalized, user.username, verificationCode);
+    if (!mailResult.sent) {
+      res.status(502).json({ error: mailResult.error || "Unable to send a verification code to this email." });
+      return;
+    }
+    db.transaction(() => {
+      db.prepare("UPDATE users SET email = ?, email_verified = 0, updated_at = ? WHERE id = ?").run(emailCheck.normalized, now, user.id);
+      db.prepare("DELETE FROM email_tokens WHERE user_id = ? AND type = 'verify' AND used_at IS NULL").run(user.id);
+      db.prepare("INSERT INTO email_tokens (id, user_id, token_hash, type, expires_at, created_at) VALUES (?, ?, ?, 'verify', ?, ?)").run(import_crypto4.default.randomUUID(), user.id, tokenHash, expiresAt, now);
+    })();
+    res.json({ success: true, email: emailCheck.normalized, message: "A new verification code was sent." });
+  });
+  app.post("/api/auth/verify-email", authLimiter, requireAuth, (req, res) => {
+    const { token, code } = req.body ?? {};
+    const submittedCode = typeof code === "string" ? code.trim() : typeof token === "string" ? token.trim() : "";
+    if (!/^\d{6}$/.test(submittedCode)) {
+      res.status(400).json({ error: "Enter the 6-digit verification code." });
+      return;
+    }
+    const tokenHash = hashOpaqueToken(submittedCode);
     const row = db.prepare(
       `SELECT id, user_id, expires_at, used_at FROM email_tokens
          WHERE token_hash = ? AND type = 'verify'`
     ).get(tokenHash);
-    if (!row || row.used_at || new Date(row.expires_at).getTime() < Date.now()) {
-      res.status(400).json({ error: "Verification link is invalid or has expired." });
+    if (!row || row.user_id !== req.authUser.id || row.used_at || new Date(row.expires_at).getTime() < Date.now()) {
+      res.status(400).json({ error: "The code is incorrect or has expired. Request a new code." });
       return;
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
