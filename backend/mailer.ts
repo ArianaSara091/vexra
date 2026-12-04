@@ -265,6 +265,25 @@ export async function sendVerificationEmail(
   }
 }
 
+export async function sendVerificationCodeEmail(toEmail: string, username: string, code: string): Promise<MailResult> {
+  const { transporter, smtp, missingVars } = getTransporter();
+  if (!transporter) return { sent: false, configured: false, error: `Missing SMTP environment variables in backend runtime: ${missingVars.join(', ')}.` };
+  try {
+    const info = await transporter.sendMail({
+      from: `"vexra.wtf" <${smtp.from}>`, replyTo: smtp.from, to: toEmail,
+      subject: 'Your vexra.wtf verification code',
+      text: `Hello ${username},\n\nYour verification code is ${code}. It expires in 10 minutes.\n\n— vexra.wtf`,
+      html: `<div style="background:#080808;color:#fff;padding:36px;font-family:Arial,sans-serif"><div style="max-width:460px;margin:auto;background:#15100f;border:1px solid #57302e;border-radius:18px;padding:30px"><b style="font-size:20px">vexra.wtf</b><h1>Verify your email address</h1><p>Hi ${escapeHtml(username)}, enter this code to finish creating your account.</p><div style="background:#090707;border:1px solid #57302e;border-radius:12px;padding:20px;text-align:center;color:#ff4169;font-size:32px;font-weight:bold;letter-spacing:12px">${code}</div><p style="color:#aaa;margin-top:22px">This code expires in 10 minutes.</p></div></div>`
+    });
+    if (Array.isArray(info.rejected) && info.rejected.length && (!info.accepted || !info.accepted.length)) return { sent: false, configured: true, error: 'Verification email was rejected by the SMTP server.' };
+    return { sent: true, configured: true, messageId: info.messageId };
+  } catch (err) {
+    const safe = sanitizeSmtpError(err, smtp);
+    console.error('[mailer] Verification code delivery failed:', safe);
+    return { sent: false, configured: true, error: safe.message, code: safe.code, responseCode: safe.responseCode };
+  }
+}
+
 export async function sendPasswordResetEmail(
   toEmail: string,
   username: string,
