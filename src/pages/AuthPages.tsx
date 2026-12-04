@@ -126,7 +126,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
       </button>
       <div className="flex items-center gap-3">
         <a href="mailto:support@vexra.wtf" aria-label="Contact support" className="flex h-14 w-14 items-center justify-center rounded-full border border-[#ff4169]/40 bg-[#ff4169]/10 text-[#ff4169]"><Settings className="h-6 w-6" /></a>
-        <a href="https://discord.com" aria-label="Discord" className="flex h-14 w-14 items-center justify-center rounded-full bg-[#5865F2]/20 text-[#8d9aff]"><MessageDiscord /></a>
+        <a href="https://discord.gg/vexrawtf" target="_blank" rel="noopener noreferrer" aria-label="Join VEXRA Discord" className="flex h-14 w-14 items-center justify-center rounded-full bg-[#5865F2]/20 text-[#8d9aff]"><MessageDiscord /></a>
       </div>
     </header>
   );
@@ -265,6 +265,9 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
             <div className="text-right"><button type="button" onClick={()=>onNavigate('/forgot-password')} className="text-[#ff4169]">Forgot password?</button></div>
             {error && <p className="text-sm text-rose-400">{error}</p>}
             <button type="submit" disabled={submitting} className={buttonClass}>{submitting?'Signing in…':'Log In'}</button>
+            <a href="https://discord.gg/vexrawtf" target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-3 rounded-full border border-[#5865F2]/45 bg-[#5865F2]/15 py-4 text-base font-semibold text-white transition hover:bg-[#5865F2]/25">
+              <MessageDiscord /> Connect with Discord
+            </a>
             <p className="text-center text-white/55">Don't have an account? <button type="button" onClick={()=>onNavigate('/register')} className="font-semibold text-[#ff4169]">Create Account</button></p>
           </form>
         )}
