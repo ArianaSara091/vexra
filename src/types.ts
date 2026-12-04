@@ -122,8 +122,6 @@ export interface BadgeRequestEntry {
 export interface AdminDirectoryUser {
   id: string;
   username: string;
-  email: string;
-  emailVerified: boolean;
   registrationIpMasked: string;
   countryCode: string;
   createdAt: string;
