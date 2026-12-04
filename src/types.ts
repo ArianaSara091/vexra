@@ -133,6 +133,8 @@ export interface AdminUserBadgeEntry {
   viewsCount: number;
   entitlements: UserEntitlements;
   createdAt: string;
+  signupIpMasked?: string;
+  signupRegion?: string;
   badges: AwardedBadge[];
 }
 
