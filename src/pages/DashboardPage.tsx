@@ -108,6 +108,7 @@ export function DashboardPage({ onNavigate }: Props) {
   const [hasPremium, setHasPremium] = useState(false);
   const [canClaimFirstAdmin, setCanClaimFirstAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -125,6 +126,8 @@ export function DashboardPage({ onNavigate }: Props) {
         api.getAdminStatus().catch(() => ({ isAdmin: false, role: 'user' as const, canClaimFirstAdmin: false })),
         api.getBadges().catch(() => null),
       ]);
+      if (!bundle?.profile || !bundle?.user) throw new Error('Your workspace data is incomplete. Please retry loading.');
+      setLoadError(null);
       setProfile(bundle.profile);
       setSocialLinks(bundle.socialLinks);
       setCustomButtons(bundle.customButtons);
@@ -136,6 +139,7 @@ export function DashboardPage({ onNavigate }: Props) {
         setDirty(false);
       }
     } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Unable to load dashboard.');
       setSaveFeedback({
         type: 'err',
         text: err instanceof Error ? err.message : 'Unable to load dashboard.',
@@ -197,10 +201,24 @@ export function DashboardPage({ onNavigate }: Props) {
 
   const currentTabMeta = visibleTabs.find((t) => t.id === activeTab) || visibleTabs[0];
 
-  if (loading || !profile || !user) {
+  if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#080808] text-sm text-[#9EA6B5]">
         Loading workspace...
+      </div>
+    );
+  }
+
+  if (!profile || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#080808] px-5 text-white">
+        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#101211] p-6 text-center">
+          <h1 className="text-lg font-semibold">Workspace could not load</h1>
+          <p className="mt-2 text-sm text-[#9EA6B5]">{loadError || 'Your dashboard data was not returned by the server.'}</p>
+          <button type="button" onClick={() => loadDashboard()} className="mt-5 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500">
+            Try again
+          </button>
+        </div>
       </div>
     );
   }
