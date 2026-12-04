@@ -376,7 +376,11 @@ export function AdminBadgesPanel({ onBadgesChanged }: Props) {
   const handleAwardBadge = async (targetUser: AdminUserBadgeEntry) => {
     const earnedIds = new Set(targetUser.badges.map((b) => b.id));
     const availableBadges = badges.filter((b) => !earnedIds.has(b.id));
-    const chosenId = selectedBadgeByUser[targetUser.id] || availableBadges[0]?.id;
+    const selectedId = selectedBadgeByUser[targetUser.id];
+    // Ignore stale selections after a badge has already been awarded.
+    const chosenId = selectedId && availableBadges.some((badge) => badge.id === selectedId)
+      ? selectedId
+      : availableBadges[0]?.id;
     if (!chosenId) return;
 
     setBusyUserKey(`award:${targetUser.id}`);
