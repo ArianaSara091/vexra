@@ -1443,6 +1443,27 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     });
   });
 
+  // Change the pending verification email address.
+  app.post('/api/auth/change-verification-email', authLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    const user = req.authUser!;
+    const emailCheck = validateEmail(req.body?.email);
+    if (!emailCheck.valid) { res.status(400).json({ error: emailCheck.error }); return; }
+    const existing = db.prepare('SELECT id FROM users WHERE email = ? AND id != ?').get(emailCheck.normalized, user.id);
+    if (existing) { res.status(409).json({ error: 'An account with this email already exists.' }); return; }
+    const verificationCode = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    const tokenHash = hashOpaqueToken(verificationCode);
+    const now = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const mailResult = await sendVerificationCodeEmail(emailCheck.normalized, user.username, verificationCode);
+    if (!mailResult.sent) { res.status(502).json({ error: mailResult.error || 'Unable to send a verification code to this email.' }); return; }
+    db.transaction(() => {
+      db.prepare('UPDATE users SET email = ?, email_verified = 0, updated_at = ? WHERE id = ?').run(emailCheck.normalized, now, user.id);
+      db.prepare("DELETE FROM email_tokens WHERE user_id = ? AND type = 'verify' AND used_at IS NULL").run(user.id);
+      db.prepare("INSERT INTO email_tokens (id, user_id, token_hash, type, expires_at, created_at) VALUES (?, ?, ?, 'verify', ?, ?)").run(crypto.randomUUID(), user.id, tokenHash, expiresAt, now);
+    })();
+    res.json({ success: true, email: emailCheck.normalized, message: 'A new verification code was sent.' });
+  });
+
   // Verify email token
   app.post('/api/auth/verify-email', authLimiter, requireAuth, (req: AuthedRequest, res) => {
     const { token, code } = req.body ?? {};
