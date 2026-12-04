@@ -1,6 +1,7 @@
 import {
   AccountStatus,
   AdminIntegrationsStatus,
+  AdminDirectoryUser,
   AdminOverviewResponse,
   AdminPremiumInvestigationReport,
   AdminPremiumMember,
@@ -396,6 +397,13 @@ export const api = {
       method: 'POST',
       body: form,
     });
+  },
+
+  getAdminUserDirectory(query = '') {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set('q', query.trim());
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return request<{ users: AdminDirectoryUser[]; total: number }>(`/api/admin/user-directory${qs}`);
   },
 
   searchAdminUsers(query: string, filters?: { role?: string; status?: string }) {
