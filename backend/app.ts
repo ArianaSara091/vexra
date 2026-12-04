@@ -290,24 +290,17 @@ function setSessionCookie(res: Response, req: Request, token: string): void {
     `vexra_session=${encodeURIComponent(token)}`,
     'Path=/',
     'HttpOnly',
+    'SameSite=Lax',
     `Max-Age=${60 * 60 * 24 * 7}`,
   ];
-  if (isHttps) {
-    parts.push('Secure', 'SameSite=None', 'Partitioned');
-  } else {
-    parts.push('SameSite=Lax');
-  }
+  if (isHttps) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
 function clearSessionCookie(res: Response, req: Request): void {
   const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
-  const parts = ['vexra_session=', 'Path=/', 'HttpOnly', 'Max-Age=0'];
-  if (isHttps) {
-    parts.push('Secure', 'SameSite=None', 'Partitioned');
-  } else {
-    parts.push('SameSite=Lax');
-  }
+  const parts = ['vexra_session=', 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+  if (isHttps) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
