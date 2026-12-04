@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Globe2, Mail, MapPin, RefreshCw, Search, ShieldCheck, UserRound } from 'lucide-react';
+import { Globe2, RefreshCw, Search, ShieldCheck, UserRound } from 'lucide-react';
 import { api } from '../../lib/api';
 import { AdminDirectoryUser } from '../../types';
 
@@ -45,7 +45,7 @@ export function UserDirectorySection() {
       <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0F1116] p-4 sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7D8596]" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void load(); }} placeholder="Search username, email, or country..." className="w-full rounded-lg border border-white/10 bg-[#090B0E] py-2.5 pl-9 pr-3 text-sm text-white placeholder-[#687181] outline-none focus:border-emerald-400/40" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void load(); }} placeholder="Search username or country..." className="w-full rounded-lg border border-white/10 bg-[#090B0E] py-2.5 pl-9 pr-3 text-sm text-white placeholder-[#687181] outline-none focus:border-emerald-400/40" />
         </div>
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-white hover:bg-white/[0.08] disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />Refresh</button>
       </div>
@@ -60,13 +60,12 @@ export function UserDirectorySection() {
           : error ? <div className="p-8 text-center text-sm text-rose-300">{error}</div>
           : users.length === 0 ? <div className="p-8 text-center text-sm text-[#7D8596]">No accounts match this search.</div>
           : <>
-            <div className="hidden grid-cols-[1.1fr_1.5fr_1fr_1fr_1fr] gap-3 border-b border-white/[0.07] px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#7D8798] lg:grid">
-              <span>Username</span><span>Email</span><span>Registered IP</span><span>Region</span><span>Created</span>
+            <div className="hidden grid-cols-[1.2fr_1.2fr_1fr_1fr] gap-3 border-b border-white/[0.07] px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#7D8798] lg:grid">
+              <span>Username</span><span>Registered IP</span><span>Region</span><span>Created</span>
             </div>
             <div className="divide-y divide-white/[0.06]">
-              {users.map((u) => <div key={u.id} className="grid grid-cols-1 gap-3 px-4 py-4 lg:grid-cols-[1.1fr_1.5fr_1fr_1fr_1fr] lg:items-center">
-                <div className="min-w-0"><span className="mb-1 block text-[9px] uppercase tracking-wider text-[#687181] lg:hidden">Username</span><p className="flex items-center gap-2 truncate text-sm font-semibold text-white"><UserRound className="h-3.5 w-3.5 shrink-0 text-emerald-300"/>@{u.username}</p><p className="mt-1 text-[10px] text-[#7D8798]">{u.emailVerified ? 'Email verified' : 'Email not verified'}</p></div>
-                <div className="min-w-0"><span className="mb-1 block text-[9px] uppercase tracking-wider text-[#687181] lg:hidden">Email</span><p className="flex min-w-0 items-center gap-2 truncate text-xs text-[#CDD4DE]"><Mail className="h-3.5 w-3.5 shrink-0 text-[#8792A2]"/><span className="truncate">{u.email}</span></p></div>
+              {users.map((u) => <div key={u.id} className="grid grid-cols-1 gap-3 px-4 py-4 lg:grid-cols-[1.2fr_1.2fr_1fr_1fr] lg:items-center">
+                <div className="min-w-0"><span className="mb-1 block text-[9px] uppercase tracking-wider text-[#687181] lg:hidden">Username</span><p className="flex items-center gap-2 truncate text-sm font-semibold text-white"><UserRound className="h-3.5 w-3.5 shrink-0 text-emerald-300"/>@{u.username}</p></div>
                 <div><span className="mb-1 block text-[9px] uppercase tracking-wider text-[#687181] lg:hidden">Registration IP (masked)</span><p className="font-mono text-xs text-[#C2CBD6]">{u.registrationIpMasked || 'Not recorded'}</p></div>
                 <div><span className="mb-1 block text-[9px] uppercase tracking-wider text-[#687181] lg:hidden">Region</span><p className="flex items-center gap-2 text-xs text-[#C2CBD6]"><Globe2 className="h-3.5 w-3.5 text-[#8792A2]"/>{u.countryCode || 'Not recorded'}</p></div>
                 <div><span className="mb-1 block text-[9px] uppercase tracking-wider text-[#687181] lg:hidden">Created</span><p className="text-xs text-[#AEB8C5]">{dateLabel(u.createdAt)}</p></div>
