@@ -140,14 +140,14 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
       <section className="relative z-10 mx-auto my-auto w-full max-w-[1180px] py-16 sm:py-20">
         {(mode === 'register' || mode === 'verify-email') && (
           <>
-            <h1 className="font-display text-[29px] font-extrabold leading-tight tracking-[-.04em] sm:text-[36px] lg:text-[44px]">
+            <h1 className="font-display text-[34px] font-extrabold leading-tight tracking-[-.04em] sm:text-[38px] lg:text-[44px]">
               {mode === 'verify-email' ? 'Verify Your Email Address' : 'Create Your Account'}
             </h1>
-            <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-white/60 sm:text-[17px] lg:text-[20px]">
+            <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-white/60 sm:text-[18px] lg:text-[20px]">
               {mode === 'verify-email' ? 'One last step to activate your VEXRA account.' : 'Claim your name and start building your bio.'}
             </p>
             {mode === 'register' && (
-              <div className="mt-8 flex max-w-[900px] items-center gap-3 text-[13px] sm:mt-10 sm:gap-4 sm:text-[16px] lg:text-[18px]">
+              <div className="mt-8 flex max-w-[900px] items-center gap-3 text-[16px] sm:mt-10 sm:gap-4 sm:text-[17px] lg:text-[18px]">
                 <div className={`flex items-center gap-3 ${step === 1 ? 'font-semibold text-white' : 'text-white/55'}`}>
                   <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 ${step === 1 ? 'border-[#ff4169] text-[#ff4169]' : 'border-emerald-400 bg-emerald-400 text-white'}`}>{step === 1 ? '1' : <Check className="h-6 w-6" />}</span>
                   <span>Your Name</span>
@@ -163,21 +163,21 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
 
         {mode === 'register' && step === 1 && (
           <div className="mt-12 max-w-[900px]">
-            <div className="mb-7 flex items-start gap-3 rounded-[24px] border border-[#8d8aff]/50 bg-[#34304b]/55 px-5 py-4 text-[14px] leading-relaxed text-white/75 sm:mb-9 sm:gap-4 sm:px-6 sm:py-5 sm:text-[16px] lg:text-[18px]">
+            <div className="mb-7 flex items-start gap-3 rounded-[24px] border border-[#8d8aff]/50 bg-[#34304b]/55 px-5 py-5 text-[16px] leading-relaxed text-white/75 sm:mb-9 sm:gap-4 sm:px-6 sm:py-5 sm:text-[17px] lg:text-[18px]">
               <Info className="mt-1 h-7 w-7 shrink-0 text-[#9b9aff]" />
               <p>A Discord account is required: you'll connect it right after registering to verify your account.</p>
             </div>
-            <label className="mb-3 block text-[14px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Name <span className="text-[#ff4169]">*</span></label>
+            <label className="mb-3 block text-[16px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Name <span className="text-[#ff4169]">*</span></label>
             <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
               <span className="flex items-center border-r border-white/15 px-4 text-2xl font-semibold text-[#ff4169] sm:px-5 sm:text-3xl">@</span>
-              <span className="flex items-center border-r border-white/15 px-3 text-[13px] text-white/55 sm:px-5 sm:text-[16px] lg:text-[18px]">vexra.wtf/</span>
-              <input value={username} onChange={e => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g,''))} minLength={2} maxLength={24} placeholder="yourname" className="min-w-0 flex-1 bg-transparent px-4 py-4 text-[15px] outline-none placeholder:text-white/35 sm:px-5 sm:py-5 sm:text-[17px] lg:text-[18px]" />
+              <span className="flex items-center border-r border-white/15 px-3 text-[15px] text-white/55 sm:px-5 sm:text-[16px] lg:text-[18px]">vexra.wtf/</span>
+              <input value={username} onChange={e => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g,''))} minLength={2} maxLength={24} placeholder="yourname" className="min-w-0 flex-1 bg-transparent px-4 py-4 text-[17px] outline-none placeholder:text-white/35 sm:px-5 sm:py-5 sm:text-[18px] lg:text-[19px]" />
             </div>
             {usernameAvail.checking && <p className="mt-3 text-sm text-white/50">Checking availability…</p>}
             {usernameAvail.error && <p className="mt-3 text-sm text-rose-400">{usernameAvail.error}</p>}
             {usernameAvail.available && <p className="mt-3 text-sm text-emerald-400">This name is available.</p>}
-            <button type="button" disabled={username.trim().length < 2 || usernameAvail.checking || usernameAvail.available === false} onClick={() => { setError(''); setStep(2); }} className={`${buttonClass} mt-8 text-base sm:mt-10 sm:text-lg`}> <ChevronRight className="h-6 w-6" /> Next </button>
-            <p className="mt-10 text-center text-[13px] text-white/55 sm:mt-12 sm:text-[15px] lg:text-[16px]">Already have an account? <button onClick={() => onNavigate('/login')} className="font-semibold text-[#ff4169]">Log In</button></p>
+            <button type="button" disabled={username.trim().length < 2 || usernameAvail.checking || usernameAvail.available === false} onClick={() => { setError(''); setStep(2); }} className={`${buttonClass} mt-8 text-lg sm:mt-10 sm:text-lg`}> <ChevronRight className="h-6 w-6" /> Next </button>
+            <p className="mt-10 text-center text-[15px] text-white/55 sm:mt-12 sm:text-[16px] lg:text-[17px]">Already have an account? <button onClick={() => onNavigate('/login')} className="font-semibold text-[#ff4169]">Log In</button></p>
           </div>
         )}
 
