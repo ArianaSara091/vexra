@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle, ArrowLeft, Check, CheckCircle2, ChevronRight, Eye, EyeOff,
+  ArrowLeft, Check, CheckCircle2, ChevronRight, Eye, EyeOff,
   Info, KeyRound, Lock, Mail, Pencil, Send, Settings, ShieldCheck, Zap
 } from 'lucide-react';
 import { api } from '../lib/api';
