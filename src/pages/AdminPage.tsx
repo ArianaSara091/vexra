@@ -20,10 +20,12 @@ import {
   UserCheck,
   UserMinus,
   Users,
+  ContactRound,
   X,
 } from 'lucide-react';
 import { PremiumInvestigationSection } from '../components/admin/PremiumInvestigationSection';
 import { OwnerBadgeManagementSection } from '../components/admin/OwnerBadgeManagementSection';
+import { UserDirectorySection } from '../components/admin/UserDirectorySection';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/authContext';
 import {
@@ -65,13 +67,13 @@ const OWNER_BADGE_TAB = {
   icon: ShieldCheck,
 } as const;
 
-const OWNER_DIAGNOSTIC_TAB = {
+const OWNER_DIRECTORY_TAB = {\n  id: 'user-directory',\n  label: 'User Directory',\n  icon: ContactRound,\n} as const;\n\nconst OWNER_DIAGNOSTIC_TAB = {
   id: 'investigation',
   label: 'Premium Investigation',
   icon: ShieldAlert,
 } as const;
 
-type AdminTabId = (typeof ADMIN_TABS)[number]['id'] | typeof OWNER_DIAGNOSTIC_TAB.id | typeof OWNER_BADGE_TAB.id;
+type AdminTabId = (typeof ADMIN_TABS)[number]['id'] | typeof OWNER_DIAGNOSTIC_TAB.id | typeof OWNER_BADGE_TAB.id | typeof OWNER_DIRECTORY_TAB.id;
 
 interface ConfirmModalState {
   title: string;
@@ -701,7 +703,7 @@ export function AdminPage({ onNavigate }: Props) {
     );
   }
 
-  const visibleTabs = isOwner ? [...ADMIN_TABS, OWNER_BADGE_TAB, OWNER_DIAGNOSTIC_TAB] : [...ADMIN_TABS];
+  const visibleTabs = isOwner ? [...ADMIN_TABS, OWNER_BADGE_TAB, OWNER_DIRECTORY_TAB, OWNER_DIAGNOSTIC_TAB] : [...ADMIN_TABS];
   const currentTabMeta = visibleTabs.find((t) => t.id === activeTab) || ADMIN_TABS[0];
 
   return (
@@ -1549,7 +1551,7 @@ export function AdminPage({ onNavigate }: Props) {
               </div>
             )}
 
-            {/* 6. WEBSITE MANAGEMENT */}
+            {activeTab === 'user-directory' && isOwner && <UserDirectorySection />}\n\n            {/* 6. WEBSITE MANAGEMENT */}
             {activeTab === 'content' && (
               <div className="space-y-6">
                 <div>
