@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
+  Gift,
   BarChart3,
   Image as ImageIcon,
   LayoutDashboard,
@@ -104,6 +105,7 @@ export function DashboardPage({ onNavigate }: Props) {
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
   const [customButtons, setCustomButtons] = useState<CustomButton[]>([]);
   const [badges, setBadges] = useState<AwardedBadge[]>([]);
+  const [hasPremium, setHasPremium] = useState(false);
   const [canClaimFirstAdmin, setCanClaimFirstAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -118,14 +120,16 @@ export function DashboardPage({ onNavigate }: Props) {
       setLoading(true);
     }
     try {
-      const [bundle, adminStatus] = await Promise.all([
+      const [bundle, adminStatus, badgeData] = await Promise.all([
         api.getDashboard(),
         api.getAdminStatus().catch(() => ({ isAdmin: false, role: 'user' as const, canClaimFirstAdmin: false })),
+        api.getBadges().catch(() => null),
       ]);
       setProfile(bundle.profile);
       setSocialLinks(bundle.socialLinks);
       setCustomButtons(bundle.customButtons);
       setBadges(bundle.badges || []);
+      setHasPremium(Boolean(badgeData?.entitlements?.hasPremium));
       setUserDirect(bundle.user);
       setCanClaimFirstAdmin(Boolean(adminStatus.canClaimFirstAdmin));
       if (!silent) {
@@ -202,9 +206,9 @@ export function DashboardPage({ onNavigate }: Props) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#080808] text-[#F8FAFC] lg:flex-row">
+    <div className="flex min-h-screen flex-col bg-[#080909] text-[#F8FAFC] lg:flex-row">
       {/* Mobile navigation controls */}
-      <div className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.06] bg-[#0B0C10]/95 px-4 py-3 backdrop-blur lg:hidden">
+      <div className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.06] bg-[#090B0A]/95 px-4 py-3 backdrop-blur lg:hidden">
         <button type="button" onClick={() => setMobileNavOpen(true)} aria-label="Open dashboard categories" className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.06] bg-white/[0.035] text-white">
           <Menu className="h-6 w-6" />
         </button>
@@ -265,15 +269,15 @@ export function DashboardPage({ onNavigate }: Props) {
                       aria-current={active ? 'page' : undefined}
                       className={`group flex shrink-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:w-full lg:gap-3 ${
                         active
-                          ? 'border-[#D879F5]/30 bg-[#D879F5]/[0.12] text-white shadow-[inset_0_0_18px_rgba(216,121,245,0.06)]'
+                          ? 'border-emerald-400/25 bg-emerald-400/[0.10] text-emerald-200 shadow-[inset_0_0_18px_rgba(52,211,153,0.06)]'
                           : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'
                       }`}
                     >
                       <Icon className={`h-4 w-4 shrink-0 transition-colors ${
-                        active ? 'text-[#F0ABFC]' : 'text-[#687386] group-hover:text-[#B7C2D3]'
+                        active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'
                       }`} />
                       <span>{tab.label}</span>
-                      {active && <span className="ml-auto hidden h-1.5 w-1.5 rounded-full bg-[#F0ABFC] lg:block" />}
+                      {active && <span className="ml-auto hidden h-1.5 w-1.5 rounded-full bg-emerald-300 lg:block" />}
                     </button>
                   );
                 })}
@@ -289,7 +293,7 @@ export function DashboardPage({ onNavigate }: Props) {
                 type="button"
                 data-nav-admin="true"
                 onClick={() => { setMobileNavOpen(false); onNavigate('/admin'); }}
-                className="flex shrink-0 items-center gap-2.5 rounded-xl border border-[#D879F5]/20 bg-[#D879F5]/[0.07] px-3 py-2.5 text-xs font-medium text-[#C9DFFF] whitespace-nowrap transition-colors hover:bg-[#D879F5]/[0.14] hover:text-white cursor-pointer lg:w-full lg:gap-3"
+                className="flex shrink-0 items-center gap-2.5 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2.5 text-xs font-medium text-emerald-200 whitespace-nowrap transition-colors hover:bg-emerald-600/[0.14] hover:text-white cursor-pointer lg:w-full lg:gap-3"
               >
                 <Shield className="h-4 w-4 shrink-0 text-[#F0ABFC]" />
                 <span>Admin Panel</span>
@@ -299,6 +303,16 @@ export function DashboardPage({ onNavigate }: Props) {
         </nav>
 
         <div className="hidden lg:block mt-auto border-t border-white/[0.06] p-4">
+          {hasPremium && (
+            <button
+              type="button"
+              onClick={() => { setActiveTab('badges'); setBadgesView('catalog'); }}
+              className="mb-3 flex w-full items-center gap-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.10] px-3 py-3 text-left transition hover:border-emerald-300/40 hover:bg-emerald-500/[0.16]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-300"><Gift className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-emerald-100">Gift Premium</span><span className="mt-0.5 block text-[10px] text-emerald-200/60">Share Premium with a friend</span></span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleLogout}
@@ -313,7 +327,7 @@ export function DashboardPage({ onNavigate }: Props) {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] bg-[#080808]/90 px-6 py-3.5 backdrop-blur-md">
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] bg-[#080909]/90 px-6 py-3.5 backdrop-blur-md">
           <div className="flex items-center gap-2 text-sm">
             <span className="text-[#7D8596]">Dashboard</span>
             <span className="text-[#4B5262]">/</span>
@@ -326,11 +340,11 @@ export function DashboardPage({ onNavigate }: Props) {
 
         {/* Workspace Body */}
         <main className={`flex-1 p-6 ${dirty ? 'pb-32' : ''}`}>
-          <div className="mx-auto max-w-[1360px]">
+          <div className="mx-auto max-w-[1440px]">
             <SiteNoticesBar mode="dashboard" onNavigate={onNavigate} />
           </div>
           <div
-            className={`mx-auto max-w-[1360px] ${
+            className={`mx-auto max-w-[1440px] ${
               currentTabMeta.preview ? 'grid grid-cols-1 gap-6 xl:grid-cols-12' : ''
             }`}
           >
@@ -398,7 +412,7 @@ export function DashboardPage({ onNavigate }: Props) {
                         onClick={() => setBadgesView('catalog')}
                         className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                           badgesView === 'catalog'
-                            ? 'bg-[#D879F5] text-white'
+                            ? 'bg-emerald-600 text-white'
                             : 'text-[#9EA6B5] hover:text-white'
                         }`}
                       >
@@ -409,7 +423,7 @@ export function DashboardPage({ onNavigate }: Props) {
                         onClick={() => setBadgesView('admin')}
                         className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                           badgesView === 'admin'
-                            ? 'bg-[#D879F5] text-white'
+                            ? 'bg-emerald-600 text-white'
                             : 'text-[#9EA6B5] hover:text-white'
                         }`}
                       >
@@ -476,7 +490,7 @@ export function DashboardPage({ onNavigate }: Props) {
                 type="button"
                 disabled={saving}
                 onClick={handleSaveProfile}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#D879F5] px-5 py-3 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(216,121,245,0.22)] transition-colors hover:bg-[#E879F9] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(16,185,129,0.22)] transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Save className="h-4 w-4" />
                 {saving ? 'Saving...' : 'Save & Publish'}
