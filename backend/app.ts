@@ -1230,6 +1230,18 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       const sessionId = crypto.randomUUID();
       const now = new Date().toISOString();
       const sessionExpires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      // Store only a masked signup IP; never persist the full address.
+      const rawSignupIp = String(req.ip || '').trim().replace(/^::ffff:/i, '');
+      const signupIpParts = rawSignupIp.split('.');
+      const signupIpMasked = signupIpParts.length === 4
+        ? `${signupIpParts.slice(0, 3).join('.')}.*`
+        : rawSignupIp.includes(':')
+          ? `${rawSignupIp.split(':').slice(0, 4).join(':')}::/64`
+          : '';
+      // These location headers are populated by supported edge proxies when available.
+      const signupCountry = String(req.get('cf-ipcountry') || req.get('x-vercel-ip-country') || '').trim().toUpperCase();
+      const signupSubregion = String(req.get('x-vercel-ip-country-region') || '').trim().slice(0, 60);
+      const signupRegion = [signupCountry, signupSubregion].filter(Boolean).join(' · ').slice(0, 80);
 
       const rawVerifyToken = generateOpaqueToken();
       const verifyTokenHash = hashOpaqueToken(rawVerifyToken);
@@ -1249,9 +1261,9 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
 
       const createAccountTx = db.transaction(() => {
         db.prepare(
-          `INSERT INTO users (id, username, email, password_hash, email_verified, is_admin, role, account_status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 0, ?, ?, 'active', ?, ?)`
-        ).run(userId, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole, now, now);
+          `INSERT INTO users (id, username, email, password_hash, email_verified, is_admin, role, account_status, signup_ip_masked, signup_region, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 0, ?, ?, 'active', ?, ?, ?, ?)`
+        ).run(userId, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole, signupIpMasked, signupRegion, now, now);
 
         db.prepare(
           `INSERT INTO profiles (user_id, display_name, bio, updated_at)
@@ -4657,7 +4669,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         `SELECT u.id, u.username, u.email, u.email_verified, u.is_admin, u.role,
                 u.account_status, u.status_reason, u.staff_role, u.helper_eligible,
                 u.has_premium, u.premium_expires_at, u.creator_verified,
-                u.donated_eur, u.gifted_count, u.has_image_host, u.created_at,
+                u.donated_eur, u.gifted_count, u.has_image_host, u.signup_ip_masked, u.signup_region, u.created_at,
                 COALESCE(p.display_name, u.username) AS display_name,
                 COALESCE(p.avatar_url, '') AS avatar_url,
                 COALESCE(p.views_count, 0) AS views_count
@@ -4665,7 +4677,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
          LEFT JOIN profiles p ON p.user_id = u.id
          ${whereClause}
          ORDER BY u.created_at DESC
-         LIMIT 60`
+         `
       )
       .all(...params) as Array<
       UserRow & {
@@ -4701,6 +4713,8 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         viewsCount: Number(u.views_count || 0),
         entitlements: serializeEntitlements(u),
         createdAt: u.created_at,
+        signupIpMasked: isProtectedAdminIdentity(u) ? '' : (u.signup_ip_masked || ''),
+        signupRegion: isProtectedAdminIdentity(u) ? '' : (u.signup_region || ''),
         badges: getAwardedBadgesForUser(u.id),
       })),
     });
