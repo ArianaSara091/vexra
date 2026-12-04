@@ -398,7 +398,7 @@ export function DashboardPage({ onNavigate }: Props) {
                         onClick={() => setBadgesView('catalog')}
                         className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                           badgesView === 'catalog'
-                            ? 'bg-[#D879F5] text-white'
+                            ? 'bg-emerald-600 text-white'
                             : 'text-[#9EA6B5] hover:text-white'
                         }`}
                       >
@@ -409,7 +409,7 @@ export function DashboardPage({ onNavigate }: Props) {
                         onClick={() => setBadgesView('admin')}
                         className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                           badgesView === 'admin'
-                            ? 'bg-[#D879F5] text-white'
+                            ? 'bg-emerald-600 text-white'
                             : 'text-[#9EA6B5] hover:text-white'
                         }`}
                       >
@@ -476,7 +476,7 @@ export function DashboardPage({ onNavigate }: Props) {
                 type="button"
                 disabled={saving}
                 onClick={handleSaveProfile}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#D879F5] px-5 py-3 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(216,121,245,0.22)] transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(16,185,129,0.22)] transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Save className="h-4 w-4" />
                 {saving ? 'Saving...' : 'Save & Publish'}
