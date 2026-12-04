@@ -166,10 +166,17 @@ export const api = {
     }>('/api/dashboard/smtp-diagnostic');
   },
 
-  verifyEmail(token: string) {
+  verifyEmail(code: string) {
     return request<{ success: boolean; message: string }>('/api/auth/verify-email', {
       method: 'POST',
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ code }),
+    });
+  },
+
+  changeVerificationEmail(email: string) {
+    return request<{ success: boolean; email: string; message: string }>('/api/auth/change-verification-email', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
     });
   },
 

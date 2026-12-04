@@ -22,7 +22,7 @@ import {
   UserRole,
   UserRow,
 } from './db';
-import { getSmtpStatus, sendPasswordResetEmail, sendVerificationEmail, verifySmtpConnection } from './mailer';
+import { getSmtpStatus, sendPasswordResetEmail, sendVerificationCodeEmail, verifySmtpConnection } from './mailer';
 import {
   generateOpaqueToken,
   hashOpaqueToken,
@@ -1224,9 +1224,9 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       const now = new Date().toISOString();
       const sessionExpires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-      const rawVerifyToken = generateOpaqueToken();
-      const verifyTokenHash = hashOpaqueToken(rawVerifyToken);
-      const verifyExpires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const verificationCode = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      const verifyTokenHash = hashOpaqueToken(verificationCode);
+      const verifyExpires = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
       const token = signSessionJwt(userId, sessionId, userCheck.normalized);
       const sessionTokenHash = hashOpaqueToken(token);
@@ -1264,9 +1264,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
 
       createAccountTx();
 
-      const baseUrl = getFrontendBaseUrl(req);
-      const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
-      const mailResult = await sendVerificationEmail(emailCheck.normalized, userCheck.normalized, verifyUrl);
+      const mailResult = await sendVerificationCodeEmail(emailCheck.normalized, userCheck.normalized, verificationCode);
 
       setSessionCookie(res, req, token);
       res.status(201).json({
@@ -1400,10 +1398,10 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       return;
     }
 
-    const rawToken = generateOpaqueToken();
-    const tokenHash = hashOpaqueToken(rawToken);
+    const verificationCode = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    const tokenHash = hashOpaqueToken(verificationCode);
     const now = new Date().toISOString();
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
     db.prepare(`DELETE FROM email_tokens WHERE user_id = ? AND type = 'verify' AND used_at IS NULL`).run(user.id);
     db.prepare(
@@ -1411,9 +1409,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
        VALUES (?, ?, ?, 'verify', ?, ?)`
     ).run(crypto.randomUUID(), user.id, tokenHash, expiresAt, now);
 
-    const baseUrl = getFrontendBaseUrl(req);
-    const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(rawToken)}`;
-    const mailResult = await sendVerificationEmail(user.email, user.username, verifyUrl);
+    const mailResult = await sendVerificationCodeEmail(user.email, user.username, verificationCode);
 
     if (!mailResult.configured) {
       res.status(503).json({
@@ -1447,14 +1443,36 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     });
   });
 
+  // Change the pending verification email address.
+  app.post('/api/auth/change-verification-email', authLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    const user = req.authUser!;
+    const emailCheck = validateEmail(req.body?.email);
+    if (!emailCheck.valid) { res.status(400).json({ error: emailCheck.error }); return; }
+    const existing = db.prepare('SELECT id FROM users WHERE email = ? AND id != ?').get(emailCheck.normalized, user.id);
+    if (existing) { res.status(409).json({ error: 'An account with this email already exists.' }); return; }
+    const verificationCode = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    const tokenHash = hashOpaqueToken(verificationCode);
+    const now = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const mailResult = await sendVerificationCodeEmail(emailCheck.normalized, user.username, verificationCode);
+    if (!mailResult.sent) { res.status(502).json({ error: mailResult.error || 'Unable to send a verification code to this email.' }); return; }
+    db.transaction(() => {
+      db.prepare('UPDATE users SET email = ?, email_verified = 0, updated_at = ? WHERE id = ?').run(emailCheck.normalized, now, user.id);
+      db.prepare("DELETE FROM email_tokens WHERE user_id = ? AND type = 'verify' AND used_at IS NULL").run(user.id);
+      db.prepare("INSERT INTO email_tokens (id, user_id, token_hash, type, expires_at, created_at) VALUES (?, ?, ?, 'verify', ?, ?)").run(crypto.randomUUID(), user.id, tokenHash, expiresAt, now);
+    })();
+    res.json({ success: true, email: emailCheck.normalized, message: 'A new verification code was sent.' });
+  });
+
   // Verify email token
-  app.post('/api/auth/verify-email', authLimiter, (req, res) => {
-    const { token } = req.body ?? {};
-    if (typeof token !== 'string' || !token.trim()) {
-      res.status(400).json({ error: 'Verification token is required.' });
+  app.post('/api/auth/verify-email', authLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const { token, code } = req.body ?? {};
+    const submittedCode = typeof code === 'string' ? code.trim() : typeof token === 'string' ? token.trim() : '';
+    if (!/^\d{6}$/.test(submittedCode)) {
+      res.status(400).json({ error: 'Enter the 6-digit verification code.' });
       return;
     }
-    const tokenHash = hashOpaqueToken(token.trim());
+    const tokenHash = hashOpaqueToken(submittedCode);
     const row = db
       .prepare(
         `SELECT id, user_id, expires_at, used_at FROM email_tokens
@@ -1462,8 +1480,8 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       )
       .get(tokenHash) as { id: string; user_id: string; expires_at: string; used_at: string | null } | undefined;
 
-    if (!row || row.used_at || new Date(row.expires_at).getTime() < Date.now()) {
-      res.status(400).json({ error: 'Verification link is invalid or has expired.' });
+    if (!row || row.user_id !== req.authUser!.id || row.used_at || new Date(row.expires_at).getTime() < Date.now()) {
+      res.status(400).json({ error: 'The code is incorrect or has expired. Request a new code.' });
       return;
     }
 
