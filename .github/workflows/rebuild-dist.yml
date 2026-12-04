@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "src/**"
+      - "backend/**"
       - "index.html"
       - "package.json"
       - "package-lock.json"
@@ -45,14 +46,17 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-      - name: Commit updated dist
+      - name: Build backend
+        run: npm run build:backend
+
+      - name: Commit updated build artifacts
         run: |
-          if git diff --quiet -- dist; then
-            echo "dist is already up to date"
+          if git diff --quiet -- dist dist-backend; then
+            echo "Build artifacts are already up to date"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist
-          git commit -m "Build frontend dist [skip ci]"
+          git add dist dist-backend
+          git commit -m "Build frontend and backend dist [skip ci]"
           git push origin main
