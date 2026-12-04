@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BarChart3,
-  ExternalLink,
   Image as ImageIcon,
   LayoutDashboard,
   LayoutTemplate,
@@ -322,38 +321,11 @@ export function DashboardPage({ onNavigate }: Props) {
             {dirty && <span className="ml-2 text-xs text-amber-400">· Unsaved edits</span>}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {saveFeedback && (
-              <span
-                className={`text-xs ${
-                  saveFeedback.type === 'ok' ? 'text-emerald-400' : 'text-rose-400'
-                }`}
-              >
-                {saveFeedback.text}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => onNavigate(`/${profile.username}`)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-[#E2E8F0] transition-colors hover:bg-white/[0.08] whitespace-nowrap cursor-pointer"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              View Public Page
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleSaveProfile}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#D879F5] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#E879F9] disabled:opacity-60 whitespace-nowrap cursor-pointer"
-            >
-              <Save className="h-3.5 w-3.5" />
-              {saving ? 'Saving...' : 'Save & Publish'}
-            </button>
-          </div>
+
         </header>
 
         {/* Workspace Body */}
-        <main className="flex-1 p-6">
+        <main className={`flex-1 p-6 ${dirty ? 'pb-32' : ''}`}>
           <div className="mx-auto max-w-[1360px]">
             <SiteNoticesBar mode="dashboard" onNavigate={onNavigate} />
           </div>
@@ -489,6 +461,29 @@ export function DashboardPage({ onNavigate }: Props) {
             )}
           </div>
         </main>
+        {dirty && (
+          <div className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#0B0C10]/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:px-6">
+            <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-white">Unsaved changes</p>
+                {saveFeedback && (
+                  <p className={`mt-0.5 truncate text-[11px] ${saveFeedback.type === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    {saveFeedback.text}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveProfile}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#D879F5] px-5 py-3 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(216,121,245,0.22)] transition-colors hover:bg-[#E879F9] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" />
+                {saving ? 'Saving...' : 'Save & Publish'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
