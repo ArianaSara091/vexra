@@ -4639,24 +4639,22 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   app.get('/api/admin/user-directory', requireOwner, (req: AuthedRequest, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase().slice(0, 100) : '';
     const rows = db.prepare(
-      `SELECT id, username, email, email_verified, registration_ip_masked, registration_country, created_at
+      `SELECT id, username, registration_ip_masked, registration_country, created_at
        FROM users
        ORDER BY created_at DESC
        LIMIT 5000`
     ).all() as Array<{
-      id: string; username: string; email: string; email_verified: number;
+      id: string; username: string;
       registration_ip_masked: string; registration_country: string; created_at: string;
     }>;
     const filtered = q ? rows.filter((u) =>
-      u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) ||
+      u.username.toLowerCase().includes(q) ||
       u.registration_country.toLowerCase().includes(q)
     ) : rows;
     res.json({
       users: filtered.map((u) => ({
         id: u.id,
         username: u.username,
-        email: u.email,
-        emailVerified: Boolean(u.email_verified),
         registrationIpMasked: u.registration_ip_masked || '',
         countryCode: u.registration_country || '',
         createdAt: u.created_at,
