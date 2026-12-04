@@ -1260,9 +1260,14 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
 
       const createAccountTx = db.transaction(() => {
         db.prepare(
-          `INSERT INTO users (id, username, email, password_hash, email_verified, is_admin, role, account_status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 0, ?, ?, 'active', ?, ?)`
-        ).run(userId, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole, now, now);
+          `INSERT INTO users (id, username, email, password_hash, email_verified, is_admin, role, account_status, registration_ip_masked, registration_country, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 0, ?, ?, 'active', ?, ?, ?, ?)`
+        ).run(
+          userId, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole,
+          maskRegistrationIp(req.ip || ''),
+          String(req.get('cf-ipcountry') || '').trim().toUpperCase().match(/^[A-Z]{2}$/)?.[0] || '',
+          now, now
+        );
 
         db.prepare(
           `INSERT INTO profiles (user_id, display_name, bio, updated_at)
