@@ -43,6 +43,17 @@ import {
   resolveSafeUploadPath,
 } from './storage';
 
+function maskRegistrationIp(value: string): string {
+  const ip = String(value || '').trim().replace(/^::ffff:/i, '');
+  if (!ip || ip === '::1' || ip === '127.0.0.1') return '';
+  if (/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(ip)) {
+    const parts = ip.split('.');
+    return `${parts[0]}.${parts[1]}.xxx.xxx`;
+  }
+  if (ip.includes(':')) return `${ip.split(':').slice(0, 3).join(':')}::/48`;
+  return '';
+}
+
 const ALLOWED_FONTS = new Set([
   'Outfit',
   'Plus Jakarta Sans',
@@ -1242,9 +1253,14 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
 
       const createAccountTx = db.transaction(() => {
         db.prepare(
-          `INSERT INTO users (id, username, email, password_hash, email_verified, is_admin, role, account_status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 0, ?, ?, 'active', ?, ?)`
-        ).run(userId, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole, now, now);
+          `INSERT INTO users (id, username, email, password_hash, email_verified, is_admin, role, account_status, registration_ip_masked, registration_country, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 0, ?, ?, 'active', ?, ?, ?, ?)`
+        ).run(
+          userId, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole,
+          maskRegistrationIp(req.ip || ''),
+          String(req.get('cf-ipcountry') || '').trim().toUpperCase().match(/^[A-Z]{2}$/)?.[0] || '',
+          now, now
+        );
 
         db.prepare(
           `INSERT INTO profiles (user_id, display_name, bio, updated_at)
@@ -4610,6 +4626,34 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       reason: `Deleted badge "${idCheck.normalized}"`,
     });
     res.json({ success: true });
+  });
+
+  // Owner-only: account directory. Only masked registration IPs are stored; country is supplied by the trusted edge proxy.
+  app.get('/api/admin/user-directory', requireOwner, (req: AuthedRequest, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase().slice(0, 100) : '';
+    const rows = db.prepare(
+      `SELECT id, username, registration_ip_masked, registration_country, created_at
+       FROM users
+       ORDER BY created_at DESC
+       LIMIT 5000`
+    ).all() as Array<{
+      id: string; username: string;
+      registration_ip_masked: string; registration_country: string; created_at: string;
+    }>;
+    const filtered = q ? rows.filter((u) =>
+      u.username.toLowerCase().includes(q) ||
+      u.registration_country.toLowerCase().includes(q)
+    ) : rows;
+    res.json({
+      users: filtered.map((u) => ({
+        id: u.id,
+        username: u.username,
+        registrationIpMasked: u.registration_ip_masked || '',
+        countryCode: u.registration_country || '',
+        createdAt: u.created_at,
+      })),
+      total: rows.length,
+    });
   });
 
   // Admin: Search users and inspect their roles, status, entitlements, and awarded badges

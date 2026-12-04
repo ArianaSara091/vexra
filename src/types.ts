@@ -119,6 +119,14 @@ export interface BadgeRequestEntry {
   createdAt: string;
 }
 
+export interface AdminDirectoryUser {
+  id: string;
+  username: string;
+  registrationIpMasked: string;
+  countryCode: string;
+  createdAt: string;
+}
+
 export interface AdminUserBadgeEntry {
   id: string;
   username: string;
