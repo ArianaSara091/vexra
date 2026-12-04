@@ -1644,7 +1644,22 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       UserRow,
       'id' | 'username' | 'email' | 'email_verified' | 'is_admin' | 'role' | 'staff_role' | 'account_status' | 'created_at'
     >;
-    const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as ProfileRow;
+    if (!user) {
+      res.status(404).json({ error: 'Account not found. Please sign in again.' });
+      return;
+    }
+    let profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as ProfileRow | undefined;
+    if (!profile) {
+      const now = new Date().toISOString();
+      db.prepare(
+        'INSERT OR IGNORE INTO profiles (user_id, display_name, bio, updated_at) VALUES (?, ?, ?, ?)'
+      ).run(userId, user.username, 'Minimalist digital space on vexra.wtf', now);
+      profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as ProfileRow | undefined;
+    }
+    if (!profile) {
+      res.status(500).json({ error: 'Your profile could not be initialized. Please contact support.' });
+      return;
+    }
     const socialLinks = db
       .prepare('SELECT * FROM social_links WHERE user_id = ? ORDER BY sort_order ASC, created_at ASC')
       .all(userId) as SocialLinkRow[];
