@@ -1,5 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle, ArrowLeft, Check, CheckCircle2, ChevronRight, Eye, EyeOff,
+  Info, KeyRound, Lock, Mail, Pencil, Send, Settings, ShieldCheck, Zap
+} from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/authContext';
 
@@ -8,409 +11,290 @@ interface AuthPageProps {
   onNavigate: (path: string) => void;
 }
 
-export function AuthPages({ mode, onNavigate }: AuthPageProps) {
-  const { login, register, refreshUser } = useAuth();
+const inputClass = "w-full rounded-full border border-white/15 bg-white/[0.035] px-5 py-4 text-[15px] text-white outline-none transition placeholder:text-white/35 focus:border-[#ff4169]/80 focus:bg-white/[0.06]";
+const buttonClass = "flex w-full items-center justify-center gap-3 rounded-full bg-[#ff4169] py-4 text-base font-bold text-white shadow-[0_12px_35px_rgba(255,65,105,.18)] transition hover:bg-[#ff5275] disabled:cursor-not-allowed disabled:opacity-55";
 
+export function AuthPages({ mode, onNavigate }: AuthPageProps) {
+  const { login, register, refreshUser, user } = useAuth();
   const searchParams = new URLSearchParams(window.location.search);
   const initialHandle = (searchParams.get('handle') || '').toLowerCase().replace(/[^a-z0-9_.-]/g, '');
-  const queryToken = searchParams.get('token') || '';
-
   const [identifier, setIdentifier] = useState('');
   const [username, setUsername] = useState(initialHandle);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(user?.email || '');
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [step, setStep] = useState(1);
+  const [showPassword, setShowPassword] = useState(false);
+  const [changingEmail, setChangingEmail] = useState(false);
+  const [replacementEmail, setReplacementEmail] = useState(user?.email || '');
   const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
-  const [usernameAvail, setUsernameAvail] = useState<{ checking: boolean; available?: boolean; error?: string }>({
-    checking: false,
-  });
+  const [usernameAvail, setUsernameAvail] = useState<{ checking: boolean; available?: boolean; error?: string }>({ checking: false });
 
-  useEffect(() => {
-    setError('');
-    setSuccessMsg('');
-  }, [mode]);
-
+  useEffect(() => { setError(''); setSuccessMsg(''); }, [mode]);
   useEffect(() => {
     if (mode !== 'register') return;
     const clean = username.trim().toLowerCase();
-    if (clean.length < 2) {
-      setUsernameAvail({ checking: false });
-      return;
-    }
+    if (clean.length < 2) { setUsernameAvail({ checking: false }); return; }
     const timer = setTimeout(async () => {
       setUsernameAvail({ checking: true });
       try {
         const res = await api.checkUsername(clean);
         setUsernameAvail({ checking: false, available: res.available, error: res.error });
-      } catch {
-        setUsernameAvail({ checking: false });
-      }
-    }, 280);
+      } catch { setUsernameAvail({ checking: false }); }
+    }, 300);
     return () => clearTimeout(timer);
   }, [username, mode]);
 
-  useEffect(() => {
-    if (mode !== 'verify-email' || !queryToken) return;
-    setSubmitting(true);
-    api
-      .verifyEmail(queryToken)
-      .then(async (res) => {
-        setSuccessMsg(res.message || 'Email verified successfully.');
-        await refreshUser();
-      })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Verification link is invalid or expired.');
-      })
-      .finally(() => setSubmitting(false));
-  }, [mode, queryToken, refreshUser]);
+  const passwordChecks = useMemo(() => ({
+    length: password.length >= 16,
+    lower: /[a-z]/.test(password),
+    upper: /[A-Z]/.test(password),
+    digit: /\\d/.test(password),
+    special: /[^A-Za-z0-9]/.test(password),
+  }), [password]);
+  const passwordValid = Object.values(passwordChecks).every(Boolean);
 
   const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError('');
-    try {
-      await login(identifier, password);
-      onNavigate('/dashboard');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to sign in.');
-    } finally {
-      setSubmitting(false);
-    }
+    e.preventDefault(); setSubmitting(true); setError('');
+    try { await login(identifier, password); onNavigate('/dashboard'); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Unable to sign in.'); }
+    finally { setSubmitting(false); }
   };
 
   const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError('');
+    e.preventDefault(); setSubmitting(true); setError('');
     try {
-      await register(username, email, password);
-      onNavigate('/dashboard');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create account.');
-    } finally {
-      setSubmitting(false);
-    }
+      await register(username.trim().toLowerCase(), email.trim(), password);
+      onNavigate('/verify-email');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to create account.'); }
+    finally { setSubmitting(false); }
+  };
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault(); setSubmitting(true); setError('');
+    try {
+      const res = await api.verifyEmail(code);
+      setSuccessMsg(res.message || 'Email verified successfully.');
+      await refreshUser();
+    } catch (err) { setError(err instanceof Error ? err.message : 'The code is incorrect or expired.'); }
+    finally { setSubmitting(false); }
+  };
+
+  const handleResend = async () => {
+    setResending(true); setError(''); setSuccessMsg('');
+    try {
+      const res = await api.resendVerification();
+      setSuccessMsg(res.message || 'A new code has been sent.');
+      setCode('');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to resend the code.'); }
+    finally { setResending(false); }
+  };
+
+  const handleChangeEmail = async (e: React.FormEvent) => {
+    e.preventDefault(); setSubmitting(true); setError(''); setSuccessMsg('');
+    try {
+      const res = await api.changeVerificationEmail(replacementEmail.trim());
+      setEmail(res.email); setChangingEmail(false); setCode('');
+      setSuccessMsg(res.message || 'A new code has been sent.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to change email.'); }
+    finally { setSubmitting(false); }
   };
 
   const handleForgot = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError('');
-    setSuccessMsg('');
-    try {
-      const res = await api.forgotPassword(email);
-      if (!res.success) {
-        setError(res.error || res.message || 'Unable to send reset email.');
-        return;
-      }
-      setSuccessMsg(res.message);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to process reset request.');
-    } finally {
-      setSubmitting(false);
-    }
+    e.preventDefault(); setSubmitting(true); setError(''); setSuccessMsg('');
+    try { const res = await api.forgotPassword(email); if (!res.success) setError(res.error || res.message); else setSuccessMsg(res.message); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Unable to process reset request.'); }
+    finally { setSubmitting(false); }
   };
 
   const handleReset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError('');
-    setSuccessMsg('');
-    try {
-      const res = await api.resetPassword(queryToken, newPassword);
-      setSuccessMsg(res.message);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reset password.');
-    } finally {
-      setSubmitting(false);
-    }
+    e.preventDefault(); setSubmitting(true); setError(''); setSuccessMsg('');
+    try { const res = await api.resetPassword(searchParams.get('token') || '', newPassword); setSuccessMsg(res.message); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Unable to reset password.'); }
+    finally { setSubmitting(false); }
   };
 
+  const brand = (
+    <header className="relative z-10 mx-auto flex w-full max-w-[1180px] items-center justify-between">
+      <button type="button" onClick={() => onNavigate('/')} className="flex items-center gap-3 text-left">
+        <span className="flex h-14 w-14 items-center justify-center rounded-[20px] bg-[#ff4169] shadow-[0_10px_35px_rgba(255,65,105,.25)]"><Zap className="h-7 w-7 fill-white text-white" /></span>
+        <span className="text-[27px] font-extrabold tracking-tight text-white">vexra</span>
+      </button>
+      <div className="flex items-center gap-3">
+        <a href="mailto:support@vexra.wtf" aria-label="Contact support" className="flex h-14 w-14 items-center justify-center rounded-full border border-[#ff4169]/40 bg-[#ff4169]/10 text-[#ff4169]"><Settings className="h-6 w-6" /></a>
+        <a href="https://discord.com" aria-label="Discord" className="flex h-14 w-14 items-center justify-center rounded-full bg-[#5865F2]/20 text-[#8d9aff]"><MessageDiscord /></a>
+      </div>
+    </header>
+  );
+
   return (
-    <div className="relative flex min-h-screen flex-col justify-between overflow-hidden bg-[#050407] px-6 py-8 text-[#F8FAFC]">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "linear-gradient(rgba(216,121,245,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(216,121,245,.10) 1px, transparent 1px)", backgroundSize: "48px 48px", maskImage: "linear-gradient(to bottom, black, transparent 80%)" }} />
-        <div className="absolute left-1/2 top-0 h-72 w-px -translate-x-1/2 bg-gradient-to-b from-fuchsia-100/80 via-fuchsia-400/20 to-transparent shadow-[0_0_55px_20px_rgba(216,121,245,.2)]" />
-        <div className="absolute left-1/2 top-20 h-80 w-80 -translate-x-1/2 rounded-full bg-fuchsia-500/10 blur-[100px]" />
-      </div>
-      <div className="relative z-10 mx-auto flex w-full max-w-md items-center justify-between">
-        <button
-          type="button"
-          onClick={() => onNavigate('/')}
-          className="inline-flex items-center gap-2 text-xs text-[#9EA6B5] hover:text-white cursor-pointer"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to vexra.wtf
-        </button>
-        <span className="font-display text-sm font-bold text-white">vexra.wtf</span>
-      </div>
+    <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#080606] px-5 py-7 text-white sm:px-8 sm:py-9">
+      <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 52% 42% at 2% 2%, rgba(116,34,52,.78), transparent 72%), radial-gradient(ellipse 48% 48% at 100% 0%, rgba(255,112,38,.78), transparent 72%), radial-gradient(ellipse 45% 36% at 50% 42%, rgba(72,25,20,.22), transparent 75%), linear-gradient(180deg,#10090a 0%,#080606 72%)' }} />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_0%,rgba(0,0,0,.2)_35%,#080606_100%)]" />
+      {brand}
 
-      <div className="relative z-10 mx-auto my-12 w-full max-w-md rounded-[2rem] border border-fuchsia-200/15 bg-[#100B16]/85 p-7 shadow-[0_30px_100px_rgba(0,0,0,.6),0_0_50px_rgba(216,121,245,.08)] backdrop-blur-2xl">
-        {mode === 'login' && (
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <h1 className="font-display text-2xl font-semibold text-white">Sign in</h1>
-              <p className="mt-1 text-xs text-[#9EA6B5]">Access your vexra.wtf dashboard and analytics.</p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#C4C9D4]">Username or Email</label>
-              <input
-                type="text"
-                required
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="handle or you@domain.com"
-                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-[#08060B] px-3.5 py-2.5 text-sm text-white placeholder-[#5B6374] focus:border-[#D879F5] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-medium text-[#C4C9D4]">Password</label>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/forgot-password')}
-                  className="text-xs text-[#D879F5] hover:text-[#4CA5FF] cursor-pointer"
-                >
-                  Forgot password?
-                </button>
-              </div>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-[#08060B] px-3.5 py-2.5 text-sm text-white focus:border-[#D879F5] focus:outline-none"
-              />
-            </div>
-
-            {error && <p className="text-xs text-rose-400">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded-full bg-gradient-to-r from-[#D879F5] to-[#A855F7] py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#E879F9] disabled:opacity-60 cursor-pointer"
-            >
-              {submitting ? 'Signing in...' : 'Sign In'}
-            </button>
-
-            <p className="pt-2 text-center text-xs text-[#9EA6B5]">
-              Need a handle?{' '}
-              <button
-                type="button"
-                onClick={() => onNavigate('/register')}
-                className="font-medium text-white hover:text-[#D879F5] cursor-pointer"
-              >
-                Create account
-              </button>
+      <section className="relative z-10 mx-auto my-auto w-full max-w-[1180px] py-16 sm:py-20">
+        {(mode === 'register' || mode === 'verify-email') && (
+          <>
+            <h1 className="font-display text-[38px] font-extrabold leading-tight tracking-[-.04em] sm:text-[52px]">
+              {mode === 'verify-email' ? 'Verify Your Email Address' : 'Create Your Account'}
+            </h1>
+            <p className="mt-4 max-w-2xl text-lg text-white/60 sm:text-[25px]">
+              {mode === 'verify-email' ? 'One last step to activate your VEXRA account.' : 'Claim your name and start building your bio.'}
             </p>
-          </form>
+            {mode === 'register' && (
+              <div className="mt-12 flex max-w-[900px] items-center gap-4 text-base sm:text-[23px]">
+                <div className={`flex items-center gap-3 ${step === 1 ? 'font-semibold text-white' : 'text-white/55'}`}>
+                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 ${step === 1 ? 'border-[#ff4169] text-[#ff4169]' : 'border-emerald-400 bg-emerald-400 text-white'}`}>{step === 1 ? '1' : <Check className="h-6 w-6" />}</span>
+                  <span>Your Name</span>
+                </div>
+                <div className={`h-[2px] flex-1 ${step === 2 ? 'bg-emerald-400' : 'bg-white/10'}`} />
+                <div className={`flex items-center gap-3 ${step === 2 ? 'font-semibold text-white' : 'text-white/45'}`}>
+                  <span className={`flex h-11 w-11 items-center justify-center rounded-full border-2 ${step === 2 ? 'border-[#ff4169] text-[#ff4169]' : 'border-white/20'}`}>2</span><span>Account</span>
+                </div>
+              </div>
+            )}
+          </>
         )}
 
-        {mode === 'register' && (
-          <form onSubmit={handleRegister} className="space-y-4">
-            <div>
-              <h1 className="font-display text-2xl font-semibold text-white">Claim your handle</h1>
-              <p className="mt-1 text-xs text-[#9EA6B5]">
-                Reserve your unique vexra.wtf/username address.
-              </p>
+        {mode === 'register' && step === 1 && (
+          <div className="mt-12 max-w-[900px]">
+            <div className="mb-10 flex items-start gap-5 rounded-[30px] border border-[#8d8aff]/50 bg-[#34304b]/55 px-7 py-6 text-lg text-white/75 sm:text-[24px]">
+              <Info className="mt-1 h-7 w-7 shrink-0 text-[#9b9aff]" />
+              <p>A Discord account is required: you'll connect it right after registering to verify your account.</p>
             </div>
+            <label className="mb-4 block text-lg font-medium sm:text-[25px]">Name <span className="text-[#ff4169]">*</span></label>
+            <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
+              <span className="flex items-center border-r border-white/15 px-5 text-3xl font-semibold text-[#ff4169]">@</span>
+              <span className="flex items-center border-r border-white/15 px-5 text-base text-white/55 sm:text-[23px]">vexra.wtf/</span>
+              <input value={username} onChange={e => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g,''))} minLength={2} maxLength={24} placeholder="yourname" className="min-w-0 flex-1 bg-transparent px-5 py-5 text-lg outline-none placeholder:text-white/35 sm:text-[23px]" />
+            </div>
+            {usernameAvail.checking && <p className="mt-3 text-sm text-white/50">Checking availability…</p>}
+            {usernameAvail.error && <p className="mt-3 text-sm text-rose-400">{usernameAvail.error}</p>}
+            {usernameAvail.available && <p className="mt-3 text-sm text-emerald-400">This name is available.</p>}
+            <button type="button" disabled={username.trim().length < 2 || usernameAvail.checking || usernameAvail.available === false} onClick={() => { setError(''); setStep(2); }} className={`${buttonClass} mt-10 text-xl`}> <ChevronRight className="h-6 w-6" /> Next </button>
+            <p className="mt-14 text-center text-base text-white/55 sm:text-[23px]">Already have an account? <button onClick={() => onNavigate('/login')} className="font-semibold text-[#ff4169]">Log In</button></p>
+          </div>
+        )}
 
+        {mode === 'register' && step === 2 && (
+          <form onSubmit={handleRegister} className="mt-12 max-w-[900px] space-y-9">
             <div>
-              <label className="block text-xs font-medium text-[#C4C9D4]">Username</label>
-              <div className="mt-1.5 flex items-center rounded-2xl border border-white/10 bg-[#08060B] px-3.5 focus-within:border-[#D879F5]">
-                <span className="font-mono-tabular text-xs text-[#7D8596]">vexra.wtf/</span>
-                <input
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={24}
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ''))}
-                  placeholder="username"
-                  className="w-full bg-transparent py-2.5 pl-0.5 font-mono-tabular text-sm text-white placeholder-[#5B6374] focus:outline-none"
-                />
+              <label className="mb-4 block text-lg font-medium sm:text-[25px]">Email Address <span className="text-[#ff4169]">*</span></label>
+              <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
+                <span className="flex items-center border-r border-white/15 px-5 text-[#ff4169]"><Mail className="h-7 w-7" /></span>
+                <input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="min-w-0 flex-1 bg-transparent px-5 py-5 text-lg outline-none sm:text-[23px]" />
               </div>
-              {usernameAvail.error && <p className="mt-1 text-xs text-rose-400">{usernameAvail.error}</p>}
-              {usernameAvail.available && (
-                <p className="mt-1 text-xs text-emerald-400">Available</p>
-              )}
             </div>
-
             <div>
-              <label className="block text-xs font-medium text-[#C4C9D4]">Email Address</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@domain.com"
-                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-[#08060B] px-3.5 py-2.5 text-sm text-white placeholder-[#5B6374] focus:border-[#D879F5] focus:outline-none"
-              />
+              <label className="mb-4 block text-lg font-medium sm:text-[25px]">Password <span className="text-[#ff4169]">*</span></label>
+              <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
+                <span className="flex items-center border-r border-white/15 px-5 text-[#ff4169]"><Lock className="h-7 w-7" /></span>
+                <input type={showPassword ? 'text' : 'password'} required autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-5 py-5 text-lg outline-none sm:text-[23px]" />
+                <button type="button" onClick={()=>setShowPassword(v=>!v)} className="border-l border-white/15 px-5 text-[#ff4169]">{showPassword?<EyeOff className="h-7 w-7"/>:<Eye className="h-7 w-7"/>}</button>
+              </div>
+              <p className="mt-3 text-base leading-relaxed text-white/60 sm:text-[22px]">At least 16 characters, with lower and upper case letters, a digit and a special character.</p>
+              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/45 sm:text-sm">
+                {Object.entries({ '16+ characters':passwordChecks.length, 'Lowercase':passwordChecks.lower, 'Uppercase':passwordChecks.upper, 'A digit':passwordChecks.digit, 'Special character':passwordChecks.special }).map(([label,ok])=><span key={label} className={ok?'text-emerald-400':'text-white/45'}>{ok?'✓':'○'} {label}</span>)}
+              </div>
             </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#C4C9D4]">Password</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
-                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-[#08060B] px-3.5 py-2.5 text-sm text-white placeholder-[#5B6374] focus:border-[#D879F5] focus:outline-none"
-              />
-            </div>
-
-            {error && <p className="text-xs text-rose-400">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded-full bg-gradient-to-r from-[#D879F5] to-[#A855F7] py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#E879F9] disabled:opacity-60 cursor-pointer"
-            >
-              {submitting ? 'Creating account...' : 'Create Account'}
-            </button>
-
-            <p className="pt-2 text-center text-xs text-[#9EA6B5]">
-              Already registered?{' '}
-              <button
-                type="button"
-                onClick={() => onNavigate('/login')}
-                className="font-medium text-white hover:text-[#D879F5] cursor-pointer"
-              >
-                Sign in
-              </button>
-            </p>
+            <p className="text-sm leading-relaxed text-white/55 sm:text-lg">By registering, you agree to our <a href="/terms" className="font-semibold text-white">Terms of Service</a>. Read our <a href="/privacy" className="font-semibold text-white">Privacy Policy</a> to learn how we handle your data.</p>
+            {error && <p className="text-sm text-rose-400">{error}</p>}
+            <button type="submit" disabled={submitting || !passwordValid || !email.trim()} className={buttonClass}>{submitting?'Creating account…':<><ShieldCheck className="h-6 w-6"/> Create Account</>}</button>
+            <button type="button" onClick={()=>{setStep(1);setError('');}} className="mx-auto flex items-center gap-3 py-3 text-lg text-white/80"><ArrowLeft className="h-5 w-5 text-[#ff4169]"/> Back</button>
+            <p className="text-center text-base text-white/55 sm:text-[23px]">Already have an account? <button type="button" onClick={()=>onNavigate('/login')} className="font-semibold text-[#ff4169]">Log In</button></p>
           </form>
         )}
 
         {mode === 'verify-email' && (
-          <div className="space-y-4 text-center">
-            {submitting ? (
-              <p className="text-sm text-[#C4C9D4]">Verifying your email token...</p>
-            ) : successMsg ? (
-              <>
-                <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" />
-                <h1 className="font-display text-xl font-semibold text-white">Email Verified</h1>
-                <p className="text-xs text-[#A1A7B3]">{successMsg}</p>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/dashboard')}
-                  className="mt-2 w-full rounded-full bg-gradient-to-r from-[#D879F5] to-[#A855F7] py-2.5 text-sm font-medium text-white hover:bg-[#E879F9] cursor-pointer"
-                >
-                  Continue to Dashboard
-                </button>
-              </>
+          <div className="mt-12 max-w-[900px]">
+            {successMsg ? (
+              <div className="rounded-[30px] border border-emerald-400/30 bg-emerald-400/10 p-8">
+                <div className="flex items-center gap-4"><CheckCircle2 className="h-10 w-10 text-emerald-400"/><h2 className="text-2xl font-bold">Email verified</h2></div>
+                <p className="mt-4 text-lg text-white/65">{successMsg}</p>
+                <button onClick={()=>onNavigate('/dashboard')} className={`${buttonClass} mt-8`}>Continue to Dashboard <ChevronRight/></button>
+              </div>
+            ) : changingEmail ? (
+              <form onSubmit={handleChangeEmail} className="space-y-6">
+                <label className="block text-lg font-medium">New email address</label>
+                <input type="email" required value={replacementEmail} onChange={e=>setReplacementEmail(e.target.value)} className={inputClass}/>
+                {error && <p className="text-sm text-rose-400">{error}</p>}
+                <button type="submit" disabled={submitting} className={buttonClass}>{submitting?'Sending…':'Send new code'}</button>
+                <button type="button" onClick={()=>setChangingEmail(false)} className="mx-auto flex items-center gap-2 text-white/75"><ArrowLeft className="h-4 w-4"/> Back</button>
+              </form>
             ) : (
               <>
-                <AlertCircle className="mx-auto h-10 w-10 text-rose-400" />
-                <h1 className="font-display text-xl font-semibold text-white">Verification Failed</h1>
-                <p className="text-xs text-[#A1A7B3]">{error || 'Missing verification token.'}</p>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/login')}
-                  className="mt-2 w-full rounded-lg border border-white/12 bg-white/[0.04] py-2.5 text-sm font-medium text-white hover:bg-white/[0.08] cursor-pointer"
-                >
-                  Go to Sign In
-                </button>
+                <div className="mb-10 rounded-[24px] border border-emerald-400/25 bg-[#11100f]/90 px-6 py-5 text-lg text-white/85 sm:text-[22px]">
+                  <div className="flex items-center gap-4"><CheckCircle2 className="h-9 w-9 shrink-0 text-emerald-400"/><span>Your account has been created. Check your inbox to verify your email address.</span></div>
+                </div>
+                <p className="max-w-3xl text-lg leading-relaxed text-white/60 sm:text-[23px]">We sent a 6-digit code to <strong className="font-semibold text-white">{user?.email || email || 'your email address'}</strong> to verify your email address. It can take a few minutes to arrive. If it doesn't show up, check your spam folder.</p>
+                <form onSubmit={handleVerify} className="mt-10">
+                  <label className="mb-4 block text-lg font-medium sm:text-[25px]">Code <span className="text-[#ff4169]">*</span></label>
+                  <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
+                    <span className="flex items-center border-r border-white/15 px-5 text-[#ff4169]"><KeyRound className="h-7 w-7"/></span>
+                    <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="••••••" className="w-full bg-transparent px-4 py-5 text-center text-2xl tracking-[.8em] text-white outline-none placeholder:text-white/30"/>
+                  </div>
+                  <p className="mt-4 text-base text-white/55 sm:text-[22px]">The code expires in 10 minutes.</p>
+                  {error && <p className="mt-4 text-sm text-rose-400">{error}</p>}
+                  {successMsg && <p className="mt-4 text-sm text-emerald-400">{successMsg}</p>}
+                  <button type="submit" disabled={submitting || code.length!==6} className={`${buttonClass} mt-9`}>{submitting?'Verifying…':'Verify Email'}</button>
+                </form>
+                <button type="button" onClick={()=>{setChangingEmail(true);setReplacementEmail(user?.email || email);setError('');}} className="mt-8 flex w-full items-center justify-center gap-3 rounded-full border border-white/15 bg-white/[.025] py-4 text-lg font-semibold"><Pencil className="h-5 w-5 text-[#ff4169]"/> Change Email</button>
+                <button type="button" disabled={resending} onClick={handleResend} className="mt-4 flex w-full items-center justify-center gap-3 rounded-full border border-white/15 bg-white/[.025] py-4 text-lg font-semibold disabled:opacity-50"><Send className="h-5 w-5 text-[#ff4169]"/> {resending?'Sending…':'Resend Code'}</button>
+                {successMsg && <p className="mt-4 text-center text-sm text-emerald-400">{successMsg}</p>}
+                <div className="mt-10 rounded-[24px] border border-[#8d8aff]/45 bg-[#302c49]/55 px-7 py-6 text-lg text-white/65">
+                  <div className="flex items-center gap-4"><Mail className="h-6 w-6 text-[#a19cff]"/> <span>Nothing arrived?</span></div>
+                  <a href="mailto:support@vexra.wtf" className="mt-3 inline-block font-semibold text-[#a19cff] underline underline-offset-4">Contact Support</a>
+                </div>
+                <button type="button" onClick={()=>onNavigate('/login')} className="mx-auto mt-10 flex items-center gap-3 text-lg text-white/80"><ArrowLeft className="h-5 w-5 text-[#ff4169]"/> Use Another Account</button>
               </>
             )}
           </div>
         )}
 
+        {mode === 'login' && (
+          <form onSubmit={handleLogin} className="mx-auto mt-8 max-w-[560px] space-y-6">
+            <h1 className="font-display text-4xl font-extrabold tracking-tight">Welcome back</h1>
+            <p className="text-lg text-white/55">Sign in to your VEXRA account.</p>
+            <label className="block text-base">Username or Email<input required value={identifier} onChange={e=>setIdentifier(e.target.value)} className={`${inputClass} mt-3`} placeholder="username or you@example.com"/></label>
+            <label className="block text-base">Password<div className="relative mt-3"><input type={showPassword?'text':'password'} required value={password} onChange={e=>setPassword(e.target.value)} className={inputClass}/><button type="button" onClick={()=>setShowPassword(v=>!v)} className="absolute right-5 top-1/2 -translate-y-1/2 text-[#ff4169]">{showPassword?<EyeOff/>:<Eye/>}</button></div></label>
+            <div className="text-right"><button type="button" onClick={()=>onNavigate('/forgot-password')} className="text-[#ff4169]">Forgot password?</button></div>
+            {error && <p className="text-sm text-rose-400">{error}</p>}
+            <button type="submit" disabled={submitting} className={buttonClass}>{submitting?'Signing in…':'Log In'}</button>
+            <p className="text-center text-white/55">Don't have an account? <button type="button" onClick={()=>onNavigate('/register')} className="font-semibold text-[#ff4169]">Create Account</button></p>
+          </form>
+        )}
+
         {mode === 'forgot-password' && (
-          <form onSubmit={handleForgot} className="space-y-4">
-            <div>
-              <h1 className="font-display text-2xl font-semibold text-white">Reset password</h1>
-              <p className="mt-1 text-xs text-[#9EA6B5]">
-                Enter your account email and we will send a reset link from noreply@vexra.wtf.
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#C4C9D4]">Email Address</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@domain.com"
-                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-[#08060B] px-3.5 py-2.5 text-sm text-white focus:border-[#D879F5] focus:outline-none"
-              />
-            </div>
-
-            {error && <p className="text-xs text-rose-400">{error}</p>}
-            {successMsg && <p className="text-xs text-emerald-400">{successMsg}</p>}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded-full bg-gradient-to-r from-[#D879F5] to-[#A855F7] py-2.5 text-sm font-medium text-white hover:bg-[#E879F9] disabled:opacity-60 cursor-pointer"
-            >
-              {submitting ? 'Sending...' : 'Send Reset Link'}
-            </button>
-
-            <p className="pt-2 text-center text-xs text-[#9EA6B5]">
-              <button
-                type="button"
-                onClick={() => onNavigate('/login')}
-                className="font-medium text-white hover:text-[#D879F5] cursor-pointer"
-              >
-                Return to Sign In
-              </button>
-            </p>
+          <form onSubmit={handleForgot} className="mx-auto mt-8 max-w-[560px] space-y-6">
+            <h1 className="font-display text-4xl font-extrabold">Reset password</h1>
+            <p className="text-lg text-white/55">Enter your account email and we'll send a reset link.</p>
+            <input type="email" required value={email} onChange={e=>setEmail(e.target.value)} className={inputClass} placeholder="you@example.com"/>
+            {error && <p className="text-sm text-rose-400">{error}</p>}{successMsg && <p className="text-sm text-emerald-400">{successMsg}</p>}
+            <button type="submit" disabled={submitting} className={buttonClass}>{submitting?'Sending…':'Send Reset Link'}</button>
+            <button type="button" onClick={()=>onNavigate('/login')} className="mx-auto flex items-center gap-2 text-white/70"><ArrowLeft/> Return to Sign In</button>
           </form>
         )}
 
         {mode === 'reset-password' && (
-          <form onSubmit={handleReset} className="space-y-4">
-            <div>
-              <h1 className="font-display text-2xl font-semibold text-white">Set new password</h1>
-              <p className="mt-1 text-xs text-[#9EA6B5]">Choose a strong password for your account.</p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#C4C9D4]">New Password</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
-                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-[#08060B] px-3.5 py-2.5 text-sm text-white focus:border-[#D879F5] focus:outline-none"
-              />
-            </div>
-
-            {error && <p className="text-xs text-rose-400">{error}</p>}
-            {successMsg && <p className="text-xs text-emerald-400">{successMsg}</p>}
-
-            {successMsg ? (
-              <button
-                type="button"
-                onClick={() => onNavigate('/login')}
-                className="w-full rounded-full bg-gradient-to-r from-[#D879F5] to-[#A855F7] py-2.5 text-sm font-medium text-white hover:bg-[#E879F9] cursor-pointer"
-              >
-                Sign In with New Password
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={submitting || !queryToken}
-                className="w-full rounded-full bg-gradient-to-r from-[#D879F5] to-[#A855F7] py-2.5 text-sm font-medium text-white hover:bg-[#E879F9] disabled:opacity-60 cursor-pointer"
-              >
-                {submitting ? 'Updating...' : 'Update Password'}
-              </button>
-            )}
+          <form onSubmit={handleReset} className="mx-auto mt-8 max-w-[560px] space-y-6">
+            <h1 className="font-display text-4xl font-extrabold">Set new password</h1>
+            <input type="password" required minLength={8} value={newPassword} onChange={e=>setNewPassword(e.target.value)} className={inputClass} placeholder="New password"/>
+            {error && <p className="text-sm text-rose-400">{error}</p>}{successMsg && <p className="text-sm text-emerald-400">{successMsg}</p>}
+            {successMsg ? <button type="button" onClick={()=>onNavigate('/login')} className={buttonClass}>Sign In with New Password</button> : <button type="submit" disabled={submitting || !searchParams.get('token')} className={buttonClass}>{submitting?'Updating…':'Update Password'}</button>}
           </form>
         )}
-      </div>
+      </section>
 
-      <div className="relative z-10 text-center text-xs text-[#8F829B]">vexra.wtf</div>
-    </div>
+      <footer className="relative z-10 mx-auto w-full max-w-[1180px] text-sm text-white/50"> <span className="font-semibold text-[#ff4169]">©</span> 2020–2026 vexra </footer>
+    </main>
   );
+}
+
+function MessageDiscord() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 fill-current"><path d="M19.7 5.3A18.2 18.2 0 0 0 15.2 4l-.6 1.2a16.7 16.7 0 0 0-5.2 0L8.8 4a18.2 18.2 0 0 0-4.5 1.3C1.5 9.5.7 13.6 1.1 17.7a18.3 18.3 0 0 0 5.5 2.8l1.2-2a11.8 11.8 0 0 1-1.9-.9l.5-.4a13 13 0 0 0 11.2 0l.5.4a11.8 11.8 0 0 1-1.9.9l1.2 2a18.3 18.3 0 0 0 5.5-2.8c.5-4.8-.8-8.8-3.2-12.4ZM8.7 14.8c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg>;
 }
