@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
+  Gift,
   BarChart3,
   Image as ImageIcon,
   LayoutDashboard,
@@ -104,6 +105,7 @@ export function DashboardPage({ onNavigate }: Props) {
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
   const [customButtons, setCustomButtons] = useState<CustomButton[]>([]);
   const [badges, setBadges] = useState<AwardedBadge[]>([]);
+  const [hasPremium, setHasPremium] = useState(false);
   const [canClaimFirstAdmin, setCanClaimFirstAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -118,14 +120,16 @@ export function DashboardPage({ onNavigate }: Props) {
       setLoading(true);
     }
     try {
-      const [bundle, adminStatus] = await Promise.all([
+      const [bundle, adminStatus, badgeData] = await Promise.all([
         api.getDashboard(),
         api.getAdminStatus().catch(() => ({ isAdmin: false, role: 'user' as const, canClaimFirstAdmin: false })),
+        api.getBadges().catch(() => null),
       ]);
       setProfile(bundle.profile);
       setSocialLinks(bundle.socialLinks);
       setCustomButtons(bundle.customButtons);
       setBadges(bundle.badges || []);
+      setHasPremium(Boolean(badgeData?.entitlements?.hasPremium));
       setUserDirect(bundle.user);
       setCanClaimFirstAdmin(Boolean(adminStatus.canClaimFirstAdmin));
       if (!silent) {
@@ -299,6 +303,16 @@ export function DashboardPage({ onNavigate }: Props) {
         </nav>
 
         <div className="hidden lg:block mt-auto border-t border-white/[0.06] p-4">
+          {hasPremium && (
+            <button
+              type="button"
+              onClick={() => { setActiveTab('badges'); setBadgesView('catalog'); }}
+              className="mb-3 flex w-full items-center gap-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.10] px-3 py-3 text-left transition hover:border-emerald-300/40 hover:bg-emerald-500/[0.16]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-300"><Gift className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-emerald-100">Gift Premium</span><span className="mt-0.5 block text-[10px] text-emerald-200/60">Share Premium with a friend</span></span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleLogout}
