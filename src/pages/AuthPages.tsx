@@ -53,7 +53,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
     length: password.length >= 16,
     lower: /[a-z]/.test(password),
     upper: /[A-Z]/.test(password),
-    digit: /\\d/.test(password),
+    digit: /\d/.test(password),
     special: /[^A-Za-z0-9]/.test(password),
   }), [password]);
   const passwordValid = Object.values(passwordChecks).every(Boolean);
