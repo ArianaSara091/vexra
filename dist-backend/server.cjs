@@ -2629,7 +2629,22 @@ function createBackendApp(options) {
     const userId = req.authUser.id;
     refreshExpiredPremiumIfNeeded(userId);
     const user = db.prepare("SELECT id, username, email, email_verified, is_admin, role, staff_role, account_status, created_at FROM users WHERE id = ?").get(userId);
-    const profile = db.prepare("SELECT * FROM profiles WHERE user_id = ?").get(userId);
+    if (!user) {
+      res.status(404).json({ error: "Account not found. Please sign in again." });
+      return;
+    }
+    let profile = db.prepare("SELECT * FROM profiles WHERE user_id = ?").get(userId);
+    if (!profile) {
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      db.prepare(
+        "INSERT OR IGNORE INTO profiles (user_id, display_name, bio, updated_at) VALUES (?, ?, ?, ?)"
+      ).run(userId, user.username, "Minimalist digital space on vexra.wtf", now);
+      profile = db.prepare("SELECT * FROM profiles WHERE user_id = ?").get(userId);
+    }
+    if (!profile) {
+      res.status(500).json({ error: "Your profile could not be initialized. Please contact support." });
+      return;
+    }
     const socialLinks = db.prepare("SELECT * FROM social_links WHERE user_id = ? ORDER BY sort_order ASC, created_at ASC").all(userId);
     const customButtons = db.prepare("SELECT * FROM custom_buttons WHERE user_id = ? ORDER BY sort_order ASC, created_at ASC").all(userId);
     const uploadedFiles = db.prepare(
