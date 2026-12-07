@@ -165,7 +165,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
           <div className="mt-12 max-w-[900px]">
             <div className="mb-7 flex items-start gap-3 rounded-[24px] border border-[#8d8aff]/50 bg-[#34304b]/55 px-5 py-5 text-[16px] leading-relaxed text-white/75 sm:mb-9 sm:gap-4 sm:px-6 sm:py-5 sm:text-[17px] lg:text-[18px]">
               <Info className="mt-1 h-7 w-7 shrink-0 text-[#9b9aff]" />
-              <p>A Discord account is required: you'll connect it right after registering to verify your account.</p>
+              <p>Join the VEXRA Discord community for updates and support. Account registration and email verification happen here on VEXRA.</p>
             </div>
             <label className="mb-3 block text-[16px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Name <span className="text-[#ff4169]">*</span></label>
             <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
@@ -266,7 +266,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
             {error && <p className="text-sm text-rose-400">{error}</p>}
             <button type="submit" disabled={submitting} className={buttonClass}>{submitting?'Signing in…':'Log In'}</button>
             <a href="https://discord.gg/vexrawtf" target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-3 rounded-full border border-[#5865F2]/45 bg-[#5865F2]/15 py-4 text-base font-semibold text-white transition hover:bg-[#5865F2]/25">
-              <MessageDiscord /> Connect with Discord
+              <MessageDiscord /> Join VEXRA Discord
             </a>
             <p className="text-center text-white/55">Don't have an account? <button type="button" onClick={()=>onNavigate('/register')} className="font-semibold text-[#ff4169]">Create Account</button></p>
           </form>
