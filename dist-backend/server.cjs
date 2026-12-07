@@ -118,6 +118,7 @@ var config = {
   },
   adminEmails: (process.env.ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),
   discordUrl: sanitizeDiscordUrl(process.env.DISCORD_URL),
+  geminiApiKey: cleanEnv(process.env.GEMINI_API_KEY),
   paymentWebhookSecret: cleanEnv(process.env.PAYMENT_WEBHOOK_SECRET),
   stripeSecretKey: cleanEnv(process.env.STRIPE_SECRET_KEY),
   stripeWebhookSecret: cleanEnv(process.env.STRIPE_WEBHOOK_SECRET),
@@ -3550,7 +3551,7 @@ function createBackendApp(options) {
     message: { error: "AI chat limit reached. Please try again shortly." }
   });
   app.post("/api/admin/ai-chat", requireOwner, aiChatLimiter, async (req, res) => {
-    const apiKey = (process.env.GEMINI_API_KEY || "").trim();
+    const apiKey = config.geminiApiKey;
     if (!apiKey) {
       res.status(503).json({ error: "Gemini is not configured. Add GEMINI_API_KEY to the backend environment." });
       return;
