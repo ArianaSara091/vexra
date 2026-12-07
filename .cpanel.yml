@@ -1,11 +1,11 @@
 ---
 deployment:
   tasks:
-    - /bin/bash -lc '. "$HOME/nodevenv/vexra-backend/22/bin/activate" && npm install --include=dev && npm run build:backend'
+    - /bin/bash -lc '. "$HOME/nodevenv/vexra-backend/22/bin/activate" && npm install --include=dev && npm run build && npm run build:backend'
     - export DEPLOYPATH=/home/wcsgkiacge/vexra-backend/
     - /bin/mkdir -p ${DEPLOYPATH}dist ${DEPLOYPATH}dist-backend ${DEPLOYPATH}tmp
     - /bin/cp -R dist/. ${DEPLOYPATH}dist/
     - /bin/cp -R dist-backend/. ${DEPLOYPATH}dist-backend/
     - /bin/cp -f vexra-backend/package.json ${DEPLOYPATH}package.json
-    - /bin/cp -f vexra-backend/package-lock.json ${DEPLOYPATH}package-lock.json
+    - /bin/bash -lc '. "$HOME/nodevenv/vexra-backend/22/bin/activate" && cd /home/wcsgkiacge/vexra-backend && npm install --omit=dev --package-lock=false'
     - /usr/bin/touch ${DEPLOYPATH}tmp/restart.txt
