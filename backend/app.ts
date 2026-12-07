@@ -2881,7 +2881,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   });
 
   app.post('/api/admin/ai-chat', requireOwner, aiChatLimiter, async (req: AuthedRequest, res) => {
-    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+    const apiKey = config.geminiApiKey;
     if (!apiKey) {
       res.status(503).json({ error: 'Gemini is not configured. Add GEMINI_API_KEY to the backend environment.' });
       return;
