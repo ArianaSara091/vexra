@@ -14,9 +14,11 @@ export function ProfileEditorPanel({ profile, onChange, onUploadComplete }: Prop
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [usernameStatus, setUsernameStatus] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle');
+  const usernameCheckId = useRef(0);
 
   const checkUsername = async (value: string) => {
     const clean = value.trim().toLowerCase();
+    const checkId = ++usernameCheckId.current;
     if (!clean || clean === profile.username.toLowerCase()) {
       setUsernameStatus('idle');
       return;
@@ -24,9 +26,11 @@ export function ProfileEditorPanel({ profile, onChange, onUploadComplete }: Prop
     setUsernameStatus('checking');
     try {
       const res = await apiRequest<{ available: boolean }>(`/api/auth/check-username/${encodeURIComponent(clean)}`);
-      setUsernameStatus(res.available ? 'available' : 'taken');
+      if (checkId === usernameCheckId.current) {
+        setUsernameStatus(res.available ? 'available' : 'taken');
+      }
     } catch {
-      setUsernameStatus('idle');
+      if (checkId === usernameCheckId.current) setUsernameStatus('idle');
     }
   };
 
@@ -146,6 +150,7 @@ export function ProfileEditorPanel({ profile, onChange, onUploadComplete }: Prop
                 value={profile.username}
                 onChange={(e) => {
                   onChange({ username: e.target.value.toLowerCase() });
+                  usernameCheckId.current += 1;
                   setUsernameStatus('idle');
                 }}
                 onBlur={(e) => checkUsername(e.target.value)}
