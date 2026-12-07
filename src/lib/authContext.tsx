@@ -18,7 +18,8 @@ interface AuthContextValue {
   register: (
     username: string,
     email: string,
-    password: string
+    password: string,
+    referralCode?: string
   ) => Promise<{ user: AuthUser; emailSent: boolean; smtpConfigured: boolean; emailError?: string; message?: string }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -63,7 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   }, []);
 
-  const register = useCallback(async (username: string, email: string, password: string) => {
+  const register = useCallback(async (username: string, email: string, password: string, referralCode = '') => {
     const res = await apiRequest<{
       token: string;
       user: AuthUser;
@@ -73,7 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       message?: string;
     }>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ username, email, password }),
+      body: JSON.stringify({ username, email, password, referralCode }),
     });
     setAccessToken(res.token);
     setUser(res.user);
