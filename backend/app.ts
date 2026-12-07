@@ -1252,8 +1252,8 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       const tokenHash = hashOpaqueToken(sessionToken);
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
       db.prepare('INSERT INTO sessions (id, user_id, token_hash, user_agent, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(sessionId, user.id, tokenHash, String(req.get('user-agent') || '').slice(0, 200), expiresAt, now);
-      clearStateCookie();
       setSessionCookie(res, req, sessionToken);
+      clearStateCookie();
       res.redirect(302, config.appUrl + '/dashboard');
     } catch (err) { console.error('[auth/discord/callback]', err); fail('discord_signin_failed'); }
   });
