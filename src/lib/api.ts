@@ -82,6 +82,28 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
 const request = apiRequest;
 
 export const api = {
+  getRewards() {
+    return request<{ referral: { code: string; points: number; invitedCount: number; invited: Array<{ id: string; username: string; verified: boolean; pointsAwarded: number; createdAt: string }> }; rewards: Array<{ id: string; name: string; description: string; image_url: string; points_cost: number }>; claims: Array<{ id: string; order_id: string; reward_name: string; points_cost: number; status: 'Pending' | 'Pending Delivery' | 'Completed'; created_at: string; updated_at: string }> }>('/api/rewards');
+  },
+  claimReward(rewardId: string) {
+    return request<{ success: boolean; claim: { orderId: string; name: string }; discordUrl: string; message: string }>('/api/rewards/claim', { method: 'POST', body: JSON.stringify({ rewardId }) });
+  },
+  getAdminRewards() {
+    return request<{ rewards: Array<{ id: string; name: string; description: string; image_url: string; points_cost: number; active: number }>; claims: Array<{ id: string; order_id: string; username: string; email: string; reward_name: string; points_cost: number; status: string; created_at: string }> }>('/api/admin/rewards');
+  },
+  createAdminReward(payload: { name: string; description: string; imageUrl: string; pointsCost: number }) {
+    return request<{ success: boolean; id: string }>('/api/admin/rewards', { method: 'POST', body: JSON.stringify(payload) });
+  },
+  updateAdminReward(id: string, payload: { name: string; description: string; imageUrl: string; pointsCost: number; active: boolean }) {
+    return request<{ success: boolean }>(`/api/admin/rewards/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) });
+  },
+  deleteAdminReward(id: string) {
+    return request<{ success: boolean }>(`/api/admin/rewards/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+  updateRewardClaimStatus(id: string, status: 'Pending' | 'Pending Delivery' | 'Completed') {
+    return request<{ success: boolean }>(`/api/admin/reward-claims/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+  },
+
   sendAdminAiChat(messages: Array<{ role: 'user' | 'model'; text: string }>) {
     return request<{ text: string }>('/api/admin/ai-chat', {
       method: 'POST',
