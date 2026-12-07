@@ -2,14 +2,15 @@
   "name": "vexra-backend",
   "private": true,
   "version": "1.0.0",
-  "main": "dist-backend/server.mjs",
+  "main": "dist-backend/server.cjs",
   "scripts": {
-    "start": "node dist-backend/server.mjs"
+    "start": "node dist-backend/server.cjs"
   },
   "engines": {
     "node": ">=22.0.0"
   },
   "dependencies": {
+    "@google/genai": "^2.4.0",
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
