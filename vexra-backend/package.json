@@ -2,9 +2,9 @@
   "name": "vexra-backend",
   "private": true,
   "version": "1.0.0",
-  "main": "dist-backend/server.cjs",
+  "main": "dist-backend/server.mjs",
   "scripts": {
-    "start": "node dist-backend/server.cjs"
+    "start": "node dist-backend/server.mjs"
   },
   "engines": {
     "node": ">=22.0.0"
