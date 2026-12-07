@@ -1080,9 +1080,13 @@ export function AdminPage({ onNavigate }: Props) {
                                 {entry.role === 'owner' || !entry.email
                                   ? `${formatRoleLabel(entry.role)} (@${entry.username})`
                                   : entry.email}{' '}
-                                · {entry.viewsCount.toLocaleString()} views · Joined{' '}
-                                {formatDateTime(entry.createdAt)}
+                                · {entry.emailVerified ? 'Email verified' : 'Email unverified'} · {entry.viewsCount.toLocaleString()} views
                               </p>
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-[#7D8596]">
+                                <span>Joined {formatDateTime(entry.createdAt)}</span>
+                                <span>IP: {entry.signupIpMasked || 'Not recorded'}</span>
+                                <span>Region: {entry.signupRegion || 'Unavailable'}</span>
+                              </div>
                               {entry.accountStatus === 'suspended' && entry.statusReason && (
                                 <p className="text-xs text-rose-300">Reason: {entry.statusReason}</p>
                               )}
