@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  Bot,
+  Send,
   Crown,
   Gift,
   LayoutDashboard,
@@ -65,13 +67,15 @@ const OWNER_BADGE_TAB = {
   icon: ShieldCheck,
 } as const;
 
+const OWNER_AI_TAB = { id: 'ai-studio', label: 'AI Studio', icon: Sparkles } as const;
+
 const OWNER_DIAGNOSTIC_TAB = {
   id: 'investigation',
   label: 'Premium Investigation',
   icon: ShieldAlert,
 } as const;
 
-type AdminTabId = (typeof ADMIN_TABS)[number]['id'] | typeof OWNER_DIAGNOSTIC_TAB.id | typeof OWNER_BADGE_TAB.id;
+type AdminTabId = (typeof ADMIN_TABS)[number]['id'] | typeof OWNER_DIAGNOSTIC_TAB.id | typeof OWNER_BADGE_TAB.id | typeof OWNER_AI_TAB.id;
 
 interface ConfirmModalState {
   title: string;
@@ -224,6 +228,9 @@ export function AdminPage({ onNavigate }: Props) {
   const [integrationsStatus, setIntegrationsStatus] = useState<AdminIntegrationsStatus | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
+  const [aiMessages, setAiMessages] = useState<Array<{ role: 'user' | 'model'; text: string }>>([]);
+  const [aiDraft, setAiDraft] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
 
   useEffect(() => {
     if (!authLoading && (!user || !hasAdminAccess)) {
@@ -232,7 +239,7 @@ export function AdminPage({ onNavigate }: Props) {
   }, [authLoading, hasAdminAccess, onNavigate, user]);
 
   useEffect(() => {
-    if (!authLoading && user && !isOwner && (activeTab === 'investigation' || activeTab === 'badge-management')) {
+    if (!authLoading && user && !isOwner && (activeTab === 'investigation' || activeTab === 'badge-management' || activeTab === 'ai-studio')) {
       setActiveTab('overview');
     }
   }, [activeTab, authLoading, isOwner, user]);
@@ -688,6 +695,24 @@ export function AdminPage({ onNavigate }: Props) {
     void persistSettings().catch((err) => showError(err, 'Unable to update settings.'));
   };
 
+  const handleSendAiMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = aiDraft.trim();
+    if (!text || aiBusy || !isOwner) return;
+    const nextMessages = [...aiMessages, { role: 'user' as const, text }];
+    setAiMessages(nextMessages);
+    setAiDraft('');
+    setAiBusy(true);
+    try {
+      const response = await api.sendAdminAiChat(nextMessages);
+      setAiMessages([...nextMessages, { role: 'model', text: response.text }]);
+    } catch (err) {
+      setAiMessages([...nextMessages, { role: 'model', text: err instanceof Error ? err.message : 'Gemini request failed.' }]);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const handleLogout = async () => {
     await logout();
     onNavigate('/');
@@ -701,7 +726,7 @@ export function AdminPage({ onNavigate }: Props) {
     );
   }
 
-  const visibleTabs = isOwner ? [...ADMIN_TABS, OWNER_BADGE_TAB, OWNER_DIAGNOSTIC_TAB] : [...ADMIN_TABS];
+  const visibleTabs = isOwner ? [...ADMIN_TABS, OWNER_AI_TAB, OWNER_BADGE_TAB, OWNER_DIAGNOSTIC_TAB] : [...ADMIN_TABS];
   const currentTabMeta = visibleTabs.find((t) => t.id === activeTab) || ADMIN_TABS[0];
 
   return (
@@ -812,6 +837,50 @@ export function AdminPage({ onNavigate }: Props) {
                   <X className="h-4 w-4" />
                 </button>
               </div>
+            )}
+
+            {activeTab === 'ai-studio' && isOwner && (
+              <section className="flex min-h-[68vh] flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0F1116]">
+                <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-4">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-400/20 bg-violet-400/10 text-violet-300">
+                    <Sparkles className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h1 className="font-display text-lg font-semibold text-white">VEXRA AI Studio</h1>
+                    <p className="text-xs text-[#9EA6B5]">Powered by Gemini · Owner only</p>
+                  </div>
+                  <span className="ml-auto rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-medium text-emerald-300">ONLINE</span>
+                </div>
+                <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+                  {aiMessages.length === 0 && (
+                    <div className="mx-auto max-w-lg py-12 text-center">
+                      <Bot className="mx-auto h-10 w-10 text-violet-300" />
+                      <h2 className="mt-4 text-lg font-semibold text-white">What should we build today?</h2>
+                      <p className="mt-2 text-sm text-[#9EA6B5]">Describe a feature, a design change, or a bug. Gemini can help plan the implementation and write code guidance.</p>
+                      <div className="mt-5 flex flex-wrap justify-center gap-2">
+                        {['Redesign the dashboard navigation','Add a new profile feature','Help me fix a website bug'].map((suggestion) => (
+                          <button key={suggestion} type="button" onClick={() => setAiDraft(suggestion)} className="rounded-full border border-white/10 bg-white/[.04] px-3 py-2 text-xs text-[#C4C9D4] hover:border-violet-400/40 hover:text-white">{suggestion}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {aiMessages.map((message, index) => (
+                    <div key={index} className={message.role === 'user' ? 'ml-auto max-w-[88%] rounded-2xl rounded-br-sm bg-violet-500/15 px-4 py-3 text-sm text-white' : 'mr-auto max-w-[94%] rounded-2xl rounded-bl-sm border border-white/[.08] bg-[#171A22] px-4 py-3 text-sm leading-relaxed text-[#D8DCE5] whitespace-pre-wrap'}>
+                      {message.text}
+                    </div>
+                  ))}
+                  {aiBusy && <div className="text-xs text-violet-300">Gemini is thinking…</div>}
+                </div>
+                <form onSubmit={handleSendAiMessage} className="border-t border-white/[.08] p-3 sm:p-4">
+                  <div className="flex items-end gap-2 rounded-xl border border-white/10 bg-[#090B10] p-2 focus-within:border-violet-400/40">
+                    <textarea value={aiDraft} onChange={(e) => setAiDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void handleSendAiMessage(e as unknown as React.FormEvent); } }} rows={2} maxLength={4000} placeholder="Tell Gemini what you want to add or change…" className="max-h-36 min-h-[48px] flex-1 resize-y bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-[#687080]" />
+                    <button type="submit" disabled={!aiDraft.trim() || aiBusy} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-500 text-white transition hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send message">
+                      <Send className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <p className="mt-2 text-center text-[10px] text-[#737B8B]">Gemini provides guidance only. It does not edit or deploy website files.</p>
+                </form>
+              </section>
             )}
 
             {/* 1. OVERVIEW */}
