@@ -1244,6 +1244,8 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       }
       if (user.account_status === 'suspended') { fail('account_suspended'); return; }
       const accountLink = db.prepare("SELECT user_id FROM oauth_accounts WHERE provider = 'discord' AND provider_user_id = ?").get(discordUser.id) as { user_id: string } | undefined;
+      const userLink = db.prepare("SELECT provider_user_id FROM oauth_accounts WHERE provider = 'discord' AND user_id = ?").get(user.id) as { provider_user_id: string } | undefined;
+      if (userLink && userLink.provider_user_id !== discordUser.id) { fail('vexra_account_has_other_discord'); return; }
       if (!accountLink) {
         db.prepare("INSERT INTO oauth_accounts (id, provider, provider_user_id, user_id, created_at) VALUES (?, 'discord', ?, ?, ?)").run(crypto.randomUUID(), discordUser.id, user.id, now);
       } else if (accountLink.user_id !== user.id) { fail('discord_account_already_linked'); return; }
