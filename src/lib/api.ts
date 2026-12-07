@@ -82,6 +82,14 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
 const request = apiRequest;
 
 export const api = {
+  sendAdminAiChat(messages: Array<{ role: 'user' | 'model'; text: string }>) {
+    return request<{ text: string }>('/api/admin/ai-chat', {
+      method: 'POST',
+      body: JSON.stringify({ messages }),
+    });
+  },
+
+
   checkUsername(username: string) {
     return request<{ available: boolean; normalized: string; error?: string }>(
       `/api/auth/check-username/${encodeURIComponent(username)}`
