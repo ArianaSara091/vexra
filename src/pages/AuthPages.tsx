@@ -119,42 +119,42 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
   };
 
   const brand = (
-    <header className="relative z-10 mx-auto flex w-full max-w-[1180px] items-center justify-between">
+    <header className="relative z-10 mx-auto flex w-full max-w-[520px] items-center justify-between">
       <button type="button" onClick={() => onNavigate('/')} className="flex items-center gap-3 text-left">
-        <span className="flex h-12 w-12 items-center justify-center rounded-[17px] sm:h-14 sm:w-14 bg-[#ff4169] shadow-[0_10px_35px_rgba(255,65,105,.25)]"><Zap className="h-7 w-7 fill-white text-white" /></span>
-        <span className="text-[22px] font-extrabold tracking-tight text-white sm:text-[24px]">vexra</span>
+        <span className="flex h-10 w-10 items-center justify-center rounded-[14px] sm:h-11 sm:w-11 bg-[#ff4169] shadow-[0_10px_35px_rgba(255,65,105,.25)]"><Zap className="h-7 w-7 fill-white text-white" /></span>
+        <span className="text-[21px] font-extrabold tracking-tight text-white">vexra</span>
       </button>
       <div className="flex items-center gap-3">
-        <a href="mailto:support@vexra.wtf" aria-label="Contact support" className="flex h-14 w-14 items-center justify-center rounded-full border border-[#ff4169]/40 bg-[#ff4169]/10 text-[#ff4169]"><Settings className="h-6 w-6" /></a>
-        <a href="https://discord.gg/vexrawtf" target="_blank" rel="noopener noreferrer" aria-label="Join VEXRA Discord" className="flex h-14 w-14 items-center justify-center rounded-full bg-[#5865F2]/20 text-[#8d9aff]"><MessageDiscord /></a>
+        <a href="mailto:support@vexra.wtf" aria-label="Contact support" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-[#ff4169]/10 text-[#ff4169]"><Settings className="h-6 w-6" /></a>
+        <a href="https://discord.gg/vexrawtf" target="_blank" rel="noopener noreferrer" aria-label="Join VEXRA Discord" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#5865F2]/15 text-[#8d9aff]"><MessageDiscord /></a>
       </div>
     </header>
   );
 
   return (
-    <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#080606] px-5 py-7 text-white sm:px-8 sm:py-9">
-      <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 52% 42% at 2% 2%, rgba(116,34,52,.78), transparent 72%), radial-gradient(ellipse 48% 48% at 100% 0%, rgba(255,112,38,.78), transparent 72%), radial-gradient(ellipse 45% 36% at 50% 42%, rgba(72,25,20,.22), transparent 75%), linear-gradient(180deg,#10090a 0%,#080606 72%)' }} />
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_0%,rgba(0,0,0,.2)_35%,#080606_100%)]" />
+    <main className="relative flex min-h-[100svh] flex-col overflow-hidden bg-[#08090d] px-5 py-6 text-white sm:px-8 sm:py-8">
+      <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 52% 42% at 2% 2%, rgba(255,65,105,.18), transparent 68%), radial-gradient(ellipse 48% 48% at 100% 0%, rgba(88,101,242,.14), transparent 72%), radial-gradient(ellipse 45% 36% at 50% 42%, rgba(30,40,65,.16), transparent 75%), linear-gradient(180deg,#0d0e15 0%,#08090d 72%)' }} />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(8,9,13,.08)_0%,rgba(8,9,13,.28)_45%,#08090d_100%)]" />
       {brand}
 
-      <section className="relative z-10 mx-auto my-auto w-full max-w-[1180px] py-16 sm:py-20">
+      <section className="relative z-10 mx-auto my-auto w-full max-w-[520px] rounded-[28px] border border-white/[.09] bg-[#101117]/85 px-5 py-7 shadow-[0_28px_90px_rgba(0,0,0,.42)] backdrop-blur-2xl sm:rounded-[32px] sm:px-9 sm:py-9">
         {(mode === 'register' || mode === 'verify-email') && (
           <>
-            <h1 className="font-display text-[34px] font-extrabold leading-tight tracking-[-.04em] sm:text-[38px] lg:text-[44px]">
+            <h1 className="font-display text-[30px] font-bold leading-tight tracking-[-.045em] sm:text-[34px]">
               {mode === 'verify-email' ? 'Verify Your Email Address' : 'Create Your Account'}
             </h1>
-            <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-white/60 sm:text-[18px] lg:text-[20px]">
+            <p className="mt-2 max-w-md text-[14px] leading-relaxed text-white/55 sm:text-[15px]">
               {mode === 'verify-email' ? 'One last step to activate your VEXRA account.' : 'Claim your name and start building your bio.'}
             </p>
             {mode === 'register' && (
-              <div className="mt-8 flex max-w-[900px] items-center gap-3 text-[16px] sm:mt-10 sm:gap-4 sm:text-[17px] lg:text-[18px]">
+              <div className="mt-7 flex w-full items-center gap-3 text-[13px] sm:mt-8 sm:gap-4 sm:text-[14px]">
                 <div className={`flex items-center gap-3 ${step === 1 ? 'font-semibold text-white' : 'text-white/55'}`}>
-                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 ${step === 1 ? 'border-[#ff4169] text-[#ff4169]' : 'border-emerald-400 bg-emerald-400 text-white'}`}>{step === 1 ? '1' : <Check className="h-6 w-6" />}</span>
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${step === 1 ? 'border-[#ff4169] text-[#ff4169]' : 'border-emerald-400 bg-emerald-400 text-white'}`}>{step === 1 ? '1' : <Check className="h-6 w-6" />}</span>
                   <span>Your Name</span>
                 </div>
                 <div className={`h-[2px] flex-1 ${step === 2 ? 'bg-emerald-400' : 'bg-white/10'}`} />
                 <div className={`flex items-center gap-3 ${step === 2 ? 'font-semibold text-white' : 'text-white/45'}`}>
-                  <span className={`flex h-11 w-11 items-center justify-center rounded-full border-2 ${step === 2 ? 'border-[#ff4169] text-[#ff4169]' : 'border-white/20'}`}>2</span><span>Account</span>
+                  <span className={`flex h-9 w-9 items-center justify-center rounded-full border ${step === 2 ? 'border-[#ff4169] text-[#ff4169]' : 'border-white/20'}`}>2</span><span>Account</span>
                 </div>
               </div>
             )}
@@ -162,22 +162,22 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
         )}
 
         {mode === 'register' && step === 1 && (
-          <div className="mt-12 max-w-[900px]">
-            <div className="mb-7 flex items-start gap-3 rounded-[24px] border border-[#8d8aff]/50 bg-[#34304b]/55 px-5 py-5 text-[16px] leading-relaxed text-white/75 sm:mb-9 sm:gap-4 sm:px-6 sm:py-5 sm:text-[17px] lg:text-[18px]">
-              <Info className="mt-1 h-7 w-7 shrink-0 text-[#9b9aff]" />
+          <div className="mt-7 w-full">
+            <div className="mb-6 flex items-start gap-3 rounded-2xl border border-[#8d8aff]/20 bg-[#8d8aff]/[.07] px-4 py-3.5 text-[12px] leading-relaxed text-white/65 sm:mb-7 sm:text-[13px]">
+              <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#9b9aff]" />
               <p>Join the VEXRA Discord community for updates and support. Account registration and email verification happen here on VEXRA.</p>
             </div>
-            <label className="mb-3 block text-[16px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Name <span className="text-[#ff4169]">*</span></label>
-            <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
-              <span className="flex items-center border-r border-white/15 px-4 text-2xl font-semibold text-[#ff4169] sm:px-5 sm:text-3xl">@</span>
-              <span className="flex items-center border-r border-white/15 px-3 text-[15px] text-white/55 sm:px-5 sm:text-[16px] lg:text-[18px]">vexra.wtf/</span>
-              <input value={username} onChange={e => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g,''))} minLength={2} maxLength={24} placeholder="yourname" className="min-w-0 flex-1 bg-transparent px-4 py-4 text-[17px] outline-none placeholder:text-white/35 sm:px-5 sm:py-5 sm:text-[18px] lg:text-[19px]" />
+            <label className="mb-2 block text-[13px] font-semibold text-white/85 sm:text-[14px]">Name <span className="text-[#ff4169]">*</span></label>
+            <div className="flex overflow-hidden rounded-2xl border border-white/10 bg-white/[.035] transition focus-within:border-[#ff4169]/70 focus-within:bg-white/[.055]">
+              <span className="flex items-center border-r border-white/15 px-4 text-xl font-semibold text-[#ff4169]">@</span>
+              <span className="flex items-center border-r border-white/15 px-3 text-[12px] text-white/45 sm:px-4 sm:text-[13px]">vexra.wtf/</span>
+              <input value={username} onChange={e => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g,''))} minLength={2} maxLength={24} placeholder="yourname" className="min-w-0 flex-1 bg-transparent px-3 py-4 text-[15px] outline-none placeholder:text-white/30 sm:px-4 sm:py-4 sm:text-[15px]" />
             </div>
             {usernameAvail.checking && <p className="mt-3 text-sm text-white/50">Checking availability…</p>}
             {usernameAvail.error && <p className="mt-3 text-sm text-rose-400">{usernameAvail.error}</p>}
             {usernameAvail.available && <p className="mt-3 text-sm text-emerald-400">This name is available.</p>}
-            <button type="button" disabled={username.trim().length < 2 || usernameAvail.checking || usernameAvail.available === false} onClick={() => { setError(''); setStep(2); }} className={`${buttonClass} mt-8 text-lg sm:mt-10 sm:text-lg`}> <ChevronRight className="h-6 w-6" /> Next </button>
-            <p className="mt-10 text-center text-[15px] text-white/55 sm:mt-12 sm:text-[16px] lg:text-[17px]">Already have an account? <button onClick={() => onNavigate('/login')} className="font-semibold text-[#ff4169]">Log In</button></p>
+            <button type="button" disabled={username.trim().length < 2 || usernameAvail.checking || usernameAvail.available === false} onClick={() => { setError(''); setStep(2); }} className={`${buttonClass} mt-6 text-[14px] sm:mt-7 sm:text-[14px]`}> <ChevronRight className="h-6 w-6" /> Next </button>
+            <p className="mt-7 text-center text-[13px] text-white/45 sm:mt-8 sm:text-[13px]">Already have an account? <button onClick={() => onNavigate('/login')} className="font-semibold text-[#ff4169]">Log In</button></p>
           </div>
         )}
 
@@ -293,7 +293,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
         )}
       </section>
 
-      <footer className="relative z-10 mx-auto w-full max-w-[1180px] text-sm text-white/50"> <span className="font-semibold text-[#ff4169]">©</span> 2020–2026 vexra </footer>
+      <footer className="relative z-10 mx-auto w-full max-w-[520px] pt-5 text-xs text-white/35"> <span className="font-semibold text-[#ff4169]">©</span> 2020–2026 vexra </footer>
     </main>
   );
 }
