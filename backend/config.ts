@@ -120,6 +120,7 @@ export const config = {
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean),
   discordUrl: sanitizeDiscordUrl(process.env.DISCORD_URL),
+  geminiApiKey: cleanEnv(process.env.GEMINI_API_KEY),
   paymentWebhookSecret: cleanEnv(process.env.PAYMENT_WEBHOOK_SECRET),
   stripeSecretKey: cleanEnv(process.env.STRIPE_SECRET_KEY),
   stripeWebhookSecret: cleanEnv(process.env.STRIPE_WEBHOOK_SECRET),
