@@ -380,11 +380,38 @@ export function DashboardPage({ onNavigate }: Props) {
             <SiteNoticesBar mode="dashboard" onNavigate={onNavigate} />
           </div>
           <div
-            className={`mx-auto max-w-[1440px] ${
+            className={`mx-auto w-full max-w-[1600px] ${
               currentTabMeta.preview ? 'grid grid-cols-1 gap-6 xl:grid-cols-12' : ''
             }`}
           >
-            <div className={currentTabMeta.preview ? 'xl:col-span-7' : 'max-w-5xl'}>
+            <div className={currentTabMeta.preview ? 'min-w-0 xl:col-span-7' : 'min-w-0 w-full'}>
+              {activeTab !== 'overview' && (
+                <div className="dashboard-category-heading mb-6">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.09] text-emerald-200 shadow-[0_8px_28px_rgba(16,185,129,0.08)]">
+                      <currentTabMeta.icon className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300/80">VEXRA WORKSPACE</p>
+                      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white sm:text-3xl">{currentTabMeta.label}</h1>
+                    </div>
+                  </div>
+                  <p className="mt-3 max-w-2xl text-sm leading-6 text-[#929DAB]">
+                    {activeTab === 'analytics' && 'Understand your profile traffic, engagement and audience activity.'}
+                    {activeTab === 'badges' && 'Explore your badges, account perks and available rewards.'}
+                    {activeTab === 'templates' && 'Choose a ready-made style and apply it to your public profile.'}
+                    {activeTab === 'editor' && 'Edit your public identity and manage the details visitors see.'}
+                    {activeTab === 'appearance' && 'Personalize the colors, layout and visual effects of your page.'}
+                    {activeTab === 'backgrounds' && 'Choose or upload a background that gives your profile its atmosphere.'}
+                    {activeTab === 'fonts' && 'Select typography that matches the style of your public profile.'}
+                    {activeTab === 'cursors' && 'Customize the pointer experience visitors see on your profile.'}
+                    {activeTab === 'music' && 'Add audio and artwork to make your profile feel more personal.'}
+                    {activeTab === 'links' && 'Organize your social destinations and custom profile buttons.'}
+                    {activeTab === 'settings' && 'Manage account security, verification and your session.'}
+                  </p>
+                </div>
+              )}
+              <div className={activeTab === 'overview' ? '' : 'dashboard-category-surface'}>
               {activeTab === 'templates' && <TemplatesPanel onApply={handleProfilePatch} />}
               {activeTab === 'overview' && (
                 <OverviewPanel
@@ -487,6 +514,7 @@ export function DashboardPage({ onNavigate }: Props) {
                   onLogout={handleLogout}
                 />
               )}
+              </div>
             </div>
 
             {/* Live Preview Pane */}
