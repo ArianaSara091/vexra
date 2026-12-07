@@ -21,6 +21,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
   const [identifier, setIdentifier] = useState('');
   const [username, setUsername] = useState(initialHandle);
   const [email, setEmail] = useState(user?.email || '');
+  const [referralCode, setReferralCode] = useState((searchParams.get('ref') || '').toUpperCase());
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [code, setCode] = useState('');
@@ -68,7 +69,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault(); setSubmitting(true); setError('');
     try {
-      await register(username.trim().toLowerCase(), email.trim(), password);
+      await register(username.trim().toLowerCase(), email.trim(), password, referralCode.trim().toUpperCase());
       onNavigate('/verify-email');
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to create account.'); }
     finally { setSubmitting(false); }
@@ -188,6 +189,11 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
                 <span className="flex items-center border-r border-white/15 px-5 text-[#ff4169]"><Mail className="h-7 w-7" /></span>
                 <input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="min-w-0 flex-1 bg-transparent px-5 py-5 text-lg outline-none sm:text-[23px]" />
               </div>
+            </div>
+            <div>
+              <label className="mb-3 block text-[14px] font-medium sm:text-[17px]">Referral Code <span className="text-white/35">(optional)</span></label>
+              <input value={referralCode} onChange={e => setReferralCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))} maxLength={12} placeholder="Enter referral code" className={inputClass} autoComplete="off" />
+              <p className="mt-2 text-xs text-white/40">Have an invitation code? Add it here before creating your account.</p>
             </div>
             <div>
               <label className="mb-3 block text-[14px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Password <span className="text-[#ff4169]">*</span></label>
