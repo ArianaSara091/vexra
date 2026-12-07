@@ -1187,6 +1187,72 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     });
   });
 
+  // Discord OAuth2 sign-in. Redirect URI must exactly match the Discord Developer Portal.
+  app.get('/api/auth/discord', authLimiter, (req, res) => {
+    if (!config.discordClientId || !config.discordClientSecret || !config.discordRedirectUri) { res.redirect(302, config.appUrl + '/login?auth_error=discord_not_configured'); return; }
+    const state = crypto.randomBytes(24).toString('hex');
+    const cookieParts = ['vexra_discord_oauth_state=' + state, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=600'];
+    if (req.secure || req.get('x-forwarded-proto') === 'https') cookieParts.push('Secure');
+    res.setHeader('Set-Cookie', cookieParts.join('; '));
+    const params = new URLSearchParams({ client_id: config.discordClientId, redirect_uri: config.discordRedirectUri, response_type: 'code', scope: 'identify email', state });
+    res.redirect(302, 'https://discord.com/oauth2/authorize?' + params.toString());
+  });
+
+  app.get('/api/auth/discord/callback', authLimiter, async (req, res) => {
+    const clearStateCookie = () => { const p = ['vexra_discord_oauth_state=', 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0']; if (req.secure || req.get('x-forwarded-proto') === 'https') p.push('Secure'); res.append('Set-Cookie', p.join('; ')); };
+    const fail = (reason: string) => { clearStateCookie(); res.redirect(302, config.appUrl + '/login?auth_error=' + encodeURIComponent(reason)); };
+    try {
+      const cookies = parseCookies(req.headers.cookie);
+      const state = typeof req.query.state === 'string' ? req.query.state : '';
+      const code = typeof req.query.code === 'string' ? req.query.code : '';
+      const savedState = cookies.vexra_discord_oauth_state || '';
+      if (!state || !savedState || state.length !== savedState.length || !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(savedState))) { fail('discord_state_invalid'); return; }
+      if (!code || !config.discordClientId || !config.discordClientSecret || !config.discordRedirectUri) { fail('discord_configuration_missing'); return; }
+      const tokenResponse = await fetch('https://discord.com/api/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: config.discordClientId, client_secret: config.discordClientSecret, grant_type: 'authorization_code', code, redirect_uri: config.discordRedirectUri }) });
+      if (!tokenResponse.ok) { console.error('[auth/discord] token exchange failed:', tokenResponse.status); fail('discord_token_exchange_failed'); return; }
+      const tokenData = await tokenResponse.json() as { access_token?: string; token_type?: string };
+      if (!tokenData.access_token) { fail('discord_token_missing'); return; }
+      const profileResponse = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: (tokenData.token_type || 'Bearer') + ' ' + tokenData.access_token } });
+      if (!profileResponse.ok) { fail('discord_profile_failed'); return; }
+      const discordUser = await profileResponse.json() as { id?: string; username?: string; global_name?: string | null; email?: string | null; verified?: boolean };
+      if (!discordUser.id || !discordUser.email || discordUser.verified !== true) { fail('discord_verified_email_required'); return; }
+      const emailCheck = validateEmail(discordUser.email);
+      if (!emailCheck.valid) { fail('discord_email_invalid'); return; }
+      let user = db.prepare('SELECT * FROM users WHERE email = ?').get(emailCheck.normalized) as UserRow | undefined;
+      const now = new Date().toISOString();
+      if (user && !user.email_verified) { fail('verify_existing_email_first'); return; }
+      if (!user) {
+        const base = (discordUser.username || discordUser.global_name || 'member').toLowerCase().normalize('NFKD').replace(/[^a-z0-9_.-]/g, '').replace(/^[._-]+|[._-]+$/g, '').slice(0, 15) || 'member';
+        let username = '';
+        for (let i = 0; i < 12; i += 1) { const suffix = crypto.randomBytes(3).toString('hex'); const candidate = base.slice(0, 24 - suffix.length - 1) + '-' + suffix; if (!db.prepare('SELECT 1 FROM users WHERE username = ?').get(candidate)) { username = candidate; break; } }
+        if (!username) throw new Error('Unable to allocate a unique Discord username.');
+        const userId = crypto.randomUUID();
+        const passwordHash = await hashPassword(crypto.randomBytes(48).toString('hex'));
+        const adminIdx = config.adminEmails.indexOf(emailCheck.normalized);
+        const role: UserRole = adminIdx === 0 ? 'owner' : adminIdx > 0 ? 'admin' : 'user';
+        const isAdmin = role === 'owner' || role === 'admin' ? 1 : 0;
+        let referralCode = '';
+        for (let i = 0; i < 8; i += 1) { const candidate = crypto.randomBytes(5).toString('hex').toUpperCase(); if (!db.prepare('SELECT 1 FROM referral_accounts WHERE code = ?').get(candidate)) { referralCode = candidate; break; } }
+        if (!referralCode) throw new Error('Unable to allocate referral code.');
+        db.transaction(() => {
+          db.prepare("INSERT INTO users (id, username, email, password_hash, email_verified, is_admin, role, account_status, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?, 'active', ?, ?)").run(userId, username, emailCheck.normalized, passwordHash, isAdmin, role, now, now);
+          db.prepare('INSERT INTO referral_accounts (user_id, code, points, created_at) VALUES (?, ?, 0, ?)').run(userId, referralCode, now);
+          db.prepare('INSERT INTO profiles (user_id, display_name, bio, updated_at) VALUES (?, ?, ?, ?)').run(userId, (discordUser.global_name || discordUser.username || username).slice(0, 48), 'Minimalist digital space on vexra.wtf', now);
+        })();
+        user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow;
+      }
+      if (user.account_status === 'suspended') { fail('account_suspended'); return; }
+      const sessionId = crypto.randomUUID();
+      const sessionToken = signSessionJwt(user.id, sessionId, user.username);
+      const tokenHash = hashOpaqueToken(sessionToken);
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      db.prepare('INSERT INTO sessions (id, user_id, token_hash, user_agent, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(sessionId, user.id, tokenHash, String(req.get('user-agent') || '').slice(0, 200), expiresAt, now);
+      clearStateCookie();
+      setSessionCookie(res, req, sessionToken);
+      res.redirect(302, config.appUrl + '/dashboard');
+    } catch (err) { console.error('[auth/discord/callback]', err); fail('discord_signin_failed'); }
+  });
+
   // Register
   app.post('/api/auth/register', authLimiter, async (req, res) => {
     try {
