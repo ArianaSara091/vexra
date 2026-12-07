@@ -58,7 +58,7 @@ const ADMIN_TABS = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ] as const;
 
-// TEMPORARY DIAGNOSTIC TAB (Owner-only) - SAFE TO REMOVE AFTER INVESTIGATION
+// Owner-only badge management tools.
 const OWNER_BADGE_TAB = {
   id: 'badge-management',
   label: 'Badge Management',
