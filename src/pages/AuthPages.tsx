@@ -33,13 +33,13 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
   const [resending, setResending] = useState(false);
   const [error, setError] = useState(() => {
     const reason = new URLSearchParams(window.location.search).get('auth_error');
-    const messages: Record<string, string> = { discord_not_configured: 'Discord sign-in is not configured yet.', discord_state_invalid: 'Discord sign-in expired or could not be verified. Please try again.', discord_configuration_missing: 'Discord sign-in configuration is incomplete.', discord_token_exchange_failed: 'Discord could not complete sign-in. Please try again.', discord_token_missing: 'Discord did not return an access token.', discord_profile_failed: 'Could not retrieve your Discord profile.', discord_verified_email_required: 'Your Discord account must have a verified email address.', discord_email_invalid: 'Discord returned an invalid email address.', verify_existing_email_first: 'Please verify your VEXRA email address before signing in with Discord.', account_suspended: 'This VEXRA account is suspended.', discord_account_already_linked: 'This Discord account is already connected to another VEXRA account.', discord_signin_failed: 'Discord sign-in failed. Please try again.' };
+    const messages: Record<string, string> = { discord_not_configured: 'Discord sign-in is not configured yet.', discord_state_invalid: 'Discord sign-in expired or could not be verified. Please try again.', discord_configuration_missing: 'Discord sign-in configuration is incomplete.', discord_token_exchange_failed: 'Discord could not complete sign-in. Please try again.', discord_token_missing: 'Discord did not return an access token.', discord_profile_failed: 'Could not retrieve your Discord profile.', discord_verified_email_required: 'Your Discord account must have a verified email address.', discord_email_invalid: 'Discord returned an invalid email address.', verify_existing_email_first: 'Please verify your VEXRA email address before signing in with Discord.', account_suspended: 'This VEXRA account is suspended.', discord_account_already_linked: 'This Discord account is already connected to another VEXRA account.', vexra_account_has_other_discord: 'This VEXRA account is already connected to a different Discord account.', discord_signin_failed: 'Discord sign-in failed. Please try again.' };
     return reason ? (messages[reason] || 'Discord sign-in failed. Please try again.') : '';
   });
   const [successMsg, setSuccessMsg] = useState('');
   const [usernameAvail, setUsernameAvail] = useState<{ checking: boolean; available?: boolean; error?: string }>({ checking: false });
 
-  useEffect(() => { setError(''); setSuccessMsg(''); }, [mode]);
+  useEffect(() => { if (!new URLSearchParams(window.location.search).has('auth_error')) setError(''); setSuccessMsg(''); }, [mode]);
   useEffect(() => {
     if (mode !== 'register') return;
     const clean = username.trim().toLowerCase();
