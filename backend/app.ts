@@ -1218,7 +1218,8 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       if (!discordUser.id || !discordUser.email || discordUser.verified !== true) { fail('discord_verified_email_required'); return; }
       const emailCheck = validateEmail(discordUser.email);
       if (!emailCheck.valid) { fail('discord_email_invalid'); return; }
-      let user = db.prepare('SELECT * FROM users WHERE email = ?').get(emailCheck.normalized) as UserRow | undefined;
+      const linked = db.prepare("SELECT u.* FROM oauth_accounts oa JOIN users u ON u.id = oa.user_id WHERE oa.provider = 'discord' AND oa.provider_user_id = ?").get(discordUser.id) as UserRow | undefined;
+      let user = linked || (db.prepare('SELECT * FROM users WHERE email = ?').get(emailCheck.normalized) as UserRow | undefined);
       const now = new Date().toISOString();
       if (user && !user.email_verified) { fail('verify_existing_email_first'); return; }
       if (!user) {
@@ -1242,6 +1243,10 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow;
       }
       if (user.account_status === 'suspended') { fail('account_suspended'); return; }
+      const accountLink = db.prepare("SELECT user_id FROM oauth_accounts WHERE provider = 'discord' AND provider_user_id = ?").get(discordUser.id) as { user_id: string } | undefined;
+      if (!accountLink) {
+        db.prepare("INSERT INTO oauth_accounts (id, provider, provider_user_id, user_id, created_at) VALUES (?, 'discord', ?, ?, ?)").run(crypto.randomUUID(), discordUser.id, user.id, now);
+      } else if (accountLink.user_id !== user.id) { fail('discord_account_already_linked'); return; }
       const sessionId = crypto.randomUUID();
       const sessionToken = signSessionJwt(user.id, sessionId, user.username);
       const tokenHash = hashOpaqueToken(sessionToken);
