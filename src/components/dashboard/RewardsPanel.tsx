@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, Gift, Users, Coins, ExternalLink } from 'lucide-react';
+import { Copy, Users, Coins } from 'lucide-react';
 import { api } from '../../lib/api';
 
 type RewardData = Awaited<ReturnType<typeof api.getRewards>>;
