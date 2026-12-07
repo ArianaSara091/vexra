@@ -1197,6 +1197,22 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       }
 
       const { username, email, password, displayName } = req.body ?? {};
+      const submittedReferralCode = typeof req.body?.referralCode === 'string'
+        ? req.body.referralCode.trim().toUpperCase()
+        : '';
+      let referringAccount: { user_id: string; code: string } | undefined;
+      if (submittedReferralCode) {
+        if (!/^[A-Z0-9]{6,12}$/.test(submittedReferralCode)) {
+          res.status(400).json({ error: 'Referral code is invalid.' });
+          return;
+        }
+        referringAccount = db.prepare('SELECT user_id, code FROM referral_accounts WHERE code = ?')
+          .get(submittedReferralCode) as { user_id: string; code: string } | undefined;
+        if (!referringAccount) {
+          res.status(400).json({ error: 'Referral code was not found.' });
+          return;
+        }
+      }
       const userCheck = validateUsername(username);
       if (!userCheck.valid) {
         res.status(400).json({ error: userCheck.error });
@@ -1247,11 +1263,25 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         adminEmailIdx === 0 ? 'owner' : adminEmailIdx > 0 ? 'admin' : 'user';
       const initialIsAdmin = initialRole === 'owner' || initialRole === 'admin' ? 1 : 0;
 
+      let ownReferralCode = '';
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const candidate = crypto.randomBytes(5).toString('hex').toUpperCase();
+        const exists = db.prepare('SELECT 1 FROM referral_accounts WHERE code = ?').get(candidate);
+        if (!exists) { ownReferralCode = candidate; break; }
+      }
+      if (!ownReferralCode) throw new Error('Unable to allocate a referral code.');
+
       const createAccountTx = db.transaction(() => {
         db.prepare(
           `INSERT INTO users (id, username, email, password_hash, email_verified, is_admin, role, account_status, created_at, updated_at)
            VALUES (?, ?, ?, ?, 0, ?, ?, 'active', ?, ?)`
         ).run(userId, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole, now, now);
+        db.prepare('INSERT INTO referral_accounts (user_id, code, points, created_at) VALUES (?, ?, 0, ?)')
+          .run(userId, ownReferralCode, now);
+        if (referringAccount && referringAccount.user_id !== userId) {
+          db.prepare('INSERT INTO referrals (id, referrer_user_id, referred_user_id, referral_code, created_at) VALUES (?, ?, ?, ?, ?)')
+            .run(crypto.randomUUID(), referringAccount.user_id, userId, referringAccount.code, now);
+        }
 
         db.prepare(
           `INSERT INTO profiles (user_id, display_name, bio, updated_at)
@@ -1496,6 +1526,15 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     db.transaction(() => {
       db.prepare('UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?').run(now, row.user_id);
       db.prepare('UPDATE email_tokens SET used_at = ? WHERE id = ?').run(now, row.id);
+      const referral = db.prepare(
+        'SELECT id, referrer_user_id FROM referrals WHERE referred_user_id = ? AND awarded_at IS NULL'
+      ).get(row.user_id) as { id: string; referrer_user_id: string } | undefined;
+      if (referral) {
+        db.prepare('UPDATE referral_accounts SET points = points + 100 WHERE user_id = ?')
+          .run(referral.referrer_user_id);
+        db.prepare('UPDATE referrals SET points_awarded = 100, awarded_at = ? WHERE id = ? AND awarded_at IS NULL')
+          .run(now, referral.id);
+      }
     })();
 
     res.json({ success: true, message: 'Email verified successfully.' });
@@ -1649,6 +1688,130 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
 
     db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
     clearSessionCookie(res, req);
+    res.json({ success: true });
+  });
+
+  // Referral & rewards: user dashboard data
+  app.get('/api/rewards', requireAuth, (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    let account = db.prepare('SELECT code, points FROM referral_accounts WHERE user_id = ?')
+      .get(userId) as { code: string; points: number } | undefined;
+    if (!account) {
+      const now = new Date().toISOString();
+      let code = '';
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const candidate = crypto.randomBytes(5).toString('hex').toUpperCase();
+        if (!db.prepare('SELECT 1 FROM referral_accounts WHERE code = ?').get(candidate)) { code = candidate; break; }
+      }
+      if (!code) { res.status(500).json({ error: 'Could not create referral code.' }); return; }
+      db.prepare('INSERT INTO referral_accounts (user_id, code, points, created_at) VALUES (?, ?, 0, ?)')
+        .run(userId, code, now);
+      account = { code, points: 0 };
+    }
+    const referrals = db.prepare(
+      `SELECT r.id, u.username, u.email_verified, r.points_awarded, r.created_at
+       FROM referrals r JOIN users u ON u.id = r.referred_user_id
+       WHERE r.referrer_user_id = ? ORDER BY r.created_at DESC`
+    ).all(userId) as Array<{ id: string; username: string; email_verified: number; points_awarded: number; created_at: string }>;
+    const rewards = db.prepare('SELECT id, name, description, image_url, points_cost FROM rewards WHERE active = 1 ORDER BY points_cost ASC, created_at DESC')
+      .all();
+    const claims = db.prepare(
+      'SELECT id, order_id, reward_name, points_cost, status, created_at, updated_at FROM reward_claims WHERE user_id = ? ORDER BY created_at DESC'
+    ).all(userId);
+    res.json({
+      referral: { code: account.code, points: account.points, invitedCount: referrals.length,
+        invited: referrals.map((r) => ({ id: r.id, username: r.username, verified: Boolean(r.email_verified), pointsAwarded: r.points_awarded, createdAt: r.created_at })) },
+      rewards, claims,
+    });
+  });
+
+  app.post('/api/rewards/claim', requireAuth, (req: AuthedRequest, res) => {
+    if (!req.authUser!.emailVerified) { res.status(403).json({ error: 'Verify your email before claiming rewards.' }); return; }
+    const rewardId = typeof req.body?.rewardId === 'string' ? req.body.rewardId : '';
+    const now = new Date().toISOString();
+    let claim: { orderId: string; name: string } | null = null;
+    try {
+      db.transaction(() => {
+        const reward = db.prepare('SELECT id, name, points_cost FROM rewards WHERE id = ? AND active = 1')
+          .get(rewardId) as { id: string; name: string; points_cost: number } | undefined;
+        if (!reward) throw new Error('Reward is unavailable.');
+        const account = db.prepare('SELECT points FROM referral_accounts WHERE user_id = ?')
+          .get(req.authUser!.id) as { points: number } | undefined;
+        if (!account || account.points < reward.points_cost) throw new Error('You do not have enough points.');
+        let orderId = '';
+        for (let attempt = 0; attempt < 12; attempt += 1) {
+          const candidate = crypto.randomBytes(4).toString('hex').slice(0, 5).toUpperCase();
+          if (!db.prepare('SELECT 1 FROM reward_claims WHERE order_id = ?').get(candidate)) { orderId = candidate; break; }
+        }
+        if (!orderId) throw new Error('Could not generate an order ID. Please try again.');
+        const update = db.prepare('UPDATE referral_accounts SET points = points - ? WHERE user_id = ? AND points >= ?')
+          .run(reward.points_cost, req.authUser!.id, reward.points_cost);
+        if (!update.changes) throw new Error('You do not have enough points.');
+        db.prepare(
+          "INSERT INTO reward_claims (id, order_id, user_id, reward_id, reward_name, points_cost, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?)"
+        ).run(crypto.randomUUID(), orderId, req.authUser!.id, reward.id, reward.name, reward.points_cost, now, now);
+        claim = { orderId, name: reward.name };
+      })();
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Unable to claim reward.' });
+      return;
+    }
+    res.json({ success: true, claim, discordUrl: 'https://discord.gg/vexrawtf',
+      message: 'Reward claimed successfully! Your reward request has been registered. Please join our official Discord server and create a ticket to receive your reward.' });
+  });
+
+  // Owner-only reward catalog and order management
+  app.get('/api/admin/rewards', requireOwner, (_req: AuthedRequest, res) => {
+    const rewards = db.prepare('SELECT * FROM rewards ORDER BY created_at DESC').all();
+    const claims = db.prepare(
+      `SELECT c.*, u.username, u.email FROM reward_claims c
+       JOIN users u ON u.id = c.user_id ORDER BY c.created_at DESC LIMIT 300`
+    ).all();
+    res.json({ rewards, claims });
+  });
+
+  app.post('/api/admin/rewards', requireOwner, (req: AuthedRequest, res) => {
+    const { name, description, imageUrl, pointsCost } = req.body ?? {};
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 80 ||
+        typeof description !== 'string' || description.length > 1000 ||
+        typeof imageUrl !== 'string' || imageUrl.length > 2048 ||
+        !Number.isInteger(pointsCost) || pointsCost < 1 || pointsCost > 1000000) {
+      res.status(400).json({ error: 'Enter a valid reward name, description, image URL and points cost.' }); return;
+    }
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    db.prepare('INSERT INTO rewards (id, name, description, image_url, points_cost, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)')
+      .run(id, name.trim(), description.trim(), imageUrl.trim(), pointsCost, now, now);
+    res.status(201).json({ success: true, id });
+  });
+
+  app.put('/api/admin/rewards/:rewardId', requireOwner, (req: AuthedRequest, res) => {
+    const { name, description, imageUrl, pointsCost, active } = req.body ?? {};
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 80 ||
+        typeof description !== 'string' || description.length > 1000 ||
+        typeof imageUrl !== 'string' || imageUrl.length > 2048 ||
+        !Number.isInteger(pointsCost) || pointsCost < 1 || pointsCost > 1000000 ||
+        typeof active !== 'boolean') { res.status(400).json({ error: 'Invalid reward details.' }); return; }
+    const result = db.prepare('UPDATE rewards SET name = ?, description = ?, image_url = ?, points_cost = ?, active = ?, updated_at = ? WHERE id = ?')
+      .run(name.trim(), description.trim(), imageUrl.trim(), pointsCost, active ? 1 : 0, new Date().toISOString(), req.params.rewardId);
+    if (!result.changes) { res.status(404).json({ error: 'Reward not found.' }); return; }
+    res.json({ success: true });
+  });
+
+  app.delete('/api/admin/rewards/:rewardId', requireOwner, (req: AuthedRequest, res) => {
+    const result = db.prepare('DELETE FROM rewards WHERE id = ?').run(req.params.rewardId);
+    if (!result.changes) { res.status(404).json({ error: 'Reward not found.' }); return; }
+    res.json({ success: true });
+  });
+
+  app.patch('/api/admin/reward-claims/:claimId/status', requireOwner, (req: AuthedRequest, res) => {
+    const status = req.body?.status;
+    if (!['Pending', 'Pending Delivery', 'Completed'].includes(status)) {
+      res.status(400).json({ error: 'Invalid reward status.' }); return;
+    }
+    const result = db.prepare('UPDATE reward_claims SET status = ?, updated_at = ? WHERE id = ?')
+      .run(status, new Date().toISOString(), req.params.claimId);
+    if (!result.changes) { res.status(404).json({ error: 'Reward claim not found.' }); return; }
     res.json({ success: true });
   });
 

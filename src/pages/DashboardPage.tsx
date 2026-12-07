@@ -39,6 +39,7 @@ import { SettingsPanel } from '../components/dashboard/SettingsPanel';
 import { AdminBadgesPanel } from '../components/dashboard/AdminBadgesPanel';
 import { BadgesCatalogPanel } from '../components/dashboard/BadgesCatalogPanel';
 import { TemplatesPanel } from '../components/dashboard/TemplatesPanel';
+import { RewardsPanel } from '../components/dashboard/RewardsPanel';
 
 interface Props {
   onNavigate: (path: string) => void;
@@ -51,6 +52,7 @@ const NAV_GROUPS = [
       { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
       { id: 'analytics', label: 'Analytics', icon: BarChart3, preview: false },
       { id: 'badges', label: 'Badges', icon: Award, preview: false },
+      { id: 'rewards', label: 'Referral & Rewards', icon: Gift, preview: false },
     ],
   },
   {
@@ -413,6 +415,7 @@ export function DashboardPage({ onNavigate }: Props) {
               )}
               <div className={activeTab === 'overview' ? '' : 'dashboard-category-surface'}>
               {activeTab === 'templates' && <TemplatesPanel onApply={handleProfilePatch} />}
+              {activeTab === 'rewards' && <RewardsPanel />}
               {activeTab === 'overview' && (
                 <OverviewPanel
                   user={user}
