@@ -12,7 +12,7 @@ interface AuthPageProps {
 }
 
 const inputClass = "w-full rounded-full border border-white/15 bg-white/[0.035] px-5 py-4 text-[15px] text-white outline-none transition placeholder:text-white/35 focus:border-[#ff4169]/80 focus:bg-white/[0.06]";
-const buttonClass = "flex w-full items-center justify-center gap-3 rounded-full bg-[#ff4169] py-4 text-base font-bold text-white shadow-[0_12px_35px_rgba(255,65,105,.18)] transition hover:bg-[#ff5275] disabled:cursor-not-allowed disabled:opacity-55";
+const buttonClass = "flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#ff4169] to-[#e93667] py-3.5 text-[14px] font-bold text-white shadow-[0_10px_28px_rgba(255,65,105,.16)] transition duration-200 hover:brightness-110 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-45";
 
 export function AuthPages({ mode, onNavigate }: AuthPageProps) {
   const { login, register, refreshUser, user } = useAuth();
