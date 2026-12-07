@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft, Check, CheckCircle2, ChevronRight, Eye, EyeOff,
-  Info, KeyRound, Lock, Mail, Pencil, Send, Settings, ShieldCheck, Zap
+  Info, KeyRound, Lock, Mail, Pencil, Send, ShieldCheck, Zap
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/authContext';
@@ -125,7 +125,6 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
         <span className="text-[21px] font-extrabold tracking-tight text-white">vexra</span>
       </button>
       <div className="flex items-center gap-3">
-        <a href="mailto:support@vexra.wtf" aria-label="Contact support" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-[#ff4169]/10 text-[#ff4169]"><Settings className="h-6 w-6" /></a>
         <a href="https://discord.gg/vexrawtf" target="_blank" rel="noopener noreferrer" aria-label="Join VEXRA Discord" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#5865F2]/15 text-[#8d9aff]"><MessageDiscord /></a>
       </div>
     </header>
