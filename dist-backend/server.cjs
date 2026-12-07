@@ -30,6 +30,7 @@ var import_express_rate_limit = __toESM(require("express-rate-limit"), 1);
 var import_multer2 = __toESM(require("multer"), 1);
 var import_path4 = __toESM(require("path"), 1);
 var import_stripe = __toESM(require("stripe"), 1);
+var import_genai = require("@google/genai");
 
 // backend/config.ts
 var import_crypto = __toESM(require("crypto"), 1);
@@ -3541,6 +3542,41 @@ function createBackendApp(options) {
     }
     return { valid: false, label: "", durationDays: null, expiresAt: null };
   }
+  const aiChatLimiter = (0, import_express_rate_limit.default)({
+    windowMs: 10 * 60 * 1e3,
+    max: 25,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "AI chat limit reached. Please try again shortly." }
+  });
+  app.post("/api/admin/ai-chat", requireOwner, aiChatLimiter, async (req, res) => {
+    const apiKey = (process.env.GEMINI_API_KEY || "").trim();
+    if (!apiKey) {
+      res.status(503).json({ error: "Gemini is not configured. Add GEMINI_API_KEY to the backend environment." });
+      return;
+    }
+    const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-12) : [];
+    const contents = messages.filter((item) => item && (item.role === "user" || item.role === "model") && typeof item.text === "string").map((item) => ({ role: item.role, parts: [{ text: item.text.slice(0, 4e3) }] }));
+    if (!contents.length || contents[contents.length - 1].role !== "user") {
+      res.status(400).json({ error: "Send a message to start the conversation." });
+      return;
+    }
+    try {
+      const ai = new import_genai.GoogleGenAI({ apiKey });
+      const result = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents,
+        config: {
+          systemInstruction: "You are VEXRA AI, an assistant for the owner of the VEXRA website and admin panel. Help plan features, explain implementation options, review requirements, and provide practical code guidance. Be concise, accurate, and security-conscious. Never claim you changed or deployed website code: this chat currently provides guidance only. Do not request or reveal API keys, passwords, session tokens, or private user data. Prefer minimal changes that preserve existing VEXRA functionality. When a request is ambiguous, ask one focused question.",
+          maxOutputTokens: 1400
+        }
+      });
+      res.json({ text: result.text || "I could not generate a response. Please try again." });
+    } catch (error) {
+      console.error("[vexra-ai-chat] Gemini request failed:", error);
+      res.status(502).json({ error: "Gemini could not answer right now. Please try again." });
+    }
+  });
   app.get("/api/admin/overview", requireAdmin, (_req, res) => {
     refreshExpiredPremiumIfNeeded();
     const metricsRow = db.prepare(
