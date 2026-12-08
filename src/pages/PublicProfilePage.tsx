@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { useAuth } from '../lib/authContext';
 import { api } from '../lib/api';
 import { AwardedBadge, CustomButton, ProfileData, SocialLink } from '../types';
 import { ProfileRenderer } from '../components/ProfileRenderer';
@@ -17,6 +18,10 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
   const [customButtons, setCustomButtons] = useState<CustomButton[]>([]);
   const [badges, setBadges] = useState<AwardedBadge[]>([]);
+  const { user } = useAuth();
+  const [community, setCommunity] = useState<any>(null);
+  const [commentText, setCommentText] = useState('');
+  const [communityError, setCommunityError] = useState('');
   const viewRecordedRef = useRef<string>('');
 
   useEffect(() => {
@@ -32,6 +37,7 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
         setSocialLinks(res.socialLinks);
         setCustomButtons(res.customButtons);
         setBadges(res.badges || []);
+        api.getProfileCommunity(username).then(data => { if (active) setCommunity(data); }).catch(() => undefined);
         setIsOwnerPreview(res.isOwnerPreview);
 
         if (!res.isOwnerPreview && viewRecordedRef.current !== username.toLowerCase()) {
@@ -127,6 +133,26 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
         onSocialClick={handleSocialClick}
         onButtonClick={handleButtonClick}
       />
+      {!isOwnerPreview && <section className="relative z-20 mx-auto max-w-[760px] px-4 pb-12">
+        <div className="rounded-2xl border border-white/10 bg-[#0F1116] p-5 text-white">
+          <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Community</h2>
+            <div className="flex gap-2">
+              <button type="button" disabled={!user || !community?.canInteract} onClick={async()=>{try{const r=await api.toggleProfileLike(username);setCommunity((c:any)=>({...c,liked:r.liked,likeCount:r.likeCount}));}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to like profile.');}}} className="rounded-lg border border-white/10 px-3 py-2 text-xs"> {community?.liked?'♥ Liked':'♡ Like'} · {community?.likeCount||0}</button>
+              {user && user.username.toLowerCase()!==username.toLowerCase() && <button type="button" onClick={async()=>{try{if(community?.blocked)await api.unblockUser(username);else await api.blockUser(username);setCommunity((c:any)=>({...c,blocked:!c.blocked}));}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to block user.');}}} className="rounded-lg border border-white/10 px-3 py-2 text-xs">{community?.blocked?'Unblock':'Block'}</button>}
+            </div>
+          </div>
+          {community?.blockedByProfile ? <p className="mt-4 text-sm text-slate-400">This profile has restricted interactions with your account.</p> : community?.blocked ? <p className="mt-4 text-sm text-slate-400">You blocked this user.</p> : <>
+            <div className="mt-4 space-y-3">{(community?.comments||[]).map((comment:any)=><div key={comment.id} className="rounded-lg border border-white/10 p-3"><div className="flex justify-between text-xs text-blue-300">@{comment.username}{user&&(user.username.toLowerCase()===username.toLowerCase()||user.username.toLowerCase()===comment.username.toLowerCase())&&<button onClick={async()=>{await api.deleteProfileComment(username,comment.id);setCommunity((c:any)=>({...c,comments:c.comments.filter((x:any)=>x.id!==comment.id)}));}} className="text-rose-400">Delete</button>}</div><p className="mt-1 whitespace-pre-wrap text-sm text-slate-200">{comment.body}</p></div>)}{!community?.comments?.length&&<p className="text-sm text-slate-500">No comments yet.</p>}</div>
+            <form className="mt-4 flex gap-2" onSubmit={async e=>{e.preventDefault();try{const r=await api.addProfileComment(username,commentText);setCommunity((c:any)=>({...c,comments:[r.comment,...c.comments]}));setCommentText('');setCommunityError('');}catch(err){setCommunityError(err instanceof Error?err.message:'Unable to post comment.');}}}>
+              <input value={commentText} onChange={e=>setCommentText(e.target.value)} maxLength={500} disabled={!user} placeholder={user?'Write a comment...':'Sign in to comment'} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black px-3 py-2 text-sm text-white"/>
+              <button disabled={!user||!commentText.trim()} className="rounded-lg bg-[#168BFF] px-4 text-xs font-semibold disabled:opacity-40">Post</button>
+            </form>
+            {!user&&<p className="mt-2 text-xs text-slate-500">Sign in to like or comment.</p>}
+          </>}
+          {communityError&&<p className="mt-2 text-xs text-rose-400">{communityError}</p>}
+        </div>
+        {!!community?.showcase?.length&&<div className="mt-4 rounded-2xl border border-white/10 bg-[#0F1116] p-5 text-white"><h2 className="font-semibold">Profile Showcase</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{community.showcase.map((item:any)=><article key={item.id} className="rounded-lg border border-white/10 p-3"><h3 className="text-sm font-semibold">{item.title}</h3><p className="mt-1 text-xs text-slate-400">{item.description}</p><p className="mt-2 text-[11px] text-slate-500">{String(item.snapshot?.fontFamily||'VEXRA')} · {String(item.snapshot?.profileEffect||'none')}</p></article>)}</div></div>}
+      </section>}
     </div>
   );
 }
