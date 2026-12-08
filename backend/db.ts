@@ -707,7 +707,11 @@ export function initDatabase(): Promise<void> {
       ['donated_eur', 'REAL NOT NULL DEFAULT 0'],
       ['gifted_count', 'INTEGER NOT NULL DEFAULT 0'],
       ['has_image_host', 'INTEGER NOT NULL DEFAULT 0'],
+      ['discord_id', 'TEXT'],
+      ['discord_username', "TEXT NOT NULL DEFAULT ''"],
     ]);
+
+    rawDb.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_discord_id ON users(discord_id) WHERE discord_id IS NOT NULL;');
 
     // Backfill legacy is_admin / staff_role users cleanly into role ('owner' | 'admin' | 'staff' | 'user')
     const ownerRes = rawDb.exec("SELECT id FROM users WHERE role = 'owner' LIMIT 1;");
