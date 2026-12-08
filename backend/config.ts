@@ -62,6 +62,16 @@ export const REQUIRED_ENV_VARS = [
   'STRIPE_WEBHOOK_SECRET',
   'STRIPE_PRICE_PREMIUM',
   'STRIPE_PRICE_IMAGE_HOST',
+  'TOKEN_PACK_500_TOKENS',
+  'TOKEN_PACK_500_PRICE_EUR',
+  'TOKEN_PACK_1500_TOKENS',
+  'TOKEN_PACK_1500_PRICE_EUR',
+  'TOKEN_PACK_3500_TOKENS',
+  'TOKEN_PACK_3500_PRICE_EUR',
+  'TOKEN_PACK_8000_TOKENS',
+  'TOKEN_PACK_8000_PRICE_EUR',
+  'TOKEN_PACK_20000_TOKENS',
+  'TOKEN_PACK_20000_PRICE_EUR',
   'DISCORD_URL',
   'FRONTEND_URL',
   'JWT_SECRET',
@@ -129,6 +139,14 @@ export const config = {
   stripeWebhookSecret: cleanEnv(process.env.STRIPE_WEBHOOK_SECRET),
   stripePricePremium: cleanEnv(process.env.STRIPE_PRICE_PREMIUM),
   stripePriceImageHost: cleanEnv(process.env.STRIPE_PRICE_IMAGE_HOST),
+
+  tokenPacks: [
+    { id: 'tokens-500', tokens: Number(cleanEnv(process.env.TOKEN_PACK_500_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_500_PRICE_EUR)) * 100), label: '500 Tokens' },
+    { id: 'tokens-1500', tokens: Number(cleanEnv(process.env.TOKEN_PACK_1500_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_1500_PRICE_EUR)) * 100), label: '1,500 Tokens' },
+    { id: 'tokens-3500', tokens: Number(cleanEnv(process.env.TOKEN_PACK_3500_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_3500_PRICE_EUR)) * 100), label: '3,500 Tokens' },
+    { id: 'tokens-8000', tokens: Number(cleanEnv(process.env.TOKEN_PACK_8000_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_8000_PRICE_EUR)) * 100), label: '8,000 Tokens' },
+    { id: 'tokens-20000', tokens: Number(cleanEnv(process.env.TOKEN_PACK_20000_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_20000_PRICE_EUR)) * 100), label: '20,000 Tokens' },
+  ],
   allowedOrigins: Array.from(
     new Set(
       [
