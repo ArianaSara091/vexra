@@ -370,7 +370,7 @@ export interface ProfileData {
   cardBorderGlow: boolean;
   layoutAlign: LayoutAlign;
   profileEffect: ProfileEffect;
-  customCss: string;
+  customCss?: string;
   clickToEnter: boolean;
   enterText: string;
   showViews: boolean;
