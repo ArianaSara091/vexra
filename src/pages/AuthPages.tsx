@@ -11,8 +11,8 @@ interface AuthPageProps {
   onNavigate: (path: string) => void;
 }
 
-const inputClass = "w-full rounded-full border border-white/15 bg-white/[0.035] px-5 py-4 text-[15px] text-white outline-none transition placeholder:text-white/35 focus:border-[#ff4169]/80 focus:bg-white/[0.06]";
-const buttonClass = "flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#ff4169] to-[#e93667] py-3.5 text-[14px] font-bold text-white shadow-[0_10px_28px_rgba(255,65,105,.16)] transition duration-200 hover:brightness-110 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-45";
+const inputClass = "w-full rounded-full border border-white/15 bg-white/[0.035] px-5 py-4 text-[15px] text-white outline-none transition placeholder:text-white/35 focus:border-[#8bdcff]/80 focus:bg-white/[0.06]";
+const buttonClass = "flex w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#8bdcff] to-[#55c8f2] py-3.5 text-[14px] font-bold text-white shadow-[0_10px_28px_rgba(255,65,105,.16)] transition duration-200 hover:brightness-110 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-45";
 
 export function AuthPages({ mode, onNavigate }: AuthPageProps) {
   const { login, register, refreshUser, user } = useAuth();
@@ -122,11 +122,11 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
   const brand = (
     <header className="relative z-10 mx-auto flex w-full max-w-[520px] items-center justify-between">
       <button type="button" onClick={() => onNavigate('/')} className="flex items-center gap-3 text-left">
-        <span className="flex h-10 w-10 items-center justify-center rounded-[14px] sm:h-11 sm:w-11 bg-[#ff4169] shadow-[0_10px_35px_rgba(255,65,105,.25)]"><Zap className="h-7 w-7 fill-white text-white" /></span>
+        <span className="flex h-10 w-10 items-center justify-center rounded-[14px] sm:h-11 sm:w-11 bg-[#8bdcff] shadow-[0_10px_35px_rgba(255,65,105,.25)]"><Zap className="h-7 w-7 fill-white text-white" /></span>
         <span className="text-[21px] font-extrabold tracking-tight text-white">vexra</span>
       </button>
       <div className="flex items-center gap-3">
-        <a href="https://discord.gg/vexrawtf" target="_blank" rel="noopener noreferrer" aria-label="Join VEXRA Discord" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#5865F2]/15 text-[#8d9aff]"><MessageDiscord /></a>
+        <a href="https://discord.gg/vexrawtf" target="_blank" rel="noopener noreferrer" aria-label="Join VEXRA Discord" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#55c8f2]/15 text-[#b7edff]"><MessageDiscord /></a>
       </div>
     </header>
   );
@@ -149,12 +149,12 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
             {mode === 'register' && (
               <div className="mt-7 flex w-full items-center gap-3 text-[13px] sm:mt-8 sm:gap-4 sm:text-[14px]">
                 <div className={`flex items-center gap-3 ${step === 1 ? 'font-semibold text-white' : 'text-white/55'}`}>
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${step === 1 ? 'border-[#ff4169] text-[#ff4169]' : 'border-emerald-400 bg-emerald-400 text-white'}`}>{step === 1 ? '1' : <Check className="h-6 w-6" />}</span>
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${step === 1 ? 'border-[#8bdcff] text-[#8bdcff]' : 'border-emerald-400 bg-emerald-400 text-white'}`}>{step === 1 ? '1' : <Check className="h-6 w-6" />}</span>
                   <span>Your Name</span>
                 </div>
                 <div className={`h-[2px] flex-1 ${step === 2 ? 'bg-emerald-400' : 'bg-white/10'}`} />
                 <div className={`flex items-center gap-3 ${step === 2 ? 'font-semibold text-white' : 'text-white/45'}`}>
-                  <span className={`flex h-9 w-9 items-center justify-center rounded-full border ${step === 2 ? 'border-[#ff4169] text-[#ff4169]' : 'border-white/20'}`}>2</span><span>Account</span>
+                  <span className={`flex h-9 w-9 items-center justify-center rounded-full border ${step === 2 ? 'border-[#8bdcff] text-[#8bdcff]' : 'border-white/20'}`}>2</span><span>Account</span>
                 </div>
               </div>
             )}
@@ -163,13 +163,13 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
 
         {mode === 'register' && step === 1 && (
           <div className="mt-7 w-full">
-            <div className="mb-6 flex items-start gap-3 rounded-2xl border border-[#8d8aff]/20 bg-[#8d8aff]/[.07] px-4 py-3.5 text-[12px] leading-relaxed text-white/65 sm:mb-7 sm:text-[13px]">
-              <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#9b9aff]" />
+            <div className="mb-6 flex items-start gap-3 rounded-2xl border border-[#8bdcff]/20 bg-[#8bdcff]/[.07] px-4 py-3.5 text-[12px] leading-relaxed text-white/65 sm:mb-7 sm:text-[13px]">
+              <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#b7edff]" />
               <p>Join the VEXRA Discord community for updates and support. Account registration and email verification happen here on VEXRA.</p>
             </div>
-            <label className="mb-2 block text-[13px] font-semibold text-white/85 sm:text-[14px]">Name <span className="text-[#ff4169]">*</span></label>
-            <div className="flex overflow-hidden rounded-2xl border border-white/10 bg-white/[.035] transition focus-within:border-[#ff4169]/70 focus-within:bg-white/[.055]">
-              <span className="flex items-center border-r border-white/15 px-4 text-xl font-semibold text-[#ff4169]">@</span>
+            <label className="mb-2 block text-[13px] font-semibold text-white/85 sm:text-[14px]">Name <span className="text-[#8bdcff]">*</span></label>
+            <div className="flex overflow-hidden rounded-2xl border border-white/10 bg-white/[.035] transition focus-within:border-[#8bdcff]/70 focus-within:bg-white/[.055]">
+              <span className="flex items-center border-r border-white/15 px-4 text-xl font-semibold text-[#8bdcff]">@</span>
               <span className="flex items-center border-r border-white/15 px-3 text-[12px] text-white/45 sm:px-4 sm:text-[13px]">vexra.wtf/</span>
               <input value={username} onChange={e => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g,''))} minLength={2} maxLength={24} placeholder="yourname" className="min-w-0 flex-1 bg-transparent px-3 py-4 text-[15px] outline-none placeholder:text-white/30 sm:px-4 sm:py-4 sm:text-[15px]" />
             </div>
@@ -177,16 +177,16 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
             {usernameAvail.error && <p className="mt-3 text-sm text-rose-400">{usernameAvail.error}</p>}
             {usernameAvail.available && <p className="mt-3 text-sm text-emerald-400">This name is available.</p>}
             <button type="button" disabled={username.trim().length < 2 || usernameAvail.checking || usernameAvail.available === false} onClick={() => { setError(''); setStep(2); }} className={`${buttonClass} mt-6 text-[14px] sm:mt-7 sm:text-[14px]`}> <ChevronRight className="h-6 w-6" /> Next </button>
-            <p className="mt-7 text-center text-[13px] text-white/45 sm:mt-8 sm:text-[13px]">Already have an account? <button onClick={() => onNavigate('/login')} className="font-semibold text-[#ff4169]">Log In</button></p>
+            <p className="mt-7 text-center text-[13px] text-white/45 sm:mt-8 sm:text-[13px]">Already have an account? <button onClick={() => onNavigate('/login')} className="font-semibold text-[#8bdcff]">Log In</button></p>
           </div>
         )}
 
         {mode === 'register' && step === 2 && (
           <form onSubmit={handleRegister} className="mt-8 max-w-[900px] space-y-6 sm:mt-10 sm:space-y-8">
             <div>
-              <label className="mb-3 block text-[14px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Email Address <span className="text-[#ff4169]">*</span></label>
-              <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
-                <span className="flex items-center border-r border-white/15 px-5 text-[#ff4169]"><Mail className="h-7 w-7" /></span>
+              <label className="mb-3 block text-[14px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Email Address <span className="text-[#8bdcff]">*</span></label>
+              <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#8bdcff]/80">
+                <span className="flex items-center border-r border-white/15 px-5 text-[#8bdcff]"><Mail className="h-7 w-7" /></span>
                 <input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="min-w-0 flex-1 bg-transparent px-5 py-5 text-lg outline-none sm:text-[23px]" />
               </div>
             </div>
@@ -196,11 +196,11 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
               <p className="mt-2 text-xs text-white/40">Have an invitation code? Add it here before creating your account.</p>
             </div>
             <div>
-              <label className="mb-3 block text-[14px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Password <span className="text-[#ff4169]">*</span></label>
-              <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
-                <span className="flex items-center border-r border-white/15 px-5 text-[#ff4169]"><Lock className="h-7 w-7" /></span>
+              <label className="mb-3 block text-[14px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Password <span className="text-[#8bdcff]">*</span></label>
+              <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#8bdcff]/80">
+                <span className="flex items-center border-r border-white/15 px-5 text-[#8bdcff]"><Lock className="h-7 w-7" /></span>
                 <input type={showPassword ? 'text' : 'password'} required autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-5 py-5 text-lg outline-none sm:text-[23px]" />
-                <button type="button" onClick={()=>setShowPassword(v=>!v)} className="border-l border-white/15 px-5 text-[#ff4169]">{showPassword?<EyeOff className="h-7 w-7"/>:<Eye className="h-7 w-7"/>}</button>
+                <button type="button" onClick={()=>setShowPassword(v=>!v)} className="border-l border-white/15 px-5 text-[#8bdcff]">{showPassword?<EyeOff className="h-7 w-7"/>:<Eye className="h-7 w-7"/>}</button>
               </div>
               <p className="mt-3 text-[13px] leading-relaxed text-white/60 sm:text-[15px] lg:text-[17px]">At least 16 characters, with lower and upper case letters, a digit and a special character.</p>
               <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/45 sm:text-sm">
@@ -210,8 +210,8 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
             <p className="text-sm leading-relaxed text-white/55 sm:text-lg">By registering, you agree to our <a href="/terms" className="font-semibold text-white">Terms of Service</a>. Read our <a href="/privacy" className="font-semibold text-white">Privacy Policy</a> to learn how we handle your data.</p>
             {error && <p className="text-sm text-rose-400">{error}</p>}
             <button type="submit" disabled={submitting || !passwordValid || !email.trim()} className={buttonClass}>{submitting?'Creating account…':<><ShieldCheck className="h-6 w-6"/> Create Account</>}</button>
-            <button type="button" onClick={()=>{setStep(1);setError('');}} className="mx-auto flex items-center gap-3 py-3 text-lg text-white/80"><ArrowLeft className="h-5 w-5 text-[#ff4169]"/> Back</button>
-            <p className="text-center text-base text-white/55 sm:text-[23px]">Already have an account? <button type="button" onClick={()=>onNavigate('/login')} className="font-semibold text-[#ff4169]">Log In</button></p>
+            <button type="button" onClick={()=>{setStep(1);setError('');}} className="mx-auto flex items-center gap-3 py-3 text-lg text-white/80"><ArrowLeft className="h-5 w-5 text-[#8bdcff]"/> Back</button>
+            <p className="text-center text-base text-white/55 sm:text-[23px]">Already have an account? <button type="button" onClick={()=>onNavigate('/login')} className="font-semibold text-[#8bdcff]">Log In</button></p>
           </form>
         )}
 
@@ -233,14 +233,14 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
               </form>
             ) : (
               <>
-                <div className="mb-10 rounded-[24px] border border-emerald-400/25 bg-[#11100f]/90 px-6 py-5 text-lg text-white/85 sm:text-[22px]">
+                <div className="mb-10 rounded-[24px] border border-emerald-400/25 bg-[#07121b]/90 px-6 py-5 text-lg text-white/85 sm:text-[22px]">
                   <div className="flex items-center gap-4"><CheckCircle2 className="h-9 w-9 shrink-0 text-emerald-400"/><span>Your account has been created. Check your inbox to verify your email address.</span></div>
                 </div>
                 <p className="max-w-3xl text-lg leading-relaxed text-white/60 sm:text-[23px]">We sent a 6-digit code to <strong className="font-semibold text-white">{user?.email || email || 'your email address'}</strong> to verify your email address. It can take a few minutes to arrive. If it doesn't show up, check your spam folder.</p>
                 <form onSubmit={handleVerify} className="mt-10">
-                  <label className="mb-3 block text-[14px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Code <span className="text-[#ff4169]">*</span></label>
-                  <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#ff4169]/80">
-                    <span className="flex items-center border-r border-white/15 px-5 text-[#ff4169]"><KeyRound className="h-7 w-7"/></span>
+                  <label className="mb-3 block text-[14px] font-medium sm:mb-4 sm:text-[17px] lg:text-[18px]">Code <span className="text-[#8bdcff]">*</span></label>
+                  <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[.035] focus-within:border-[#8bdcff]/80">
+                    <span className="flex items-center border-r border-white/15 px-5 text-[#8bdcff]"><KeyRound className="h-7 w-7"/></span>
                     <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="••••••" className="w-full bg-transparent px-4 py-5 text-center text-2xl tracking-[.8em] text-white outline-none placeholder:text-white/30"/>
                   </div>
                   <p className="mt-4 text-base text-white/55 sm:text-[22px]">The code expires in 10 minutes.</p>
@@ -248,14 +248,14 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
                   {successMsg && <p className="mt-4 text-sm text-emerald-400">{successMsg}</p>}
                   <button type="submit" disabled={submitting || code.length!==6} className={`${buttonClass} mt-9`}>{submitting?'Verifying…':'Verify Email'}</button>
                 </form>
-                <button type="button" onClick={()=>{setChangingEmail(true);setReplacementEmail(user?.email || email);setError('');}} className="mt-8 flex w-full items-center justify-center gap-3 rounded-full border border-white/15 bg-white/[.025] py-4 text-lg font-semibold"><Pencil className="h-5 w-5 text-[#ff4169]"/> Change Email</button>
-                <button type="button" disabled={resending} onClick={handleResend} className="mt-4 flex w-full items-center justify-center gap-3 rounded-full border border-white/15 bg-white/[.025] py-4 text-lg font-semibold disabled:opacity-50"><Send className="h-5 w-5 text-[#ff4169]"/> {resending?'Sending…':'Resend Code'}</button>
+                <button type="button" onClick={()=>{setChangingEmail(true);setReplacementEmail(user?.email || email);setError('');}} className="mt-8 flex w-full items-center justify-center gap-3 rounded-full border border-white/15 bg-white/[.025] py-4 text-lg font-semibold"><Pencil className="h-5 w-5 text-[#8bdcff]"/> Change Email</button>
+                <button type="button" disabled={resending} onClick={handleResend} className="mt-4 flex w-full items-center justify-center gap-3 rounded-full border border-white/15 bg-white/[.025] py-4 text-lg font-semibold disabled:opacity-50"><Send className="h-5 w-5 text-[#8bdcff]"/> {resending?'Sending…':'Resend Code'}</button>
                 {successMsg && <p className="mt-4 text-center text-sm text-emerald-400">{successMsg}</p>}
-                <div className="mt-10 rounded-[24px] border border-[#8d8aff]/45 bg-[#302c49]/55 px-7 py-6 text-lg text-white/65">
-                  <div className="flex items-center gap-4"><Mail className="h-6 w-6 text-[#a19cff]"/> <span>Nothing arrived?</span></div>
-                  <a href="mailto:support@vexra.wtf" className="mt-3 inline-block font-semibold text-[#a19cff] underline underline-offset-4">Contact Support</a>
+                <div className="mt-10 rounded-[24px] border border-[#8bdcff]/45 bg-[#17364a]/55 px-7 py-6 text-lg text-white/65">
+                  <div className="flex items-center gap-4"><Mail className="h-6 w-6 text-[#b7edff]"/> <span>Nothing arrived?</span></div>
+                  <a href="mailto:support@vexra.wtf" className="mt-3 inline-block font-semibold text-[#b7edff] underline underline-offset-4">Contact Support</a>
                 </div>
-                <button type="button" onClick={()=>onNavigate('/login')} className="mx-auto mt-10 flex items-center gap-3 text-lg text-white/80"><ArrowLeft className="h-5 w-5 text-[#ff4169]"/> Use Another Account</button>
+                <button type="button" onClick={()=>onNavigate('/login')} className="mx-auto mt-10 flex items-center gap-3 text-lg text-white/80"><ArrowLeft className="h-5 w-5 text-[#8bdcff]"/> Use Another Account</button>
               </>
             )}
           </div>
@@ -266,14 +266,14 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
             <h1 className="font-display text-4xl font-extrabold tracking-tight">Welcome back</h1>
             <p className="text-lg text-white/55">Sign in to your VEXRA account.</p>
             <label className="block text-base">Username or Email<input required value={identifier} onChange={e=>setIdentifier(e.target.value)} className={`${inputClass} mt-3`} placeholder="username or you@example.com"/></label>
-            <label className="block text-base">Password<div className="relative mt-3"><input type={showPassword?'text':'password'} required value={password} onChange={e=>setPassword(e.target.value)} className={inputClass}/><button type="button" onClick={()=>setShowPassword(v=>!v)} className="absolute right-5 top-1/2 -translate-y-1/2 text-[#ff4169]">{showPassword?<EyeOff/>:<Eye/>}</button></div></label>
-            <div className="text-right"><button type="button" onClick={()=>onNavigate('/forgot-password')} className="text-[#ff4169]">Forgot password?</button></div>
+            <label className="block text-base">Password<div className="relative mt-3"><input type={showPassword?'text':'password'} required value={password} onChange={e=>setPassword(e.target.value)} className={inputClass}/><button type="button" onClick={()=>setShowPassword(v=>!v)} className="absolute right-5 top-1/2 -translate-y-1/2 text-[#8bdcff]">{showPassword?<EyeOff/>:<Eye/>}</button></div></label>
+            <div className="text-right"><button type="button" onClick={()=>onNavigate('/forgot-password')} className="text-[#8bdcff]">Forgot password?</button></div>
             {error && <p className="text-sm text-rose-400">{error}</p>}
             <button type="submit" disabled={submitting} className={buttonClass}>{submitting?'Signing in…':'Log In'}</button>
-            <a href="https://discord.gg/vexrawtf" target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-3 rounded-full border border-[#5865F2]/45 bg-[#5865F2]/15 py-4 text-base font-semibold text-white transition hover:bg-[#5865F2]/25">
+            <a href="https://discord.gg/vexrawtf" target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-3 rounded-full border border-[#55c8f2]/45 bg-[#55c8f2]/15 py-4 text-base font-semibold text-white transition hover:bg-[#55c8f2]/25">
               <MessageDiscord /> Join VEXRA Discord
             </a>
-            <p className="text-center text-white/55">Don't have an account? <button type="button" onClick={()=>onNavigate('/register')} className="font-semibold text-[#ff4169]">Create Account</button></p>
+            <p className="text-center text-white/55">Don't have an account? <button type="button" onClick={()=>onNavigate('/register')} className="font-semibold text-[#8bdcff]">Create Account</button></p>
           </form>
         )}
 
@@ -298,7 +298,7 @@ export function AuthPages({ mode, onNavigate }: AuthPageProps) {
         )}
       </section>
 
-      <footer className="relative z-10 mx-auto w-full max-w-[520px] pt-5 text-xs text-white/35"> <span className="font-semibold text-[#ff4169]">©</span> 2020–2026 vexra </footer>
+      <footer className="relative z-10 mx-auto w-full max-w-[520px] pt-5 text-xs text-white/35"> <span className="font-semibold text-[#8bdcff]">©</span> 2020–2026 vexra </footer>
     </main>
   );
 }
