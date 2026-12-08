@@ -118,7 +118,9 @@ main() {
   local deploy_dir="$HOME/vexra-backend"
   local path
 
+  set +u
   source "$HOME/nodevenv/vexra-backend/22/bin/activate"
+  set -u
   cd "$repo_dir"
 
   node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 12)) { console.error("Vite 8 requires Node.js >=22.12.0"); process.exit(1); }'
