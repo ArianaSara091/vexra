@@ -4,7 +4,6 @@ import {
   Gift,
   Globe,
   BarChart3,
-  CreditCard,
   Coins,
   ShieldCheck,
   Image as ImageIcon,
@@ -21,7 +20,6 @@ import {
   X,
   Settings,
   Shield,
-  Type,
   UserCog,
 } from 'lucide-react';
 import { api } from '../lib/api';
@@ -52,53 +50,31 @@ interface Props {
 }
 
 const NAV_GROUPS = [
-  {
-    label: 'Workspace',
-    items: [
-      { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
-      { id: 'analytics', label: 'Analytics', icon: BarChart3, preview: false },
-      { id: 'badges', label: 'Badges', icon: Award, preview: false },
-      { id: 'rewards', label: 'Referral & Rewards', icon: Gift, preview: false },
-    ],
-  },
-  {
-    label: 'Shop',
-    items: [
-      { id: 'shop', label: 'Tokens', icon: Coins, preview: false },
-      { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
-    ],
-  },
-  {
-    label: 'Discover',
-    items: [
-      { id: 'templates', label: 'Templates', icon: LayoutTemplate, preview: false },
-    ],
-  },
-  {
-    label: 'Profile',
-    items: [
-      { id: 'editor', label: 'Profile Editor', icon: UserCog, preview: true },
-      { id: 'appearance', label: 'Appearance', icon: Palette, preview: true },
-      { id: 'cards', label: 'Cards', icon: CreditCard, preview: true },
-      { id: 'backgrounds', label: 'Backgrounds', icon: ImageIcon, preview: true },
-      { id: 'fonts', label: 'Fonts', icon: Type, preview: true },
-      { id: 'cursors', label: 'Cursors', icon: MousePointer, preview: true },
-      { id: 'music', label: 'Music', icon: Music, preview: true },
-    ],
-  },
-  {
-    label: 'Connections',
-    items: [
-      { id: 'links', label: 'Social Links', icon: Link2, preview: true },
-    ],
-  },
-  {
-    label: 'Account',
-    items: [
-      { id: 'settings', label: 'Settings', icon: Settings, preview: false },
-      { id: 'custom-domains', label: 'Custom Domains', icon: Globe, preview: false },
-    ],
-  },
+  { label: 'Workspace', items: [
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3, preview: false },
+    { id: 'rewards', label: 'Referral & Rewards', icon: Gift, preview: false },
+  ]},
+  { label: 'Personalizează', items: [
+    { id: 'editor', label: 'Profile', icon: UserCog, preview: true },
+    { id: 'look', label: 'Look', icon: Palette, preview: true },
+    { id: 'backgrounds', label: 'Background', icon: ImageIcon, preview: true },
+    { id: 'effects', label: 'Effects', icon: MousePointer, preview: true },
+    { id: 'music', label: 'Music', icon: Music, preview: true },
+    { id: 'links', label: 'Links', icon: Link2, preview: true },
+    { id: 'badges', label: 'Badges', icon: Award, preview: false },
+  ]},
+  { label: 'Shop', items: [
+    { id: 'shop', label: 'Tokens', icon: Coins, preview: false },
+    { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
+  ]},
+  { label: 'Discover', items: [
+    { id: 'templates', label: 'Templates', icon: LayoutTemplate, preview: false },
+  ]},
+  { label: 'Account', items: [
+    { id: 'settings', label: 'Settings', icon: Settings, preview: false },
+    { id: 'custom-domains', label: 'Custom Domains', icon: Globe, preview: false },
+  ]},
 ] as const;
 
 const TABS = NAV_GROUPS.flatMap((group) => group.items);
@@ -131,6 +107,7 @@ export function DashboardPage({ onNavigate }: Props) {
   const [dirty, setDirty] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [personalizeOpen, setPersonalizeOpen] = useState(true);
   const [navSearchOpen, setNavSearchOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
   const [discordConnection, setDiscordConnection] = useState<{ connected: boolean; username: string }>({ connected: false, username: '' });
@@ -345,39 +322,39 @@ export function DashboardPage({ onNavigate }: Props) {
           aria-label="Dashboard navigation"
           className="flex w-full max-w-full flex-col items-stretch gap-4 overflow-visible p-3 lg:gap-5 lg:px-3 lg:py-5"
         >
-          {filteredNavGroups.map((group) => (
-            <section key={group.label} className="min-w-0">
-              <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397]">
-                {group.label}
-              </h2>
-              <div className="flex w-full flex-col items-stretch gap-1.5">
-                {group.items.map((tab) => {
-                  const Icon = tab.icon;
-                  const active = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      data-tab-id={tab.id}
-                      onClick={() => { setActiveTab(tab.id); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
-                      aria-current={active ? 'page' : undefined}
-                      className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-3 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:gap-3 ${
-                        active
-                          ? 'border-emerald-400/25 bg-emerald-400/[0.10] text-emerald-200 shadow-[inset_0_0_18px_rgba(52,211,153,0.06)]'
-                          : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'
-                      }`}
-                    >
-                      <Icon className={`h-4 w-4 shrink-0 transition-colors ${
-                        active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'
-                      }`} />
-                      <span>{tab.label}</span>
-                      {active && <span className="ml-auto hidden h-1.5 w-1.5 rounded-full bg-emerald-300 lg:block" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+          {filteredNavGroups.map((group) => {
+            const isPersonalize = group.label === 'Personalizează';
+            const groupActive = group.items.some((item) => item.id === activeTab);
+            return (
+              <section key={group.label} className="min-w-0">
+                {isPersonalize ? (
+                  <button type="button" onClick={() => setPersonalizeOpen((open) => !open)} aria-expanded={personalizeOpen}
+                    className={`mb-2 flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-left text-sm font-semibold transition-all ${groupActive || personalizeOpen ? 'border-violet-500/60 bg-violet-600/20 text-violet-300 shadow-[0_8px_28px_rgba(124,58,237,0.12)]' : 'border-white/[0.06] bg-white/[0.025] text-white hover:bg-white/[0.05]'}`}>
+                    <span className="flex items-center gap-3"><Palette className="h-5 w-5" />Personalizează</span>
+                    <span className={`text-lg transition-transform ${personalizeOpen ? 'rotate-180' : ''}`}>⌄</span>
+                  </button>
+                ) : <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397]">{group.label}</h2>}
+                {(!isPersonalize || personalizeOpen) && (
+                  <div className={`flex w-full flex-col items-stretch gap-1.5 ${isPersonalize ? 'ml-3 border-l border-white/10 pl-3' : ''}`}>
+                    {group.items.map((tab) => {
+                      const Icon = tab.icon;
+                      const active = activeTab === tab.id;
+                      return (
+                        <button key={tab.id} type="button" data-tab-id={tab.id}
+                          onClick={() => { setActiveTab(tab.id); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
+                          aria-current={active ? 'page' : undefined}
+                          className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-3 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:gap-3 ${active ? (isPersonalize ? 'border-violet-500/40 bg-violet-500/[0.12] text-violet-200 shadow-[inset_0_0_18px_rgba(124,58,237,0.08)]' : 'border-emerald-400/25 bg-emerald-400/[0.10] text-emerald-200') : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'}`}>
+                          <Icon className={`h-4 w-4 shrink-0 transition-colors ${active ? (isPersonalize ? 'text-violet-300' : 'text-emerald-300') : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
+                          <span>{tab.label}</span>
+                          {active && <span className={`ml-auto h-1.5 w-1.5 rounded-full ${isPersonalize ? 'bg-violet-300' : 'bg-emerald-300'}`} />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            );
+          })}
           {(user.role === 'owner' || user.role === 'admin' || user.isAdmin) && (
             <section className="min-w-0 border-t border-white/[0.06] pt-3 lg:mt-1 lg:w-full">
               <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397]">
@@ -463,8 +440,7 @@ export function DashboardPage({ onNavigate }: Props) {
                     {activeTab === 'appearance' && 'Personalize the colors and visual effects of your page.'}
                     {activeTab === 'cards' && 'Choose the layout and presentation of your public profile card.'}
                     {activeTab === 'backgrounds' && 'Choose or upload a background that gives your profile its atmosphere.'}
-                    {activeTab === 'fonts' && 'Select typography that matches the style of your public profile.'}
-                    {activeTab === 'cursors' && 'Customize the pointer experience visitors see on your profile.'}
+                    {activeTab === 'effects' && 'Customize visual effects, typography and cursor details.'}
                     {activeTab === 'music' && 'Add audio and artwork to make your profile feel more personal.'}
                     {activeTab === 'links' && 'Organize your social destinations and custom profile buttons.'}
                     {activeTab === 'settings' && 'Manage account security, verification and your session.'}
@@ -526,12 +502,7 @@ export function DashboardPage({ onNavigate }: Props) {
                   onUploadComplete={handleUploadComplete}
                 />
               )}
-              {activeTab === 'appearance' && (
-                <AppearancePanel profile={profile} onChange={handleProfilePatch} />
-              )}
-              {activeTab === 'cards' && (
-                <CardsPanel profile={profile} onChange={handleProfilePatch} />
-              )}
+              {activeTab === 'look' && <div className="space-y-6"><AppearancePanel profile={profile} onChange={handleProfilePatch} /><CardsPanel profile={profile} onChange={handleProfilePatch} /></div>}
               {activeTab === 'music' && (
                 <MusicPanel
                   profile={profile}
@@ -546,16 +517,7 @@ export function DashboardPage({ onNavigate }: Props) {
                   onUploadComplete={handleUploadComplete}
                 />
               )}
-              {activeTab === 'cursors' && (
-                <CursorsPanel
-                  profile={profile}
-                  onChange={handleProfilePatch}
-                  onUploadComplete={handleUploadComplete}
-                />
-              )}
-              {activeTab === 'fonts' && (
-                <FontsPanel profile={profile} onChange={handleProfilePatch} />
-              )}
+              {activeTab === 'effects' && <div className="space-y-6"><CursorsPanel profile={profile} onChange={handleProfilePatch} onUploadComplete={handleUploadComplete} /><FontsPanel profile={profile} onChange={handleProfilePatch} /></div>}
               {activeTab === 'links' && (
                 <SocialLinksPanel
                   socialLinks={socialLinks}
