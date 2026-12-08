@@ -143,6 +143,12 @@ export const api = {
   me() {
     return request<{ user: AuthUser }>('/api/auth/me');
   },
+  getDiscordConnection() {
+    return request<{ connected: boolean; username: string }>('/api/auth/discord/status');
+  },
+  startDiscordConnection() {
+    return request<{ url: string }>('/api/auth/discord/start');
+  },
 
   logout() {
     return request<{ success: boolean }>('/api/auth/logout', { method: 'POST' });
