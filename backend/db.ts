@@ -427,6 +427,16 @@ const SCHEMA_SQL = `
   );
   CREATE INDEX IF NOT EXISTS idx_custom_domain_requests_status ON custom_domain_requests(status, created_at DESC);
 
+  CREATE TABLE IF NOT EXISTS custom_domain_assignments (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    custom_url TEXT NOT NULL UNIQUE,
+    assigned_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_custom_domain_assignments_url ON custom_domain_assignments(custom_url);
+
   CREATE TABLE IF NOT EXISTS stripe_webhook_events (
     event_id TEXT PRIMARY KEY,
     event_type TEXT NOT NULL,
