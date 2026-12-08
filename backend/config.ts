@@ -141,11 +141,11 @@ export const config = {
   stripePriceImageHost: cleanEnv(process.env.STRIPE_PRICE_IMAGE_HOST),
 
   tokenPacks: [
-    { id: 'tokens-500', tokens: Number(cleanEnv(process.env.TOKEN_PACK_500_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_500_PRICE_EUR)) * 100), label: '500 Tokens' },
-    { id: 'tokens-1500', tokens: Number(cleanEnv(process.env.TOKEN_PACK_1500_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_1500_PRICE_EUR)) * 100), label: '1,500 Tokens' },
-    { id: 'tokens-3500', tokens: Number(cleanEnv(process.env.TOKEN_PACK_3500_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_3500_PRICE_EUR)) * 100), label: '3,500 Tokens' },
-    { id: 'tokens-8000', tokens: Number(cleanEnv(process.env.TOKEN_PACK_8000_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_8000_PRICE_EUR)) * 100), label: '8,000 Tokens' },
-    { id: 'tokens-20000', tokens: Number(cleanEnv(process.env.TOKEN_PACK_20000_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_20000_PRICE_EUR)) * 100), label: '20,000 Tokens' },
+    { id: 'tokens-500', tokens: Number(cleanEnv(process.env.TOKEN_PACK_500_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_500_PRICE_EUR)) * 100), label: `${Number(cleanEnv(process.env.TOKEN_PACK_500_TOKENS)).toLocaleString('en-US')} Tokens` },
+    { id: 'tokens-1500', tokens: Number(cleanEnv(process.env.TOKEN_PACK_1500_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_1500_PRICE_EUR)) * 100), label: `${Number(cleanEnv(process.env.TOKEN_PACK_1500_TOKENS)).toLocaleString('en-US')} Tokens` },
+    { id: 'tokens-3500', tokens: Number(cleanEnv(process.env.TOKEN_PACK_3500_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_3500_PRICE_EUR)) * 100), label: `${Number(cleanEnv(process.env.TOKEN_PACK_3500_TOKENS)).toLocaleString('en-US')} Tokens` },
+    { id: 'tokens-8000', tokens: Number(cleanEnv(process.env.TOKEN_PACK_8000_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_8000_PRICE_EUR)) * 100), label: `${Number(cleanEnv(process.env.TOKEN_PACK_8000_TOKENS)).toLocaleString('en-US')} Tokens` },
+    { id: 'tokens-20000', tokens: Number(cleanEnv(process.env.TOKEN_PACK_20000_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_20000_PRICE_EUR)) * 100), label: `${Number(cleanEnv(process.env.TOKEN_PACK_20000_TOKENS)).toLocaleString('en-US')} Tokens` },
   ],
   allowedOrigins: Array.from(
     new Set(
