@@ -343,8 +343,11 @@ export const api = {
   unblockUser(username: string) {
     return request<{success:boolean;blocked:boolean}>(`/api/users/${encodeURIComponent(username)}/block`,{method:'DELETE'});
   },
-  publishShowcaseTemplate(title: string, description: string) {
-    return request<{success:boolean;id:string}>('/api/dashboard/showcase',{method:'POST',body:JSON.stringify({title,description})});
+  getShowcaseTemplates() {
+    return request<{templates:Array<{id:string;title:string;description:string;createdAt:string;customCss:string}>}>('/api/dashboard/showcase');
+  },
+  publishShowcaseTemplate(title: string, description: string, customCss: string) {
+    return request<{success:boolean;id:string}>('/api/dashboard/showcase',{method:'POST',body:JSON.stringify({title,description,customCss})});
   },
   useShowcaseTemplate(id: string) {
     return request<{success:boolean;message:string}>(`/api/dashboard/showcase/${encodeURIComponent(id)}/use`,{method:'POST'});
