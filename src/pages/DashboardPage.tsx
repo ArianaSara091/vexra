@@ -437,8 +437,6 @@ export function DashboardPage({ onNavigate }: Props) {
                     {activeTab === 'badges' && 'Explore your badges, account perks and available rewards.'}
                     {activeTab === 'templates' && 'Choose a ready-made style and apply it to your public profile.'}
                     {activeTab === 'editor' && 'Edit your public identity and manage the details visitors see.'}
-                    {activeTab === 'appearance' && 'Personalize the colors and visual effects of your page.'}
-                    {activeTab === 'cards' && 'Choose the layout and presentation of your public profile card.'}
                     {activeTab === 'backgrounds' && 'Choose or upload a background that gives your profile its atmosphere.'}
                     {activeTab === 'effects' && 'Customize visual effects, typography and cursor details.'}
                     {activeTab === 'music' && 'Add audio and artwork to make your profile feel more personal.'}
