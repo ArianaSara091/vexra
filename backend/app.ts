@@ -298,6 +298,22 @@ function setSessionCookie(res: Response, req: Request, token: string): void {
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
+function setDiscordStateCookie(res: Response, req: Request, value: string): void {
+  const secure = req.secure || req.get('x-forwarded-proto') === 'https';
+  const parts = [`vexra_discord_state=${encodeURIComponent(value)}`, 'Path=/api/auth/discord', 'HttpOnly', 'SameSite=Lax', 'Max-Age=600'];
+  if (secure) parts.push('Secure');
+  res.append('Set-Cookie', parts.join('; '));
+}
+function clearDiscordStateCookie(res: Response, req: Request): void {
+  const secure = req.secure || req.get('x-forwarded-proto') === 'https';
+  const parts = ['vexra_discord_state=', 'Path=/api/auth/discord', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+  if (secure) parts.push('Secure');
+  res.append('Set-Cookie', parts.join('; '));
+}
+function signDiscordState(payload: string): string {
+  return crypto.createHmac('sha256', config.jwtSecret).update(payload).digest('hex');
+}
+
 function clearSessionCookie(res: Response, req: Request): void {
   const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
   const parts = ['vexra_session=', 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
@@ -1066,6 +1082,61 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   });
 
   app.use(express.json({ limit: '1mb' }));
+
+  app.get('/api/auth/discord/status', requireAuth, (req: AuthedRequest, res) => {
+    const row = db.prepare('SELECT discord_id, discord_username FROM users WHERE id = ?').get(req.authUser!.id) as
+      | { discord_id: string | null; discord_username: string } | undefined;
+    res.json({ connected: Boolean(row?.discord_id), username: row?.discord_username || '' });
+  });
+  app.get('/api/auth/discord/start', requireAuth, (req: AuthedRequest, res) => {
+    if (!config.discordClientId) { res.status(503).json({ error: 'Discord OAuth is not configured.' }); return; }
+    const expires = Date.now() + 10 * 60 * 1000;
+    const payload = JSON.stringify({ userId: req.authUser!.id, expires, nonce: crypto.randomBytes(24).toString('hex') });
+    const encoded = Buffer.from(payload).toString('base64url');
+    setDiscordStateCookie(res, req, `${encoded}.${signDiscordState(encoded)}`);
+    const authorize = new URL('https://discord.com/oauth2/authorize');
+    authorize.searchParams.set('client_id', config.discordClientId);
+    authorize.searchParams.set('redirect_uri', config.discordRedirectUri);
+    authorize.searchParams.set('response_type', 'code');
+    authorize.searchParams.set('scope', 'identify');
+    authorize.searchParams.set('state', encoded);
+    res.json({ url: authorize.toString() });
+  });
+  app.get('/api/auth/discord/callback', authLimiter, async (req, res) => {
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
+    const saved = parseCookies(req.headers.cookie).vexra_discord_state || '';
+    clearDiscordStateCookie(res, req);
+    const separator = saved.lastIndexOf('.');
+    if (!code || !state || separator < 1) { res.redirect(`${config.frontendUrl || config.appUrl}/dashboard?discord=error`); return; }
+    const encoded = saved.slice(0, separator), signature = saved.slice(separator + 1), expected = signDiscordState(encoded);
+    const validSignature = signature.length === expected.length && crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+    let stateData: { userId: string; expires: number } | null = null;
+    try { stateData = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')); } catch { stateData = null; }
+    if (!validSignature || state !== encoded || !stateData?.userId || !Number.isFinite(stateData.expires) || stateData.expires < Date.now()) {
+      res.redirect(`${config.frontendUrl || config.appUrl}/dashboard?discord=error`); return;
+    }
+    if (!config.discordClientId || !config.discordClientSecret) { res.redirect(`${config.frontendUrl || config.appUrl}/dashboard?discord=not-configured`); return; }
+    try {
+      const account = db.prepare("SELECT id FROM users WHERE id = ? AND account_status = 'active'").get(stateData.userId);
+      if (!account) { res.redirect(`${config.frontendUrl || config.appUrl}/login?discord=error`); return; }
+      const tokenResponse = await fetch('https://discord.com/api/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: config.discordClientId, client_secret: config.discordClientSecret, grant_type: 'authorization_code', code, redirect_uri: config.discordRedirectUri }) });
+      if (!tokenResponse.ok) throw new Error('Discord token exchange failed');
+      const tokenData = await tokenResponse.json() as { access_token?: string; token_type?: string };
+      if (!tokenData.access_token) throw new Error('Missing Discord access token');
+      const userResponse = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `${tokenData.token_type || 'Bearer'} ${tokenData.access_token}` } });
+      if (!userResponse.ok) throw new Error('Discord profile lookup failed');
+      const discordUser = await userResponse.json() as { id?: string; username?: string; global_name?: string | null };
+      if (!discordUser.id || !discordUser.username) throw new Error('Incomplete Discord profile');
+      const linked = db.prepare('SELECT id FROM users WHERE discord_id = ? AND id != ?').get(discordUser.id, stateData.userId);
+      if (linked) { res.redirect(`${config.frontendUrl || config.appUrl}/dashboard?discord=already-linked`); return; }
+      db.prepare('UPDATE users SET discord_id = ?, discord_username = ?, updated_at = ? WHERE id = ?').run(discordUser.id, discordUser.global_name || discordUser.username, new Date().toISOString(), stateData.userId);
+      res.redirect(`${config.frontendUrl || config.appUrl}/dashboard?discord=connected`);
+    } catch (error) {
+      console.error('[discord-oauth] Callback failed:', error instanceof Error ? error.message : 'Unknown error');
+      res.redirect(`${config.frontendUrl || config.appUrl}/dashboard?discord=error`);
+    }
+  });
 
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
