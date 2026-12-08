@@ -116,6 +116,8 @@ sync_build_assets() {
 main() {
   local repo_dir="$HOME/repositories/vexra"
   local deploy_dir="$HOME/vexra-backend"
+  local nodevenv_dir="$HOME/nodevenv/vexra-backend/22"
+  local nodevenv_real node_modules_target
   local build_dir
   local path
 
@@ -143,7 +145,7 @@ main() {
     printf 'Refusing symlink staging path: %s\n' "$deploy_dir/tmp" >&2
     return 1
   fi
-  for path in "$deploy_dir/package.json" "$deploy_dir/package-lock.json" "$deploy_dir/node_modules"; do
+  for path in "$deploy_dir/package.json" "$deploy_dir/package-lock.json"; do
     if [[ -L "$path" ]]; then
       printf 'Refusing symlink deployment path: %s\n' "$path" >&2
       return 1
@@ -153,11 +155,44 @@ main() {
 
   cp -f -- vexra-backend/package.json "$deploy_dir/package.json"
   cp -f -- vexra-backend/package-lock.json "$deploy_dir/package-lock.json"
-  (
-    cd "$deploy_dir"
-    npm install --omit=dev --no-audit --no-fund --strict-allow-scripts
-  )
 
+  if [[ -L "$deploy_dir/node_modules" ]]; then
+    if [[ ! -d "$deploy_dir/node_modules" ]]; then
+      printf 'cPanel node_modules symlink is broken or does not point to a directory: %s\n' "$deploy_dir/node_modules" >&2
+      return 1
+    fi
+    nodevenv_real="$(realpath -e -- "$nodevenv_dir")" || {
+      printf 'Could not resolve cPanel Node.js virtual environment: %s\n' "$nodevenv_dir" >&2
+      return 1
+    }
+    node_modules_target="$(realpath -e -- "$deploy_dir/node_modules")" || {
+      printf 'Could not resolve cPanel-managed node_modules: %s\n' "$deploy_dir/node_modules" >&2
+      return 1
+    }
+    case "$node_modules_target/" in
+      "$nodevenv_real/"*) ;;
+      *)
+        printf 'Refusing node_modules symlink outside the cPanel Node.js virtual environment: %s\n' "$node_modules_target" >&2
+        return 1
+        ;;
+    esac
+    if ! (
+      cd "$deploy_dir"
+      node -e 'for (const name of Object.keys(require("./package.json").dependencies || {})) { try { require.resolve(name); } catch { console.error(`Missing backend dependency in cPanel-managed node_modules: ${name}`); process.exitCode = 1; } }'
+    ); then
+      printf 'Install backend dependencies through the cPanel Node.js virtual environment, then retry deployment.\n' >&2
+      return 1
+    fi
+    printf 'Using cPanel-managed node_modules symlink without modifying its target.\n'
+  elif [[ -e "$deploy_dir/node_modules" && ! -d "$deploy_dir/node_modules" ]]; then
+    printf 'Deployment node_modules path is not a directory: %s\n' "$deploy_dir/node_modules" >&2
+    return 1
+  else
+    (
+      cd "$deploy_dir"
+      npm install --omit=dev --no-audit --no-fund --strict-allow-scripts
+    )
+  fi
   build_dir="$(mktemp -d "$deploy_dir/tmp/vexra-build.XXXXXX")"
   if ! VEXRA_DIST_DIR="$build_dir/dist" npm run build; then
     rm -rf -- "$build_dir"
