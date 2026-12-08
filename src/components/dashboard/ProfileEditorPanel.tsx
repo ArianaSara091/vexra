@@ -9,6 +9,27 @@ interface Props {
   onUploadComplete: (patch: Partial<ProfileConfig>) => void;
 }
 
+
+function ShowcasePublishForm() {
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <form className="space-y-2" onSubmit={async (e) => {
+      e.preventDefault(); setBusy(true); setStatus('');
+      try { await apiRequest('/api/dashboard/showcase', { method: 'POST', body: JSON.stringify({ title, description }) }); setTitle(''); setDescription(''); setStatus('Published to Showcase.'); }
+      catch (err) { setStatus(err instanceof Error ? err.message : 'Unable to publish.'); }
+      finally { setBusy(false); }
+    }}>
+      <input value={title} onChange={e => setTitle(e.target.value)} maxLength={60} required placeholder="Template name" className="w-full rounded-lg border border-white/10 bg-[#080808] px-3 py-2 text-sm text-white" />
+      <input value={description} onChange={e => setDescription(e.target.value)} maxLength={240} placeholder="Short description (optional)" className="w-full rounded-lg border border-white/10 bg-[#080808] px-3 py-2 text-sm text-white" />
+      <button disabled={busy || !title.trim()} className="rounded-lg bg-[#168BFF] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">{busy ? 'Publishing...' : 'Publish to Showcase'}</button>
+      {status && <p className="text-xs text-[#9EA6B5]">{status}</p>}
+    </form>
+  );
+}
+
 export function ProfileEditorPanel({ profile, onChange, onUploadComplete }: Props) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -179,6 +200,12 @@ export function ProfileEditorPanel({ profile, onChange, onUploadComplete }: Prop
             className="mt-1.5 w-full resize-none rounded-lg border border-white/12 bg-[#080808] px-3.5 py-2.5 text-sm text-white placeholder-[#5B6374] focus:border-[#168BFF] focus:outline-none"
           />
         </div>
+      </div>
+
+      <div className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-3">
+        <h2 className="text-sm font-semibold text-white">Profile Showcase</h2>
+        <p className="text-xs text-[#9EA6B5]">Share a snapshot of your current profile styling with the VEXRA community.</p>
+        <ShowcasePublishForm />
       </div>
 
       {/* Visibility & View Counter */}
