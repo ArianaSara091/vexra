@@ -164,9 +164,12 @@ export function AdminPage({ onNavigate }: Props) {
     return 'overview';
   });
 
-  const [domainRequests, setDomainRequests] = useState<Array<{ id: string; userId: string; username: string; email: string; status: string; createdAt: string; reviewedAt: string | null }>>([]);
+  const [domainRequests, setDomainRequests] = useState<Array<{ id: string; userId: string; username: string; assignedUrl: string | null; status: string; createdAt: string; reviewedAt: string | null }>>([]);
   const [domainRequestsLoading, setDomainRequestsLoading] = useState(false);
   const [domainActionBusy, setDomainActionBusy] = useState<string | null>(null);
+  const [domainUsername, setDomainUsername] = useState('');
+  const [domainUrl, setDomainUrl] = useState('');
+  const [domainAssignBusy, setDomainAssignBusy] = useState(false);
   const [bannerFeedback, setBannerFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
   const [confirmReason, setConfirmReason] = useState('');
@@ -908,14 +911,36 @@ export function AdminPage({ onNavigate }: Props) {
                 <div className="flex justify-end">
                   <button type="button" onClick={() => void loadCustomDomainRequests()} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white">Refresh</button>
                 </div>
+                <form onSubmit={async (e) => {
+                  e.preventDefault();
+                  setDomainAssignBusy(true);
+                  try {
+                    const result = await api.assignCustomDomain(domainUsername, domainUrl);
+                    showSuccess(`Assigned ${result.assignedUrl} to @${result.username}. DNS must point to VEXRA for it to open.`);
+                    setDomainUsername(''); setDomainUrl(''); await loadCustomDomainRequests();
+                  } catch (error) { showError(error, 'Could not assign custom URL.'); }
+                  finally { setDomainAssignBusy(false); }
+                }} className="grid gap-3 rounded-xl border border-white/10 bg-[#0F1116] p-4 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end">
+                  <label className="block text-xs text-[#9EA6B5]">Username
+                    <input required value={domainUsername} onChange={e => setDomainUsername(e.target.value)} placeholder="username" className="mt-1 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 py-2 text-sm text-white" />
+                  </label>
+                  <label className="block text-xs text-[#9EA6B5]">Custom URL
+                    <input required type="url" value={domainUrl} onChange={e => setDomainUrl(e.target.value)} placeholder="https://malefic.wtf/vexra" className="mt-1 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 py-2 text-sm text-white" />
+                  </label>
+                  <button disabled={domainAssignBusy || !domainUsername.trim() || !domainUrl.trim()} className="rounded-lg bg-[#5865F2] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{domainAssignBusy ? 'Assigning…' : 'Assign URL'}</button>
+                  <p className="text-[11px] leading-5 text-amber-300 sm:col-span-3">Assigning saves the profile URL in VEXRA; it does not configure external DNS or guarantee that the domain resolves to this server.</p>
+                </form>
                 {domainRequestsLoading ? <p className="text-sm text-[#9EA6B5]">Loading requests...</p> : domainRequests.length === 0 ? (
                   <div className="rounded-xl border border-white/10 bg-[#0F1116] p-6 text-sm text-[#9EA6B5]">No custom domain requests yet.</div>
                 ) : domainRequests.map((item) => (
                   <div key={item.id} className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#0F1116] p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="font-medium text-white">@{item.username} <span className="ml-2 text-xs text-[#9EA6B5]">{item.status}</span></p>
-                      <p className="mt-1 break-all text-xs text-[#9EA6B5]">{item.email}</p>
+                      <p className="mt-1 break-all text-xs text-[#9EA6B5]">{item.assignedUrl || 'No custom URL assigned'}</p>
                       <p className="mt-1 text-[11px] text-[#737B8B]">{formatDateTime(item.createdAt)}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {item.assignedUrl && <button type="button" disabled={domainActionBusy === item.id} onClick={async () => { setDomainActionBusy(item.id); try { await api.removeCustomDomain(item.username); showSuccess('Custom URL removed.'); await loadCustomDomainRequests(); } catch (e) { showError(e, 'Could not remove custom URL.'); } finally { setDomainActionBusy(null); } }} className="rounded-lg border border-rose-500/30 px-3 py-2 text-xs text-rose-300 disabled:opacity-50">Remove URL</button>}
                     </div>
                     {item.status === 'pending' && <div className="flex gap-2">
                       <button type="button" disabled={domainActionBusy === item.id} onClick={async () => { setDomainActionBusy(item.id); try { await api.reviewCustomDomainRequest(item.id, 'approve'); showSuccess('Custom domain access approved.'); await loadCustomDomainRequests(); } catch (e) { showError(e, 'Approval failed.'); } finally { setDomainActionBusy(null); } }} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white disabled:opacity-50">Approve</button>
