@@ -20,6 +20,7 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
   const [badges, setBadges] = useState<AwardedBadge[]>([]);
   const { user } = useAuth();
   const [community, setCommunity] = useState<any>(null);
+  const [communityLoading, setCommunityLoading] = useState(true);
   const [commentText, setCommentText] = useState('');
   const [communityError, setCommunityError] = useState('');
   const viewRecordedRef = useRef<string>('');
@@ -37,7 +38,11 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
         setSocialLinks(res.socialLinks);
         setCustomButtons(res.customButtons);
         setBadges(res.badges || []);
-        api.getProfileCommunity(username).then(data => { if (active) setCommunity(data); }).catch(() => undefined);
+        setCommunityLoading(true);
+        api.getProfileCommunity(username)
+          .then((data) => { if (active) { setCommunity(data); setCommunityError(''); } })
+          .catch((error) => { if (active) setCommunityError(error instanceof Error ? error.message : 'Could not load profile interactions.'); })
+          .finally(() => { if (active) setCommunityLoading(false); });
         setIsOwnerPreview(res.isOwnerPreview);
 
         if (!res.isOwnerPreview && viewRecordedRef.current !== username.toLowerCase()) {
@@ -135,19 +140,23 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
       />
       {!isOwnerPreview && <section className="relative z-20 mx-auto max-w-[760px] px-4 pb-12">
         <div className="rounded-2xl border border-white/10 bg-[#0F1116] p-5 text-white">
-          <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Community</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-semibold">Community <span className="ml-1 text-xs font-normal text-slate-400">· {community?.comments?.length || 0} comments</span></h2>
             <div className="flex gap-2">
-              <button type="button" disabled={!user || !community?.canInteract} onClick={async()=>{try{const r=await api.toggleProfileLike(username);setCommunity((c:any)=>({...c,liked:r.liked,likeCount:r.likeCount}));}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to like profile.');}}} className="rounded-lg border border-white/10 px-3 py-2 text-xs"> {community?.liked?'♥ Liked':'♡ Like'} · {community?.likeCount||0}</button>
-              {user && user.username.toLowerCase()!==username.toLowerCase() && <button type="button" onClick={async()=>{try{if(community?.blocked)await api.unblockUser(username);else await api.blockUser(username);setCommunity((c:any)=>({...c,blocked:!c.blocked}));}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to block user.');}}} className="rounded-lg border border-white/10 px-3 py-2 text-xs">{community?.blocked?'Unblock':'Block'}</button>}
+              <button type="button" disabled={communityLoading || !community || !user || !community.canInteract || user.username.toLowerCase()===username.toLowerCase()} onClick={async()=>{try{const r=await api.toggleProfileLike(username);setCommunity((c:any)=>({...c,liked:r.liked,likeCount:r.likeCount}));setCommunityError('');}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to like profile.');}}} className="rounded-lg border border-white/10 px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-40" aria-label={community?.liked?'Unlike this profile':'Like this profile'}>
+                {communityLoading?'Loading…':community?.liked?'♥ Liked':'♡ Like'} · {community?.likeCount ?? 0}
+              </button>
+              {user && user.username.toLowerCase()!==username.toLowerCase() && <button type="button" onClick={async()=>{try{if(community?.blocked)await api.unblockUser(username);else await api.blockUser(username);setCommunity((c:any)=>({...c,blocked:!c.blocked}));setCommunityError('');}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to block user.');}}} className="rounded-lg border border-white/10 px-3 py-2 text-xs">{community?.blocked?'Unblock':'Block'}</button>}
             </div>
           </div>
-          {community?.blockedByProfile ? <p className="mt-4 text-sm text-slate-400">This profile has restricted interactions with your account.</p> : community?.blocked ? <p className="mt-4 text-sm text-slate-400">You blocked this user.</p> : <>
-            <div className="mt-4 space-y-3">{(community?.comments||[]).map((comment:any)=><div key={comment.id} className="rounded-lg border border-white/10 p-3"><div className="flex justify-between text-xs text-blue-300">@{comment.username}{user&&(user.username.toLowerCase()===username.toLowerCase()||user.username.toLowerCase()===comment.username.toLowerCase())&&<button onClick={async()=>{await api.deleteProfileComment(username,comment.id);setCommunity((c:any)=>({...c,comments:c.comments.filter((x:any)=>x.id!==comment.id)}));}} className="text-rose-400">Delete</button>}</div><p className="mt-1 whitespace-pre-wrap text-sm text-slate-200">{comment.body}</p></div>)}{!community?.comments?.length&&<p className="text-sm text-slate-500">No comments yet.</p>}</div>
-            <form className="mt-4 flex gap-2" onSubmit={async e=>{e.preventDefault();try{const r=await api.addProfileComment(username,commentText);setCommunity((c:any)=>({...c,comments:[r.comment,...c.comments]}));setCommentText('');setCommunityError('');}catch(err){setCommunityError(err instanceof Error?err.message:'Unable to post comment.');}}}>
-              <input value={commentText} onChange={e=>setCommentText(e.target.value)} maxLength={500} disabled={!user} placeholder={user?'Write a comment...':'Sign in to comment'} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black px-3 py-2 text-sm text-white"/>
-              <button disabled={!user||!commentText.trim()} className="rounded-lg bg-[#168BFF] px-4 text-xs font-semibold disabled:opacity-40">Post</button>
-            </form>
-            {!user&&<p className="mt-2 text-xs text-slate-500">Sign in to like or comment.</p>}
+          {communityLoading ? <p className="mt-4 text-sm text-slate-400">Loading profile interactions…</p> : community?.blockedByProfile ? <p className="mt-4 text-sm text-slate-400">This profile has restricted interactions with your account.</p> : community?.blocked ? <p className="mt-4 text-sm text-slate-400">You blocked this user.</p> : <>
+            <div className="mt-4 space-y-3">{(community?.comments||[]).map((comment:any)=><div key={comment.id} className="rounded-lg border border-white/10 p-3"><div className="flex justify-between text-xs text-blue-300">@{comment.username}{user&&(user.username.toLowerCase()===username.toLowerCase()||user.username.toLowerCase()===comment.username.toLowerCase())&&<button type="button" onClick={async()=>{try{await api.deleteProfileComment(username,comment.id);setCommunity((c:any)=>({...c,comments:c.comments.filter((x:any)=>x.id!==comment.id)}));setCommunityError('');}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to delete comment.');}}} className="text-rose-400">Delete</button>}</div><p className="mt-1 whitespace-pre-wrap text-sm text-slate-200">{comment.body}</p></div>)}{!community?.comments?.length&&<p className="text-sm text-slate-500">No comments yet.</p>}</div>
+            {user && user.username.toLowerCase()!==username.toLowerCase() && community?.canInteract && <form className="mt-4 flex gap-2" onSubmit={async e=>{e.preventDefault();try{const r=await api.addProfileComment(username,commentText);setCommunity((c:any)=>({...c,comments:[r.comment,...(c?.comments||[])]}));setCommentText('');setCommunityError('');}catch(err){setCommunityError(err instanceof Error?err.message:'Unable to post comment.');}}}>
+              <input value={commentText} onChange={e=>setCommentText(e.target.value)} maxLength={500} disabled={!user} placeholder="Write a comment…" aria-label="Write a comment" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black px-3 py-2 text-sm text-white"/>
+              <button type="submit" disabled={!commentText.trim()} className="rounded-lg bg-[#168BFF] px-4 text-xs font-semibold text-white disabled:opacity-40">Post</button>
+            </form>}
+            {!user&&<p className="mt-2 text-xs text-slate-500"><button type="button" onClick={()=>onNavigate('/login')} className="text-blue-400 underline">Sign in</button> to like or comment.</p>}
+            {user && user.username.toLowerCase()===username.toLowerCase() && <p className="mt-2 text-xs text-slate-500">You cannot like or comment on your own profile.</p>}
           </>}
           {communityError&&<p className="mt-2 text-xs text-rose-400">{communityError}</p>}
         </div>
