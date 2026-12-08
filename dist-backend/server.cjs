@@ -49175,8 +49175,12 @@ function normalizeReferrer(rawRef) {
 }
 function sanitizeProfileCss(input) {
   if (typeof input !== "string" || input.length > 12e3) return null;
-  const css = input.trim();
-  if (!css) return "";
+  const markers = ["/* VEXRA_WINTER_WONDERLAND */", "/* VEXRA_INTRO_WARNING */"];
+  let css = input.trim();
+  const enabledMarkers = markers.filter((marker) => css.includes(marker));
+  for (const marker of markers) css = css.replaceAll(marker, "");
+  css = css.trim();
+  if (!css) return enabledMarkers.join("\n");
   if (/@|url\s*\(|expression\s*\(|javascript:|behavior\s*:|-moz-binding|\\|<\/?style/i.test(css)) return null;
   const rules = css.match(/[^{}]+\{[^{}]*\}/g);
   if (!rules || rules.join("").replace(/\s/g, "") !== css.replace(/\s/g, "")) return null;
@@ -49193,7 +49197,7 @@ function sanitizeProfileCss(input) {
     }
     output.push(selectors.map((s2) => ".vexra-profile-root " + s2).join(", ") + " { " + declarations.join("; ") + " }");
   }
-  return output.join("\n");
+  return [...enabledMarkers, output.join("\n")].filter(Boolean).join("\n");
 }
 function serializeProfile(user, profile) {
   return {
@@ -50477,6 +50481,11 @@ function createBackendApp(options) {
     const enterText = typeof body.enterText === "string" ? body.enterText.trim().slice(0, 40) || "Click to enter" : currentProfile.enter_text;
     const showViews = typeof body.showViews === "boolean" ? body.showViews ? 1 : 0 : currentProfile.show_views;
     const isPublished = typeof body.isPublished === "boolean" ? body.isPublished ? 1 : 0 : currentProfile.is_published;
+    const customCss = body.customCss === void 0 ? currentProfile.custom_css || "" : sanitizeProfileCss(body.customCss);
+    if (customCss === null) {
+      res.status(400).json({ error: "Custom CSS is invalid or contains unsupported code." });
+      return;
+    }
     db.transaction(() => {
       if (nextUsername !== currentUser.username) {
         db.prepare("UPDATE users SET username = ?, updated_at = ? WHERE id = ?").run(nextUsername, now, userId);
@@ -50488,7 +50497,7 @@ function createBackendApp(options) {
           music_cover_url = ?, music_autoplay = ?, music_visible = ?, cursor_preset = ?, cursor_url = ?,
           cursor_trail = ?, font_family = ?, accent_color = ?, card_opacity = ?, card_blur = ?,
           card_radius = ?, card_border_glow = ?, layout_align = ?, profile_effect = ?,
-          click_to_enter = ?, enter_text = ?, show_views = ?, is_published = ?, updated_at = ?
+          click_to_enter = ?, enter_text = ?, show_views = ?, is_published = ?, custom_css = ?, updated_at = ?
          WHERE user_id = ?`
       ).run(
         displayName,
@@ -50519,6 +50528,7 @@ function createBackendApp(options) {
         enterText,
         showViews,
         isPublished,
+        customCss,
         now,
         userId
       );
