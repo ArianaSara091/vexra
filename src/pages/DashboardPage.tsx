@@ -107,7 +107,7 @@ export function DashboardPage({ onNavigate }: Props) {
   const [dirty, setDirty] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [personalizeOpen, setPersonalizeOpen] = useState(true);
+  const [personalizeOpen, setPersonalizeOpen] = useState(false);
   const [navSearchOpen, setNavSearchOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
   const [discordConnection, setDiscordConnection] = useState<{ connected: boolean; username: string }>({ connected: false, username: '' });
@@ -328,29 +328,61 @@ export function DashboardPage({ onNavigate }: Props) {
             return (
               <section key={group.label} className="min-w-0">
                 {isPersonalize ? (
-                  <button type="button" onClick={() => setPersonalizeOpen((open) => !open)} aria-expanded={personalizeOpen}
-                    className={`mb-2 flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-left text-sm font-semibold transition-all ${groupActive || personalizeOpen ? 'border-violet-500/60 bg-violet-600/20 text-violet-300 shadow-[0_8px_28px_rgba(124,58,237,0.12)]' : 'border-white/[0.06] bg-white/[0.025] text-white hover:bg-white/[0.05]'}`}>
-                    <span className="flex items-center gap-3"><Palette className="h-5 w-5" />Personalizează</span>
-                    <span className={`text-lg transition-transform ${personalizeOpen ? 'rotate-180' : ''}`}>⌄</span>
-                  </button>
-                ) : <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397]">{group.label}</h2>}
-                {(!isPersonalize || personalizeOpen) && (
-                  <div className={`flex w-full flex-col items-stretch gap-1.5 ${isPersonalize ? 'ml-3 border-l border-white/10 pl-3' : ''}`}>
-                    {group.items.map((tab) => {
-                      const Icon = tab.icon;
-                      const active = activeTab === tab.id;
-                      return (
-                        <button key={tab.id} type="button" data-tab-id={tab.id}
-                          onClick={() => { setActiveTab(tab.id); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
-                          aria-current={active ? 'page' : undefined}
-                          className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-3 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:gap-3 ${active ? (isPersonalize ? 'border-violet-500/40 bg-violet-500/[0.12] text-violet-200 shadow-[inset_0_0_18px_rgba(124,58,237,0.08)]' : 'border-emerald-400/25 bg-emerald-400/[0.10] text-emerald-200') : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'}`}>
-                          <Icon className={`h-4 w-4 shrink-0 transition-colors ${active ? (isPersonalize ? 'text-violet-300' : 'text-emerald-300') : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
-                          <span>{tab.label}</span>
-                          {active && <span className={`ml-auto h-1.5 w-1.5 rounded-full ${isPersonalize ? 'bg-violet-300' : 'bg-emerald-300'}`} />}
-                        </button>
-                      );
-                    })}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setPersonalizeOpen((open) => !open)}
+                      aria-expanded={personalizeOpen}
+                      aria-haspopup="true"
+                      className={`flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-left text-sm font-semibold transition-all ${groupActive || personalizeOpen ? 'border-violet-500/60 bg-violet-600/20 text-violet-300 shadow-[0_8px_28px_rgba(124,58,237,0.12)]' : 'border-white/[0.06] bg-white/[0.025] text-white hover:bg-white/[0.05]'}`}
+                    >
+                      <span className="flex items-center gap-3"><Palette className="h-5 w-5" />Personalizează</span>
+                      <span className={`text-lg transition-transform duration-200 ${personalizeOpen ? 'rotate-180' : ''}`}>⌄</span>
+                    </button>
+                    {personalizeOpen && (
+                      <div role="menu" className="absolute left-0 top-full z-[60] mt-2 flex w-full flex-col gap-1 rounded-2xl border border-violet-400/25 bg-[#111018] p-2 shadow-[0_18px_50px_rgba(0,0,0,0.65),0_0_28px_rgba(124,58,237,0.12)] animate-in fade-in slide-in-from-top-2 duration-150">
+                        {group.items.map((tab) => {
+                          const Icon = tab.icon;
+                          const active = activeTab === tab.id;
+                          return (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              role="menuitem"
+                              data-tab-id={tab.id}
+                              onClick={() => { setActiveTab(tab.id); setPersonalizeOpen(false); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
+                              aria-current={active ? 'page' : undefined}
+                              className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${active ? 'border-violet-500/40 bg-violet-500/[0.16] text-violet-200' : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.06] hover:text-white'}`}
+                            >
+                              <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-violet-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
+                              <span>{tab.label}</span>
+                              {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-violet-300" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
+                ) : (
+                  <>
+                    <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397]">{group.label}</h2>
+                    <div className="flex w-full flex-col items-stretch gap-1.5">
+                      {group.items.map((tab) => {
+                        const Icon = tab.icon;
+                        const active = activeTab === tab.id;
+                        return (
+                          <button key={tab.id} type="button" data-tab-id={tab.id}
+                            onClick={() => { setActiveTab(tab.id); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
+                            aria-current={active ? 'page' : undefined}
+                            className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-3 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:gap-3 ${active ? 'border-emerald-400/25 bg-emerald-400/[0.10] text-emerald-200' : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'}`}>
+                            <Icon className={`h-4 w-4 shrink-0 transition-colors ${active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
+                            <span>{tab.label}</span>
+                            {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-300" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
                 )}
               </section>
             );
