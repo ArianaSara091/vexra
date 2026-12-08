@@ -680,6 +680,20 @@ export function initDatabase(): Promise<void> {
         );
     `);
 
+    // Seasonal Snow badge: available to accounts registered from 14–28 December 2026 (UTC).
+    rawDb.exec(`
+      INSERT OR IGNORE INTO badges
+        (id, name, description, requirement, action_label, action_url, award_rule, award_text, svg_icon, category, color, sort_order, created_at, updated_at)
+      VALUES
+        ('snow', 'Snow',
+         'A seasonal winter badge for members who joined VEXRA between December 14 and December 28, 2026.',
+         'Create a VEXRA account between December 14 and December 28, 2026 (inclusive).',
+         '', '', 'manual',
+         'Automatically awarded to accounts created during the winter event.',
+         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#7DD3FC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4 7l16 10M4 17 20 7M8.5 3.8 12 6l3.5-2.2M8.5 20.2 12 18l3.5 2.2M3.8 8.5 6 12l-2.2 3.5M20.2 8.5 18 12l2.2 3.5"/></svg>',
+         'event', '#7DD3FC', 8, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+    `);
+
     // Idempotent column migrations for existing vexra.db databases
     const ensureColumns = (table: string, cols: Array<[string, string]>) => {
       const info = rawDb!.exec(`PRAGMA table_info(${table});`);
