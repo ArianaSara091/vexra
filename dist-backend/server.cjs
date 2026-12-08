@@ -47406,6 +47406,16 @@ var REQUIRED_ENV_VARS = [
   "STRIPE_WEBHOOK_SECRET",
   "STRIPE_PRICE_PREMIUM",
   "STRIPE_PRICE_IMAGE_HOST",
+  "TOKEN_PACK_500_TOKENS",
+  "TOKEN_PACK_500_PRICE_EUR",
+  "TOKEN_PACK_1500_TOKENS",
+  "TOKEN_PACK_1500_PRICE_EUR",
+  "TOKEN_PACK_3500_TOKENS",
+  "TOKEN_PACK_3500_PRICE_EUR",
+  "TOKEN_PACK_8000_TOKENS",
+  "TOKEN_PACK_8000_PRICE_EUR",
+  "TOKEN_PACK_20000_TOKENS",
+  "TOKEN_PACK_20000_PRICE_EUR",
   "DISCORD_URL",
   "FRONTEND_URL",
   "JWT_SECRET",
@@ -47464,6 +47474,13 @@ var config = {
   stripeWebhookSecret: cleanEnv(process.env.STRIPE_WEBHOOK_SECRET),
   stripePricePremium: cleanEnv(process.env.STRIPE_PRICE_PREMIUM),
   stripePriceImageHost: cleanEnv(process.env.STRIPE_PRICE_IMAGE_HOST),
+  tokenPacks: [
+    { id: "tokens-500", tokens: Number(cleanEnv(process.env.TOKEN_PACK_500_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_500_PRICE_EUR)) * 100), label: "500 Tokens" },
+    { id: "tokens-1500", tokens: Number(cleanEnv(process.env.TOKEN_PACK_1500_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_1500_PRICE_EUR)) * 100), label: "1,500 Tokens" },
+    { id: "tokens-3500", tokens: Number(cleanEnv(process.env.TOKEN_PACK_3500_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_3500_PRICE_EUR)) * 100), label: "3,500 Tokens" },
+    { id: "tokens-8000", tokens: Number(cleanEnv(process.env.TOKEN_PACK_8000_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_8000_PRICE_EUR)) * 100), label: "8,000 Tokens" },
+    { id: "tokens-20000", tokens: Number(cleanEnv(process.env.TOKEN_PACK_20000_TOKENS)), priceCents: Math.round(Number(cleanEnv(process.env.TOKEN_PACK_20000_PRICE_EUR)) * 100), label: "20,000 Tokens" }
+  ],
   allowedOrigins: Array.from(
     new Set(
       [
@@ -49426,7 +49443,7 @@ function resolveTrustedStripeUser(session) {
 function resolveTrustedStripeProduct(session) {
   if (session.metadata?.product === "tokens") {
     const packId = String(session.metadata?.tokenPackId || "");
-    return ["tokens-500", "tokens-1500", "tokens-3500", "tokens-8000", "tokens-20000"].includes(packId) ? "tokens" : null;
+    return config.tokenPacks.some((pack) => pack.id === packId) ? "tokens" : null;
   }
   return normalizePaidStripeProduct(session.metadata?.product) || normalizePaidStripeProduct(session.metadata?.badgeId);
 }
@@ -49510,16 +49527,9 @@ function fulfillConfirmedStripeSession(params) {
     } else if (product === "image-host") {
       db.prepare("UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?").run(now, user.id);
     } else if (product === "tokens") {
-      const packs = {
-        "tokens-500": { tokens: 500, cents: 199 },
-        "tokens-1500": { tokens: 1500, cents: 499 },
-        "tokens-3500": { tokens: 3500, cents: 999 },
-        "tokens-8000": { tokens: 8e3, cents: 1999 },
-        "tokens-20000": { tokens: 2e4, cents: 3999 }
-      };
       const packId = String(session.metadata?.tokenPackId || "");
-      const pack = packs[packId];
-      if (!pack || currency !== "eur" || amountTotal !== pack.cents || session.payment_status !== "paid") {
+      const pack = config.tokenPacks.find((candidate) => candidate.id === packId);
+      if (!pack || !Number.isSafeInteger(pack.tokens) || pack.tokens <= 0 || !Number.isSafeInteger(pack.priceCents) || pack.priceCents <= 0 || currency !== "eur" || amountTotal !== pack.priceCents || session.payment_status !== "paid") {
         throw new Error("Token checkout amount, currency, or package does not match the server catalog.");
       }
       const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(user.id);
@@ -51026,14 +51036,15 @@ function createBackendApp(options) {
   app.post("/api/stripe/checkout/image-host", checkoutLimiter, requireAuth, async (req, res) => {
     await handleCreateStripeCheckout(req, res, "image-host");
   });
-  const TOKEN_PACKS = [
-    { id: "tokens-500", tokens: 500, priceCents: 199, label: "500 Tokens" },
-    { id: "tokens-1500", tokens: 1500, priceCents: 499, label: "1,500 Tokens" },
-    { id: "tokens-3500", tokens: 3500, priceCents: 999, label: "3,500 Tokens" },
-    { id: "tokens-8000", tokens: 8e3, priceCents: 1999, label: "8,000 Tokens" },
-    { id: "tokens-20000", tokens: 2e4, priceCents: 3999, label: "20,000 Tokens" }
-  ];
+  const TOKEN_PACKS = config.tokenPacks;
+  const tokenPacksConfigured = TOKEN_PACKS.every(
+    (pack) => Number.isSafeInteger(pack.tokens) && pack.tokens > 0 && Number.isSafeInteger(pack.priceCents) && pack.priceCents > 0
+  );
   app.get("/api/shop/tokens", requireAuth, (req, res) => {
+    if (!tokenPacksConfigured) {
+      res.status(503).json({ error: "Tokens packages are not configured on the server." });
+      return;
+    }
     const userId = req.authUser.id;
     const now = (/* @__PURE__ */ new Date()).toISOString();
     db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(userId, now);
@@ -51044,6 +51055,10 @@ function createBackendApp(options) {
     res.json({ balance: wallet.balance, packs: TOKEN_PACKS.map((p) => ({ id: p.id, tokens: p.tokens, priceEur: p.priceCents / 100, label: p.label })), transactions });
   });
   app.post("/api/shop/tokens/checkout", checkoutLimiter, requireAuth, async (req, res) => {
+    if (!tokenPacksConfigured) {
+      res.status(503).json({ error: "Tokens packages are not configured on the server." });
+      return;
+    }
     const pack = TOKEN_PACKS.find((p) => p.id === req.body?.packId);
     if (!pack) {
       res.status(400).json({ error: "Select a valid Tokens package." });
