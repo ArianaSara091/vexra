@@ -47740,6 +47740,7 @@ var SCHEMA_SQL = `
     avatar_url TEXT NOT NULL DEFAULT '/src/assets/images/preset_avatar_orb_1795957892439.jpg',
     background_url TEXT NOT NULL DEFAULT '/src/assets/images/preset_bg_abyss_1795957890963.jpg',
     background_type TEXT NOT NULL DEFAULT 'image' CHECK (background_type IN ('image', 'video', 'none')),
+    custom_css TEXT NOT NULL DEFAULT '',
     background_blur INTEGER NOT NULL DEFAULT 2,
     background_opacity INTEGER NOT NULL DEFAULT 60,
     music_url TEXT NOT NULL DEFAULT '',
@@ -48190,6 +48191,7 @@ function initDatabase() {
         }
       }
     };
+    ensureColumns("profiles", [["custom_css", "TEXT NOT NULL DEFAULT ''"]]);
     ensureColumns("users", [
       ["is_admin", "INTEGER NOT NULL DEFAULT 0"],
       ["role", "TEXT NOT NULL DEFAULT 'user'"],
@@ -49171,6 +49173,28 @@ function normalizeReferrer(rawRef) {
     return "Direct";
   }
 }
+function sanitizeProfileCss(input) {
+  if (typeof input !== "string" || input.length > 12e3) return null;
+  const css = input.trim();
+  if (!css) return "";
+  if (/@|url\s*\(|expression\s*\(|javascript:|behavior\s*:|-moz-binding|\\|<\/?style/i.test(css)) return null;
+  const rules = css.match(/[^{}]+\{[^{}]*\}/g);
+  if (!rules || rules.join("").replace(/\s/g, "") !== css.replace(/\s/g, "")) return null;
+  const output = [];
+  for (const rule of rules) {
+    const parts = rule.match(/^([^{}]+)\{([^{}]*)\}$/);
+    if (!parts) return null;
+    const selectors = parts[1].split(",").map((s2) => s2.trim());
+    if (selectors.some((s2) => !s2 || /(^|\s)(html|body|:root)(\b|$)|[<>]/i.test(s2))) return null;
+    const declarations = parts[2].split(";").map((s2) => s2.trim()).filter(Boolean);
+    for (const declaration of declarations) {
+      const match2 = declaration.match(/^([a-z-]+)\s*:\s*([^;]+)$/i);
+      if (!match2 || /url\s*\(|expression\s*\(|javascript:|behavior\s*:|-moz-binding/i.test(match2[2])) return null;
+    }
+    output.push(selectors.map((s2) => ".vexra-profile-root " + s2).join(", ") + " { " + declarations.join("; ") + " }");
+  }
+  return output.join("\n");
+}
 function serializeProfile(user, profile) {
   return {
     username: user.username,
@@ -49200,6 +49224,7 @@ function serializeProfile(user, profile) {
     cardBorderGlow: Boolean(profile.card_border_glow),
     layoutAlign: profile.layout_align,
     profileEffect: profile.profile_effect,
+    customCss: profile.custom_css || "",
     clickToEnter: Boolean(profile.click_to_enter),
     enterText: profile.enter_text,
     showViews: Boolean(profile.show_views),
@@ -53204,9 +53229,25 @@ function createBackendApp(options) {
     db.prepare("DELETE FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?").run(req.authUser.id, target.id);
     res.json({ success: true, blocked: false });
   });
+  app.get("/api/dashboard/showcase", requireAuth, (req, res) => {
+    const rows = db.prepare("SELECT id,title,description,created_at AS createdAt,snapshot_json AS snapshot FROM profile_showcase WHERE user_id=? ORDER BY created_at DESC LIMIT 50").all(req.authUser.id);
+    res.json({ templates: rows.map((row) => {
+      let snapshot = {};
+      try {
+        snapshot = JSON.parse(row.snapshot);
+      } catch {
+      }
+      return { id: row.id, title: row.title, description: row.description, createdAt: row.createdAt, customCss: typeof snapshot.customCss === "string" ? snapshot.customCss : "" };
+    }) });
+  });
   app.post("/api/dashboard/showcase", requireAuth, (req, res) => {
     const title = typeof req.body?.title === "string" ? req.body.title.trim().slice(0, 60) : "";
     const description = typeof req.body?.description === "string" ? req.body.description.trim().slice(0, 240) : "";
+    const customCss = sanitizeProfileCss(req.body?.customCss);
+    if (customCss === null) {
+      res.status(400).json({ error: "CSS is invalid or contains unsupported/external code." });
+      return;
+    }
     if (!title) {
       res.status(400).json({ error: "A template title is required." });
       return;
@@ -53217,7 +53258,7 @@ function createBackendApp(options) {
       res.status(404).json({ error: "Profile not found." });
       return;
     }
-    const snapshot = { backgroundType: profile.background_type, backgroundBlur: profile.background_blur, backgroundOpacity: profile.background_opacity, cursorPreset: profile.cursor_preset, fontFamily: profile.font_family, accentColor: profile.accent_color, cardOpacity: profile.card_opacity, cardBlur: profile.card_blur, cardRadius: profile.card_radius, cardBorderGlow: Boolean(profile.card_border_glow), layoutAlign: profile.layout_align, profileEffect: profile.profile_effect };
+    const snapshot = { backgroundType: profile.background_type, backgroundBlur: profile.background_blur, backgroundOpacity: profile.background_opacity, cursorPreset: profile.cursor_preset, fontFamily: profile.font_family, accentColor: profile.accent_color, cardOpacity: profile.card_opacity, cardBlur: profile.card_blur, cardRadius: profile.card_radius, cardBorderGlow: Boolean(profile.card_border_glow), layoutAlign: profile.layout_align, profileEffect: profile.profile_effect, customCss };
     const id = import_crypto4.default.randomUUID(), now = (/* @__PURE__ */ new Date()).toISOString();
     db.prepare("INSERT INTO profile_showcase(id,user_id,title,description,snapshot_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)").run(id, userId, title, description, JSON.stringify(snapshot), now, now);
     res.status(201).json({ success: true, id });
@@ -53249,7 +53290,7 @@ function createBackendApp(options) {
       const n = Number(snapshot[key]);
       return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
     };
-    db.prepare(`UPDATE profiles SET font_family=?,profile_effect=?,cursor_preset=?,accent_color=?,background_type=?,background_blur=?,background_opacity=?,card_opacity=?,card_blur=?,card_radius=?,card_border_glow=?,layout_align=?,updated_at=? WHERE user_id=?`).run(
+    db.prepare(`UPDATE profiles SET font_family=?,profile_effect=?,cursor_preset=?,accent_color=?,background_type=?,background_blur=?,background_opacity=?,card_opacity=?,card_blur=?,card_radius=?,card_border_glow=?,layout_align=?,custom_css=?,updated_at=? WHERE user_id=?`).run(
       font,
       effect,
       cursor,
@@ -53262,6 +53303,7 @@ function createBackendApp(options) {
       number("cardRadius", 0, 28, current.card_radius),
       typeof snapshot.cardBorderGlow === "boolean" ? snapshot.cardBorderGlow ? 1 : 0 : current.card_border_glow,
       snapshot.layoutAlign === "left" || snapshot.layoutAlign === "center" ? snapshot.layoutAlign : current.layout_align,
+      sanitizeProfileCss(snapshot.customCss) || "",
       (/* @__PURE__ */ new Date()).toISOString(),
       req.authUser.id
     );
