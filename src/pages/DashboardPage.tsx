@@ -5,6 +5,8 @@ import {
   Globe,
   BarChart3,
   CreditCard,
+  Coins,
+  ShieldCheck,
   Image as ImageIcon,
   LayoutDashboard,
   LayoutTemplate,
@@ -43,6 +45,7 @@ import { AdminBadgesPanel } from '../components/dashboard/AdminBadgesPanel';
 import { BadgesCatalogPanel } from '../components/dashboard/BadgesCatalogPanel';
 import { TemplatesPanel } from '../components/dashboard/TemplatesPanel';
 import { RewardsPanel } from '../components/dashboard/RewardsPanel';
+import { ShopPanel } from '../components/dashboard/ShopPanel';
 
 interface Props {
   onNavigate: (path: string) => void;
@@ -56,6 +59,13 @@ const NAV_GROUPS = [
       { id: 'analytics', label: 'Analytics', icon: BarChart3, preview: false },
       { id: 'badges', label: 'Badges', icon: Award, preview: false },
       { id: 'rewards', label: 'Referral & Rewards', icon: Gift, preview: false },
+    ],
+  },
+  {
+    label: 'Shop',
+    items: [
+      { id: 'shop', label: 'Tokens', icon: Coins, preview: false },
+      { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
     ],
   },
   {
@@ -103,7 +113,7 @@ export function DashboardPage({ onNavigate }: Props) {
       return requestedTab as TabId;
     }
     if (params.has('checkout')) {
-      return 'badges';
+      return params.get('tab') === 'shop' ? 'shop' : 'badges';
     }
     return 'overview';
   });
@@ -497,6 +507,8 @@ export function DashboardPage({ onNavigate }: Props) {
               )}
               {activeTab === 'templates' && <TemplatesPanel onApply={handleProfilePatch} />}
               {activeTab === 'rewards' && <RewardsPanel />}
+              {activeTab === 'shop' && <ShopPanel section="shop" />}
+              {activeTab === 'clans' && <ShopPanel section="clans" />}
               {activeTab === 'overview' && (
                 <OverviewPanel
                   user={user}
