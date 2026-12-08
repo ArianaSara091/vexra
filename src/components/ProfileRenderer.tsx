@@ -126,6 +126,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
   const cardBgAlpha = Math.max(0.2, Math.min(1, profile.cardOpacity / 100));
   const bgScrimAlpha = Math.max(0.1, Math.min(1, (100 - profile.backgroundOpacity) / 100 + 0.25));
   const isCentered = profile.layoutAlign === 'center';
+  const showIntroWarning = !isPreview && Boolean(profile.customCss?.includes('/* VEXRA_INTRO_WARNING */'));
 
   const initials = (profile.displayName || profile.username || 'V')
     .slice(0, 2)
@@ -140,6 +141,36 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       style={{ fontFamily: `'${profile.fontFamily || 'Outfit'}', 'Plus Jakarta Sans', sans-serif` }}
     >
       {profile.customCss && <style>{profile.customCss}</style>}
+      {showIntroWarning && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[60] flex items-center justify-center bg-[#050505]/95"
+          style={{ animation: 'vexra-intro-warning-out 2.8s ease forwards' }}
+        >
+          <style>{`@keyframes vexra-intro-warning-out {
+            0% { opacity: 0; }
+            12% { opacity: 1; }
+            72% { opacity: 1; }
+            100% { opacity: 0; visibility: hidden; }
+          }`}</style>
+          <div className="relative flex flex-col items-center">
+            <div
+              className="font-black leading-none tracking-[0.28em] text-rose-400"
+              style={{
+                fontSize: 'clamp(5rem, 18vw, 10rem)',
+                textShadow: '0 0 12px rgba(248,113,113,.9), 0 0 42px rgba(239,68,68,.65)',
+                animation: 'vexra-age-pulse 1.15s ease-in-out infinite alternate',
+              }}
+            >
+              18+
+            </div>
+            <style>{`@keyframes vexra-age-pulse {
+              from { transform: scale(.96); opacity: .78; }
+              to { transform: scale(1.04); opacity: 1; }
+            }`}</style>
+          </div>
+        </div>
+      )}
       {/* Background Layer */}
       {profile.backgroundType !== 'none' && safeBgUrl && !bgFailed && (
         <div
