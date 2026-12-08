@@ -70,6 +70,7 @@ export interface ProfileConfig {
   cardBorderGlow: boolean;
   layoutAlign: LayoutAlign;
   profileEffect: ProfileEffect;
+  customCss?: string;
   clickToEnter: boolean;
   enterText: string;
   showViews: boolean;
