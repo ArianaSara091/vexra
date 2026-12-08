@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Gift,
+  Globe,
   BarChart3,
   Image as ImageIcon,
   LayoutDashboard,
@@ -82,6 +83,7 @@ const NAV_GROUPS = [
     label: 'Account',
     items: [
       { id: 'settings', label: 'Settings', icon: Settings, preview: false },
+      { id: 'custom-domains', label: 'Custom Domains', icon: Globe, preview: false },
     ],
   },
 ] as const;
@@ -108,6 +110,8 @@ export function DashboardPage({ onNavigate }: Props) {
   const [customButtons, setCustomButtons] = useState<CustomButton[]>([]);
   const [badges, setBadges] = useState<AwardedBadge[]>([]);
   const [hasPremium, setHasPremium] = useState(false);
+  const [customDomainStatus, setCustomDomainStatus] = useState<{ request: { id: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; updatedAt: string } | null; canCreate: boolean } | null>(null);
+  const [customDomainBusy, setCustomDomainBusy] = useState(false);
   const [canClaimFirstAdmin, setCanClaimFirstAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -139,6 +143,22 @@ export function DashboardPage({ onNavigate }: Props) {
     setDiscordConnecting(true);
     try { const result = await api.startDiscordConnection(); window.location.assign(result.url); }
     catch (error) { setSaveFeedback({ type: 'err', text: error instanceof Error ? error.message : 'Unable to start Discord connection.' }); setDiscordConnecting(false); }
+  };
+
+  const handleCustomDomainRequest = async () => {
+    setCustomDomainBusy(true);
+    try {
+      const result = await api.requestCustomDomain();
+      setCustomDomainStatus({ request: result.request as { id: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; updatedAt: string }, canCreate: false });
+      window.open('https://discord.gg/vexrawtf', '_blank', 'noopener,noreferrer');
+      setSaveFeedback({ type: 'ok', text: 'Request created. Open a ticket in Discord to receive the price and payment instructions.' });
+    } catch (error) {
+      if (error instanceof Error && error.message.toLowerCase().includes('already pending')) {
+        setCustomDomainStatus(await api.getCustomDomainStatus());
+      } else {
+        setSaveFeedback({ type: 'err', text: error instanceof Error ? error.message : 'Unable to request a custom domain.' });
+      }
+    } finally { setCustomDomainBusy(false); }
   };
 
   const loadDashboard = useCallback(async (silent = false) => {
@@ -175,6 +195,7 @@ export function DashboardPage({ onNavigate }: Props) {
 
   useEffect(() => {
     loadDashboard();
+    api.getCustomDomainStatus().then(setCustomDomainStatus).catch(() => undefined);
   }, [loadDashboard]);
 
   const visibleTabs = useMemo(() => [...TABS], []);
@@ -438,6 +459,32 @@ export function DashboardPage({ onNavigate }: Props) {
                 </div>
               )}
               <div className={activeTab === 'overview' ? '' : 'dashboard-category-surface'}>
+              {activeTab === 'custom-domains' && (
+                <section className="mx-auto max-w-3xl space-y-5">
+                  <div>
+                    <h2 className="font-display text-xl font-semibold text-white">Custom Domains</h2>
+                    <p className="mt-1 text-sm leading-6 text-[#9EA6B5]">Get a personal domain for your VEXRA profile. Pricing and payment are handled by the team through a Discord ticket.</p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-[#0F1116] p-5 sm:p-6">
+                    {!customDomainStatus?.request && (
+                      <>
+                        <p className="text-sm text-white">Request a custom domain</p>
+                        <p className="mt-2 text-xs leading-5 text-[#9EA6B5]">Submit your request, join our Discord server, and open a ticket. The team will provide the price and payment instructions. Access is enabled only after payment is manually confirmed.</p>
+                        <button type="button" disabled={customDomainBusy} onClick={() => void handleCustomDomainRequest()} className="mt-5 rounded-xl bg-[#5865F2] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{customDomainBusy ? 'Opening request...' : 'Request Custom Domain'}</button>
+                      </>
+                    )}
+                    {customDomainStatus?.request?.status === 'pending' && (
+                      <div><p className="font-medium text-amber-300">Request pending</p><p className="mt-2 text-sm text-[#9EA6B5]">Open a ticket in Discord to receive payment instructions. Your access will not be enabled until the team confirms payment.</p><a href="https://discord.gg/vexrawtf" target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-[#5865F2] px-4 py-3 text-sm font-semibold text-white">Open VEXRA Discord</a></div>
+                    )}
+                    {customDomainStatus?.request?.status === 'rejected' && (
+                      <div><p className="font-medium text-rose-300">Request not approved</p><p className="mt-2 text-sm text-[#9EA6B5]">You can submit a new request or contact the team on Discord.</p><button type="button" onClick={() => void handleCustomDomainRequest()} className="mt-4 rounded-xl bg-[#5865F2] px-4 py-3 text-sm font-semibold text-white">Request Again</button></div>
+                    )}
+                    {customDomainStatus?.canCreate && (
+                      <div><p className="font-medium text-emerald-300">Custom domain access approved</p><p className="mt-2 text-sm text-[#9EA6B5]">Your payment has been approved. Contact the VEXRA team in your ticket to complete domain setup.</p><a href="https://discord.gg/vexrawtf" target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white">Continue Domain Setup</a></div>
+                    )}
+                  </div>
+                </section>
+              )}
               {activeTab === 'templates' && <TemplatesPanel onApply={handleProfilePatch} />}
               {activeTab === 'rewards' && <RewardsPanel />}
               {activeTab === 'overview' && (
