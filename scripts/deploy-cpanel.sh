@@ -126,22 +126,27 @@ main() {
   node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 12)) { console.error("Vite 8 requires Node.js >=22.12.0"); process.exit(1); }'
   env -u NPM_CONFIG_PRODUCTION -u npm_config_production \
     -u NPM_CONFIG_OMIT -u npm_config_omit \
-    NODE_ENV=development npm ci --include=dev --production=false \
+    NPM_CONFIG_BIN_LINKS=true npm_config_bin_links=true \
+    NODE_ENV=development npm ci --include=dev --production=false --bin-links=true \
       --no-audit --no-fund --strict-allow-scripts
-  if [[ ! -x node_modules/.bin/vite ]]; then
+  if [[ ! -f node_modules/vite/bin/vite.js ]]; then
     printf 'Vite was missing after npm ci; installing frontend build dependencies explicitly.\n' >&2
     env -u NPM_CONFIG_PRODUCTION -u npm_config_production \
       -u NPM_CONFIG_OMIT -u npm_config_omit \
-      NODE_ENV=development npm install --include=dev --production=false \
+      NPM_CONFIG_BIN_LINKS=true npm_config_bin_links=true \
+      NODE_ENV=development npm install --include=dev --production=false --bin-links=true \
         --no-save --package-lock=false --no-audit --no-fund \
         --strict-allow-scripts vite @vitejs/plugin-react
   fi
-  if [[ ! -x node_modules/.bin/vite ]]; then
+  if [[ ! -f node_modules/vite/bin/vite.js ]]; then
     printf 'Vite is still unavailable after installing frontend build dependencies.\n' >&2
     return 1
   fi
-  npm run build
-  npm run build:backend
+  node node_modules/vite/bin/vite.js build
+  node_modules/esbuild/bin/esbuild backend/server.ts --bundle --platform=node --format=cjs \
+    --outfile=dist-backend/server.cjs --external:express --external:cors \
+    --external:express-rate-limit --external:multer --external:stripe --external:sql.js \
+    --external:nodemailer --external:dotenv
 
   if [[ ! -f vexra-backend/package.json || ! -f vexra-backend/package-lock.json ]]; then
     printf 'Backend package manifest or lockfile is missing.\n' >&2
