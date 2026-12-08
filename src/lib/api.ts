@@ -249,6 +249,19 @@ export const api = {
     });
   },
 
+  getCustomDomainStatus() {
+    return request<{ request: { id: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; updatedAt: string } | null; canCreate: boolean }>('/api/dashboard/custom-domain');
+  },
+  requestCustomDomain() {
+    return request<{ success: boolean; request: { id: string; status: string }; discordUrl: string }>('/api/dashboard/custom-domain/request', { method: 'POST' });
+  },
+  getAdminCustomDomainRequests() {
+    return request<{ requests: Array<{ id: string; userId: string; username: string; email: string; status: string; createdAt: string; reviewedAt: string | null }> }>('/api/admin/custom-domain-requests');
+  },
+  reviewCustomDomainRequest(id: string, decision: 'approve' | 'reject') {
+    return request<{ success: boolean; status: string }>(`/api/admin/custom-domain-requests/${encodeURIComponent(id)}/${decision}`, { method: 'POST' });
+  },
+
   getDashboard() {
     return request<DashboardBundle>('/api/dashboard/profile');
   },
