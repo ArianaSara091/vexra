@@ -8,7 +8,7 @@ function updateAppearanceMarkers(currentCss: string | undefined, changes: { wint
   if (changes.winter !== undefined) changes.winter ? markers.add(WINTER_THEME_MARKER) : markers.delete(WINTER_THEME_MARKER);
   if (changes.intro !== undefined) changes.intro ? markers.add(INTRO_WARNING_MARKER) : markers.delete(INTRO_WARNING_MARKER);
   const otherCss = (currentCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING) \*\//g, '').trim();
-  return [...markers, otherCss].filter(Boolean).join('\\n');
+  return [...markers, otherCss].filter(Boolean).join('\n');
 }
 import { ACCENT_SWATCHES, PROFILE_EFFECTS, ProfileConfig } from '../../types/vexra';
 
