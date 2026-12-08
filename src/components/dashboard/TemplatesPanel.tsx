@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Eye, Heart, Search, Sparkles } from 'lucide-react';
+import { Check, Eye, Heart, Search, Sparkles, Upload } from 'lucide-react';
+import { api } from '../../lib/api';
 import type { ProfileConfig } from '../../types/vexra';
 
 interface Props {
@@ -23,6 +24,11 @@ export function TemplatesPanel({ onApply }: Props) {
   const [favorites, setFavorites] = useState<string[]>([]);
   const [applied, setApplied] = useState('');
   const [preview, setPreview] = useState<(typeof TEMPLATES)[number] | null>(null);
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [submitTitle, setSubmitTitle] = useState('');
+  const [submitDescription, setSubmitDescription] = useState('');
+  const [submitBusy, setSubmitBusy] = useState(false);
+  const [submitFeedback, setSubmitFeedback] = useState('');
 
   const visible = useMemo(() => TEMPLATES.filter((template) => {
     const matchesFilter = filter === 'All' || filter === 'Trending' || template.category === filter;
@@ -62,6 +68,34 @@ export function TemplatesPanel({ onApply }: Props) {
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search templates..." className="w-full rounded-xl border border-white/10 bg-[#0F1116] py-2.5 pl-9 pr-3 text-sm text-white outline-none placeholder:text-[#657084] focus:border-[#168BFF]/50" />
         </div>
       </div>
+
+      <section className="rounded-2xl border border-[#8B45A5]/30 bg-[#48234F]/15 p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-sm font-semibold text-white"><Upload className="h-4 w-4 text-[#C9A3FF]" /> Share your own template</div>
+          <p className="mt-1 text-xs leading-5 text-[#A7AFBE]">Publish your saved profile design to the community Showcase so others can use it.</p>
+        </div>
+        <button type="button" onClick={() => { setSubmitOpen(v => !v); setSubmitFeedback(''); }} className="mt-3 shrink-0 rounded-full bg-[#8B45A5] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#A45FC0] sm:mt-0">{submitOpen ? 'Close' : 'Submit Template'}</button>
+      </section>
+      {submitOpen && <form onSubmit={async (e) => {
+        e.preventDefault(); setSubmitBusy(true); setSubmitFeedback('');
+        try {
+          await api.publishShowcaseTemplate(submitTitle, submitDescription);
+          setSubmitTitle(''); setSubmitDescription('');
+          setSubmitFeedback('Template published to the community Showcase.');
+        } catch (error) {
+          setSubmitFeedback(error instanceof Error ? error.message : 'Could not publish template.');
+        } finally { setSubmitBusy(false); }
+      }} className="space-y-3 rounded-2xl border border-white/10 bg-[#0F1116] p-4">
+        <label className="block text-xs text-[#A7AFBE]">Template name
+          <input required maxLength={60} value={submitTitle} onChange={e => setSubmitTitle(e.target.value)} placeholder="My profile design" className="mt-1 w-full rounded-lg border border-white/10 bg-[#080A0F] px-3 py-2.5 text-sm text-white outline-none focus:border-[#8B45A5]" />
+        </label>
+        <label className="block text-xs text-[#A7AFBE]">Description
+          <textarea maxLength={240} value={submitDescription} onChange={e => setSubmitDescription(e.target.value)} placeholder="Describe your template..." rows={3} className="mt-1 w-full resize-y rounded-lg border border-white/10 bg-[#080A0F] px-3 py-2.5 text-sm text-white outline-none focus:border-[#8B45A5]" />
+        </label>
+        <p className="text-[11px] leading-5 text-amber-300">Save your profile with “Save &amp; Publish” first. The Showcase template is created from your currently saved profile style.</p>
+        <button disabled={submitBusy || !submitTitle.trim()} className="rounded-full bg-[#8B45A5] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40">{submitBusy ? 'Publishing…' : 'Publish to Showcase'}</button>
+        {submitFeedback && <p role="status" className="text-xs text-[#B9C1CF]">{submitFeedback}</p>}
+      </form>}
 
       <div className="flex gap-2 overflow-x-auto pb-1">
         {FILTERS.map((item) => <button key={item} type="button" onClick={() => setFilter(item)} className={`shrink-0 rounded-full border px-4 py-2 text-xs transition-colors ${filter === item ? 'border-[#8B45A5] bg-[#48234F] text-white' : 'border-white/10 bg-white/[0.03] text-[#A7AFBE] hover:bg-white/[0.07]'}`}>{item}</button>)}
