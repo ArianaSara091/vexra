@@ -4,6 +4,7 @@ import {
   Gift,
   Globe,
   BarChart3,
+  CreditCard,
   Image as ImageIcon,
   LayoutDashboard,
   LayoutTemplate,
@@ -30,6 +31,7 @@ import { SiteNoticesBar } from '../components/SiteNoticesBar';
 import { OverviewPanel } from '../components/dashboard/OverviewPanel';
 import { ProfileEditorPanel } from '../components/dashboard/ProfileEditorPanel';
 import { AppearancePanel } from '../components/dashboard/AppearancePanel';
+import { CardsPanel } from '../components/dashboard/CardsPanel';
 import { MusicPanel } from '../components/dashboard/MusicPanel';
 import { BackgroundsPanel } from '../components/dashboard/BackgroundsPanel';
 import { CursorsPanel } from '../components/dashboard/CursorsPanel';
@@ -67,6 +69,7 @@ const NAV_GROUPS = [
     items: [
       { id: 'editor', label: 'Profile Editor', icon: UserCog, preview: true },
       { id: 'appearance', label: 'Appearance', icon: Palette, preview: true },
+      { id: 'cards', label: 'Cards', icon: CreditCard, preview: true },
       { id: 'backgrounds', label: 'Backgrounds', icon: ImageIcon, preview: true },
       { id: 'fonts', label: 'Fonts', icon: Type, preview: true },
       { id: 'cursors', label: 'Cursors', icon: MousePointer, preview: true },
@@ -447,7 +450,8 @@ export function DashboardPage({ onNavigate }: Props) {
                     {activeTab === 'badges' && 'Explore your badges, account perks and available rewards.'}
                     {activeTab === 'templates' && 'Choose a ready-made style and apply it to your public profile.'}
                     {activeTab === 'editor' && 'Edit your public identity and manage the details visitors see.'}
-                    {activeTab === 'appearance' && 'Personalize the colors, layout and visual effects of your page.'}
+                    {activeTab === 'appearance' && 'Personalize the colors and visual effects of your page.'}
+                    {activeTab === 'cards' && 'Choose the layout and presentation of your public profile card.'}
                     {activeTab === 'backgrounds' && 'Choose or upload a background that gives your profile its atmosphere.'}
                     {activeTab === 'fonts' && 'Select typography that matches the style of your public profile.'}
                     {activeTab === 'cursors' && 'Customize the pointer experience visitors see on your profile.'}
@@ -512,6 +516,9 @@ export function DashboardPage({ onNavigate }: Props) {
               )}
               {activeTab === 'appearance' && (
                 <AppearancePanel profile={profile} onChange={handleProfilePatch} />
+              )}
+              {activeTab === 'cards' && (
+                <CardsPanel profile={profile} onChange={handleProfilePatch} />
               )}
               {activeTab === 'music' && (
                 <MusicPanel
