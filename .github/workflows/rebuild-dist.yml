@@ -10,7 +10,7 @@ on:
       - "index.html"
       - "package.json"
       - "package-lock.json"
-      - "vite.config.*"
+      - "scripts/**"
       - "tsconfig*.json"
       - "postcss.config.*"
       - "tailwind.config.*"

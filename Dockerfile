@@ -19,8 +19,8 @@ ENV PORT=8080
 ENV DB_PATH=/app/data/vexra.db
 ENV UPLOAD_DIR=/app/uploads
 
-COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev || npm install --omit=dev
+COPY vexra-backend/package.json vexra-backend/package-lock.json ./
+RUN npm ci --omit=dev
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/dist-backend ./dist-backend

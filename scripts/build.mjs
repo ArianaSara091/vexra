@@ -1,0 +1,117 @@
+import {cp, mkdtemp, mkdir, readFile, rename, rm, stat, writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {build as bundle} from 'esbuild';
+import tailwindcss from '@tailwindcss/postcss';
+import dotenv from 'dotenv';
+import postcss from 'postcss';
+
+const rootDir = fileURLToPath(new URL('../', import.meta.url));
+const distDir = path.join(rootDir, 'dist');
+
+export async function buildFrontend({minify = process.env.NODE_ENV !== 'development'} = {}) {
+  process.chdir(rootDir);
+  const mode = process.env.NODE_ENV === 'development' ? 'development' : 'production';
+  dotenv.config({
+    path: [
+      `.env.${mode}.local`,
+      `.env.${mode}`,
+      '.env.local',
+      '.env',
+    ].map((file) => path.join(rootDir, file)),
+    quiet: true,
+  });
+  const stageDir = await mkdtemp(path.join(rootDir, '.vexra-dist-build-'));
+  const backupDir = `${stageDir}-previous`;
+
+  try {
+    await mkdir(path.join(stageDir, 'assets'));
+
+    const cssInput = path.join(rootDir, 'src/index.css');
+    const cssOutput = path.join(stageDir, 'assets/app.css');
+    const css = await readFile(cssInput, 'utf8');
+    const tasks = await Promise.allSettled([
+      bundle({
+        entryPoints: [{in: path.join(rootDir, 'src/main.tsx'), out: 'app'}],
+        bundle: true,
+        outdir: path.join(stageDir, 'assets'),
+        entryNames: '[name]-[hash]',
+        platform: 'browser',
+        format: 'esm',
+        target: 'es2022',
+        jsx: 'automatic',
+        minify,
+        define: {
+          __VEXRA_API_URL__: JSON.stringify(process.env.VEXRA_API_URL || ''),
+        },
+        write: false,
+      }).then(async (result) => {
+        const output = result.outputFiles.find((file) => file.path.endsWith('.js'));
+        if (!output) throw new Error('esbuild did not produce the frontend JavaScript bundle.');
+        const filename = path.basename(output.path);
+        await writeFile(path.join(stageDir, 'assets', filename), output.contents);
+        return filename;
+      }),
+      postcss([tailwindcss({base: rootDir, optimize: minify})])
+        .process(css, {from: cssInput, to: cssOutput})
+        .then(async (result) => {
+          const hash = createHash('sha256').update(result.css).digest('hex').slice(0, 12);
+          const filename = `app-${hash}.css`;
+          await writeFile(path.join(stageDir, 'assets', filename), result.css);
+          return filename;
+        }),
+      cp(path.join(rootDir, 'src/assets'), path.join(stageDir, 'src/assets'), {recursive: true}),
+    ]);
+
+    for (const task of tasks) {
+      if (task.status === 'rejected') throw task.reason;
+    }
+
+    const jsFilename = tasks[0].value;
+    const cssFilename = tasks[1].value;
+    const html = await readFile(path.join(rootDir, 'index.html'), 'utf8');
+    const cssReference = 'href="/assets/app.css"';
+    const jsReference = 'src="/assets/app.js"';
+    if (!html.includes(cssReference) || !html.includes(jsReference)) {
+      throw new Error('index.html is missing the frontend bundle references.');
+    }
+    const builtHtml = html
+      .replace(cssReference, `href="/assets/${cssFilename}"`)
+      .replace(jsReference, `src="/assets/${jsFilename}"`);
+    await writeFile(path.join(stageDir, 'index.html'), builtHtml);
+
+    for (const requiredOutput of ['index.html', `assets/${jsFilename}`, `assets/${cssFilename}`]) {
+      const outputStat = await stat(path.join(stageDir, requiredOutput));
+      if (!outputStat.isFile() || outputStat.size === 0) {
+        throw new Error(`Build output is empty or not a file: ${requiredOutput}`);
+      }
+    }
+
+    let hasPreviousBuild = false;
+    try {
+      await rename(distDir, backupDir);
+      hasPreviousBuild = true;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+
+    try {
+      await rename(stageDir, distDir);
+    } catch (error) {
+      if (hasPreviousBuild) await rename(backupDir, distDir);
+      throw error;
+    }
+
+    if (hasPreviousBuild) await rm(backupDir, {recursive: true, force: true});
+  } finally {
+    await rm(stageDir, {recursive: true, force: true});
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  buildFrontend().catch((error) => {
+    console.error('[vexra] Frontend build failed:', error);
+    process.exitCode = 1;
+  });
+}

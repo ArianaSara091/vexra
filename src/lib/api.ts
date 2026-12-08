@@ -30,10 +30,9 @@ import {
   UserRole,
 } from '../types';
 
-const API_BASE = ((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL || '').replace(
-  /\/+$/,
-  ''
-);
+declare const __VEXRA_API_URL__: string;
+
+const API_BASE = __VEXRA_API_URL__.replace(/\/+$/, '');
 
 // Session token held strictly in JS memory (never localStorage/sessionStorage)
 let memoryBearerToken: string | null = null;

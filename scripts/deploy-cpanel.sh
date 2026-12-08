@@ -123,43 +123,13 @@ main() {
   set -u
   cd "$repo_dir"
 
-  node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 12)) { console.error("Vite 8 requires Node.js >=22.12.0"); process.exit(1); }'
+  node -e 'const major = Number(process.versions.node.split(".")[0]); if (major < 22) { console.error("The frontend build requires Node.js >=22"); process.exit(1); }'
   env -u NPM_CONFIG_PRODUCTION -u npm_config_production \
     -u NPM_CONFIG_OMIT -u npm_config_omit \
-    NPM_CONFIG_BIN_LINKS=true npm_config_bin_links=true \
-    NPM_CONFIG_OMIT= npm_config_omit= \
-    NODE_ENV=development npm ci --include=dev --production=false --bin-links=true \
+    NODE_ENV=development npm ci --include=dev --production=false \
       --no-audit --no-fund --strict-allow-scripts
-  if [[ ! -f node_modules/vite/bin/vite.js ]]; then
-    printf 'Vite was missing after npm ci; installing isolated frontend build dependencies.\n' >&2
-    rm -rf -- "$repo_dir/.vexra-build-tools"
-    mkdir -p -- "$repo_dir/.vexra-build-tools" "$repo_dir/node_modules"
-    env -u NPM_CONFIG_PRODUCTION -u npm_config_production \
-      -u NPM_CONFIG_OMIT -u npm_config_omit \
-      NPM_CONFIG_BIN_LINKS=true npm_config_bin_links=true \
-      NPM_CONFIG_OMIT= npm_config_omit= \
-      NODE_ENV=development npm install --prefix "$repo_dir/.vexra-build-tools" \
-        --include=dev --production=false --bin-links=true --package-lock=false \
-        --no-audit --no-fund \
-        vite@8.4.0 @vitejs/plugin-react@6.3.0 esbuild@0.28.0
-    rm -rf -- "$repo_dir/node_modules/vite" \
-      "$repo_dir/node_modules/@vitejs/plugin-react" \
-      "$repo_dir/node_modules/esbuild"
-    ln -s -- "../.vexra-build-tools/node_modules/vite" "$repo_dir/node_modules/vite"
-    mkdir -p -- "$repo_dir/node_modules/@vitejs"
-    ln -s -- "../../.vexra-build-tools/node_modules/@vitejs/plugin-react" \
-      "$repo_dir/node_modules/@vitejs/plugin-react"
-    ln -s -- "../.vexra-build-tools/node_modules/esbuild" "$repo_dir/node_modules/esbuild"
-  fi
-  if [[ ! -f node_modules/vite/bin/vite.js ]]; then
-    printf 'Vite is still unavailable after installing frontend build dependencies.\n' >&2
-    return 1
-  fi
-  node node_modules/vite/bin/vite.js build
-  node_modules/esbuild/bin/esbuild backend/server.ts --bundle --platform=node --format=cjs \
-    --outfile=dist-backend/server.cjs --external:express --external:cors \
-    --external:express-rate-limit --external:multer --external:stripe --external:sql.js \
-    --external:nodemailer --external:dotenv
+  npm run build
+  npm run build:backend
 
   if [[ ! -f vexra-backend/package.json || ! -f vexra-backend/package-lock.json ]]; then
     printf 'Backend package manifest or lockfile is missing.\n' >&2
