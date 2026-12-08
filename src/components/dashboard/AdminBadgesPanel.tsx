@@ -623,9 +623,7 @@ export function AdminBadgesPanel({ onBadgesChanged }: Props) {
                           )}
                         </div>
                         <div className="truncate text-xs text-[#6E7787]">
-                          {entry.role === 'owner' || !entry.email
-                            ? `@${entry.username} · ${entry.role === 'owner' ? 'Owner' : 'Protected account'}`
-                            : entry.email}
+                          `@${entry.username} · ${entry.role === 'owner' ? 'Owner' : 'Protected account'}`
                         </div>
                       </div>
                     </div>
