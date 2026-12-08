@@ -190,3 +190,52 @@ input[type='range'].vexra-slider::-moz-range-thumb {
   height: auto;
   overflow: visible;
 }
+
+
+/* VEXRA Winter Candy theme — site-wide seasonal palette */
+:root {
+  --vexra-accent: #8bdcff;
+  --vexra-accent-strong: #55c8f2;
+  --vexra-accent-soft: #d9f5ff;
+  --vexra-ice: #b7edff;
+  --vexra-night: #07121b;
+  --vexra-surface: #0b1a26;
+  --vexra-border: rgba(139, 220, 255, 0.18);
+  --vexra-glow: rgba(85, 200, 242, 0.22);
+}
+
+html, body {
+  background-color: #07121b;
+  color: #effaff;
+  scrollbar-color: #397d9b #07121b;
+}
+
+::selection { background: rgba(85, 200, 242, .35); color: #fff; }
+::-webkit-scrollbar-track { background: #07121b; }
+::-webkit-scrollbar-thumb { background: #24536a; }
+::-webkit-scrollbar-thumb:hover { background: #397d9b; }
+
+input[type='range'].vexra-slider { background: rgba(183, 237, 255, .18); }
+input[type='range'].vexra-slider::-webkit-slider-thumb,
+input[type='range'].vexra-slider::-moz-range-thumb { background: #8bdcff; }
+
+/* Re-map existing dashboard accent utility classes without changing component behavior. */
+[class*="emerald"], [class*="green-"], [class*="fuchsia"], [class*="pink-"],
+[class*="rose-"], [class*="purple-"], [class*="violet-"] {
+  --tw-gradient-from: #8bdcff var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(139 220 255 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+
+[class*="emerald"], [class*="green-"] { color: #a8eaff; border-color: rgba(139,220,255,.28); }
+[class*="fuchsia"], [class*="pink-"], [class*="rose-"],
+[class*="purple-"], [class*="violet-"] { color: #b7edff; border-color: rgba(139,220,255,.28); }
+
+/* Winter surfaces across landing, authentication and dashboard. */
+.dashboard-category-heading,
+.dashboard-category-surface {
+  border-color: rgba(139, 220, 255, .14);
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(85, 200, 242, .12), transparent 58%),
+    linear-gradient(145deg, rgba(11, 26, 38, .98), rgba(7, 18, 27, .98));
+}
