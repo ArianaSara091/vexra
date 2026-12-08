@@ -317,6 +317,31 @@ export const api = {
     return request<{ profiles: FeaturedProfile[] }>('/api/profiles/featured');
   },
 
+  getProfileCommunity(username: string) {
+    return request<{comments:Array<{id:string;body:string;createdAt:string;username:string}>;likeCount:number;liked:boolean;blocked:boolean;blockedByProfile:boolean;canInteract:boolean;showcase:Array<{id:string;title:string;description:string;createdAt:string;snapshot:Record<string,unknown>}>}>(`/api/profiles/${encodeURIComponent(username)}/community`);
+  },
+  addProfileComment(username: string, body: string) {
+    return request<{comment:{id:string;body:string;createdAt:string;username:string}}>(`/api/profiles/${encodeURIComponent(username)}/comments`,{method:'POST',body:JSON.stringify({body})});
+  },
+  deleteProfileComment(username: string, commentId: string) {
+    return request<{success:boolean}>(`/api/profiles/${encodeURIComponent(username)}/comments/${encodeURIComponent(commentId)}`,{method:'DELETE'});
+  },
+  toggleProfileLike(username: string) {
+    return request<{liked:boolean;likeCount:number}>(`/api/profiles/${encodeURIComponent(username)}/like`,{method:'POST'});
+  },
+  blockUser(username: string) {
+    return request<{success:boolean;blocked:boolean}>(`/api/users/${encodeURIComponent(username)}/block`,{method:'POST'});
+  },
+  unblockUser(username: string) {
+    return request<{success:boolean;blocked:boolean}>(`/api/users/${encodeURIComponent(username)}/block`,{method:'DELETE'});
+  },
+  publishShowcaseTemplate(title: string, description: string) {
+    return request<{success:boolean;id:string}>('/api/dashboard/showcase',{method:'POST',body:JSON.stringify({title,description})});
+  },
+  deleteShowcaseTemplate(id: string) {
+    return request<{success:boolean}>(`/api/dashboard/showcase/${encodeURIComponent(id)}`,{method:'DELETE'});
+  },
+
   getPublicProfile(username: string) {
     return request<{
       isOwnerPreview: boolean;
