@@ -2,7 +2,7 @@ import {cp, mkdtemp, mkdir, readFile, rename, rm, stat, writeFile} from 'node:fs
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {loadBuildDependency} from './load-build-dependency.mjs';
+import {loadBuildDependency, resolveBuildDependency} from './load-build-dependency.mjs';
 
 const [{build: bundle}, {default: tailwindcss}, {default: dotenv}, {default: postcss}] =
   await Promise.all([
@@ -38,7 +38,17 @@ export async function buildFrontend({minify = process.env.NODE_ENV !== 'developm
 
     const cssInput = path.join(rootDir, 'src/index.css');
     const cssOutput = path.join(stageDir, 'assets/app.css');
-    const css = await readFile(cssInput, 'utf8');
+    let css = await readFile(cssInput, 'utf8');
+    if (process.env.VEXRA_BUILD_TOOLS_DIR) {
+      const tailwindImport = '@import "tailwindcss";';
+      if (!css.includes(tailwindImport)) {
+        throw new Error('Frontend CSS is missing its Tailwind CSS import.');
+      }
+      css = css.replace(
+        tailwindImport,
+        `@import "${resolveBuildDependency('tailwindcss/index.css')}";`,
+      );
+    }
     const tasks = await Promise.allSettled([
       bundle({
         entryPoints: [{in: path.join(rootDir, 'src/main.tsx'), out: 'app'}],
