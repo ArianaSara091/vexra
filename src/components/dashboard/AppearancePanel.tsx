@@ -31,6 +31,32 @@ export function AppearancePanel({ profile, onChange }: Props) {
         </div>
       </div>
 
+      {/* Intro Warning */}
+      <div className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-3">
+        <label className="flex cursor-pointer items-center justify-between gap-4">
+          <div>
+            <div className="text-sm font-semibold text-white">Intro Warning</div>
+            <div className="text-xs text-[#9EA6B5]">Show a brief animated 18+ notice when visitors open your public profile.</div>
+          </div>
+          <input
+            type="checkbox"
+            checked={Boolean(profile.customCss?.includes('/* VEXRA_INTRO_WARNING */'))}
+            onChange={(e) => {
+              const current = profile.customCss || '';
+              const next = e.target.checked
+                ? (current.includes('/* VEXRA_INTRO_WARNING */') ? current : [current.trim(), '/* VEXRA_INTRO_WARNING */'].filter(Boolean).join('\\n'))
+                : current.replace('/* VEXRA_INTRO_WARNING */', '').trim();
+              onChange({ customCss: next });
+            }}
+            className="h-4 w-4 accent-[#168BFF]"
+          />
+        </label>
+        <div className="rounded-lg border border-rose-500/20 bg-black/50 px-4 py-5 text-center">
+          <div className="text-3xl font-black tracking-[0.3em] text-rose-400 [text-shadow:0_0_18px_rgba(248,113,113,.75)]">18+</div>
+          <p className="mt-1 text-[10px] uppercase tracking-[0.22em] text-slate-400">Content notice preview</p>
+        </div>
+      </div>
+
       {/* Accent Color & Layout */}
       <div className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-5">
         <h2 className="text-sm font-semibold text-white">Color & Alignment</h2>
