@@ -129,7 +129,15 @@ main() {
     NODE_ENV=development npm ci --include=dev --production=false \
       --no-audit --no-fund --strict-allow-scripts
   if [[ ! -x node_modules/.bin/vite ]]; then
-    printf 'Vite was not installed; refusing to build without frontend dev dependencies.\n' >&2
+    printf 'Vite was missing after npm ci; installing frontend build dependencies explicitly.\n' >&2
+    env -u NPM_CONFIG_PRODUCTION -u npm_config_production \
+      -u NPM_CONFIG_OMIT -u npm_config_omit \
+      NODE_ENV=development npm install --include=dev --production=false \
+        --no-save --package-lock=false --no-audit --no-fund \
+        --strict-allow-scripts vite @vitejs/plugin-react
+  fi
+  if [[ ! -x node_modules/.bin/vite ]]; then
+    printf 'Vite is still unavailable after installing frontend build dependencies.\n' >&2
     return 1
   fi
   npm run build
