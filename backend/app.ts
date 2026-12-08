@@ -1369,6 +1369,15 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
           `INSERT INTO sessions (id, user_id, token_hash, user_agent, expires_at, created_at)
            VALUES (?, ?, ?, ?, ?, ?)`
         ).run(sessionId, userId, sessionTokenHash, String(req.get('user-agent') || '').slice(0, 200), sessionExpires, now);
+
+        // Award Snow only to accounts registered during the inclusive UTC date window.
+        const registrationDate = now.slice(0, 10);
+        if (registrationDate >= '2026-12-14' && registrationDate <= '2026-12-28') {
+          db.prepare(
+            `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at)
+             VALUES (?, ?, 'snow', 'system', ?)`
+          ).run(crypto.randomUUID(), userId, now);
+        }
       });
 
       createAccountTx();
