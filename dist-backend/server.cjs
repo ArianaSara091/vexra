@@ -48092,6 +48092,27 @@ function initDatabase() {
     rawDb.exec("PRAGMA foreign_keys = ON;");
     rawDb.exec("PRAGMA journal_mode = DELETE;");
     rawDb.exec(SCHEMA_SQL);
+    rawDb.exec(`
+      INSERT OR IGNORE INTO badges
+        (id, name, description, requirement, action_label, action_url, award_rule, award_text, svg_icon, category, color, sort_order, created_at, updated_at)
+      VALUES
+        (
+          'og',
+          'OG',
+          'An original VEXRA member recognized by the owner.',
+          'Manually awarded by the VEXRA owner.',
+          '',
+          '',
+          'manual',
+          'Exclusively awarded manually by the VEXRA owner.',
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M12 2.5 14.7 5l3.7.5.5 3.7 2.6 2.8-2.6 2.8-.5 3.7-3.7.5-2.7 2.5-2.7-2.5-3.7-.5-.5-3.7L2.5 12l2.6-2.8.5-3.7L9.3 5 12 2.5Z" fill="#D6A84F" fill-opacity=".18" stroke="#E8C36A" stroke-width="1.4"/><path d="m12 6.7 1.55 3.15 3.48.5-2.52 2.45.6 3.46L12 14.63l-3.11 1.63.59-3.46-2.51-2.45 3.47-.5L12 6.7Z" fill="#E8C36A"/></svg>',
+          'achievement',
+          '#E8C36A',
+          5,
+          CURRENT_TIMESTAMP,
+          CURRENT_TIMESTAMP
+        );
+    `);
     const ensureColumns = (table, cols) => {
       const info = rawDb.exec(`PRAGMA table_info(${table});`);
       const existing = new Set(
