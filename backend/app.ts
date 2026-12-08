@@ -1102,7 +1102,8 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     authorize.searchParams.set('state', encoded);
     res.json({ url: authorize.toString() });
   });
-  app.get('/api/auth/discord/callback', authLimiter, async (req, res) => {
+  const discordOAuthLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
+  app.get('/api/auth/discord/callback', discordOAuthLimiter, async (req, res) => {
     const code = typeof req.query.code === 'string' ? req.query.code : '';
     const state = typeof req.query.state === 'string' ? req.query.state : '';
     const saved = parseCookies(req.headers.cookie).vexra_discord_state || '';
