@@ -53212,6 +53212,51 @@ function createBackendApp(options) {
     db.prepare("INSERT INTO profile_showcase(id,user_id,title,description,snapshot_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)").run(id, userId, title, description, JSON.stringify(snapshot), now, now);
     res.status(201).json({ success: true, id });
   });
+  app.post("/api/dashboard/showcase/:id/use", requireAuth, (req, res) => {
+    const item = db.prepare("SELECT snapshot_json FROM profile_showcase WHERE id=?").get(req.params.id);
+    if (!item) {
+      res.status(404).json({ error: "Showcase template not found." });
+      return;
+    }
+    let snapshot;
+    try {
+      snapshot = JSON.parse(item.snapshot_json);
+    } catch {
+      res.status(500).json({ error: "Template data is invalid." });
+      return;
+    }
+    const current = db.prepare("SELECT * FROM profiles WHERE user_id=?").get(req.authUser.id);
+    if (!current) {
+      res.status(404).json({ error: "Profile not found." });
+      return;
+    }
+    const fonts = ALLOWED_FONTS, effects = ALLOWED_EFFECTS, cursors = ALLOWED_CURSORS;
+    const font = typeof snapshot.fontFamily === "string" && fonts.has(snapshot.fontFamily) ? snapshot.fontFamily : current.font_family;
+    const effect = typeof snapshot.profileEffect === "string" && effects.has(snapshot.profileEffect) ? snapshot.profileEffect : current.profile_effect;
+    const cursor = typeof snapshot.cursorPreset === "string" && cursors.has(snapshot.cursorPreset) ? snapshot.cursorPreset : current.cursor_preset;
+    const color = typeof snapshot.accentColor === "string" && /^#[0-9a-fA-F]{6}$/.test(snapshot.accentColor) ? snapshot.accentColor : current.accent_color;
+    const number = (key, min, max, fallback) => {
+      const n = Number(snapshot[key]);
+      return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+    };
+    db.prepare(`UPDATE profiles SET font_family=?,profile_effect=?,cursor_preset=?,accent_color=?,background_type=?,background_blur=?,background_opacity=?,card_opacity=?,card_blur=?,card_radius=?,card_border_glow=?,layout_align=?,updated_at=? WHERE user_id=?`).run(
+      font,
+      effect,
+      cursor,
+      color,
+      snapshot.backgroundType === "image" || snapshot.backgroundType === "video" || snapshot.backgroundType === "none" ? snapshot.backgroundType : current.background_type,
+      number("backgroundBlur", 0, 24, current.background_blur),
+      number("backgroundOpacity", 10, 100, current.background_opacity),
+      number("cardOpacity", 20, 100, current.card_opacity),
+      number("cardBlur", 0, 32, current.card_blur),
+      number("cardRadius", 0, 28, current.card_radius),
+      typeof snapshot.cardBorderGlow === "boolean" ? snapshot.cardBorderGlow ? 1 : 0 : current.card_border_glow,
+      snapshot.layoutAlign === "left" || snapshot.layoutAlign === "center" ? snapshot.layoutAlign : current.layout_align,
+      (/* @__PURE__ */ new Date()).toISOString(),
+      req.authUser.id
+    );
+    res.json({ success: true, message: "Template applied to your profile styling." });
+  });
   app.delete("/api/dashboard/showcase/:id", requireAuth, (req, res) => {
     db.prepare("DELETE FROM profile_showcase WHERE id=? AND user_id=?").run(req.params.id, req.authUser.id);
     res.json({ success: true });
