@@ -505,6 +505,34 @@ const SCHEMA_SQL = `
     updated_at TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS profile_comments (
+    id TEXT PRIMARY KEY, profile_user_id TEXT NOT NULL, author_user_id TEXT NOT NULL,
+    body TEXT NOT NULL, created_at TEXT NOT NULL,
+    FOREIGN KEY(profile_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(author_user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS profile_likes (
+    profile_user_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at TEXT NOT NULL,
+    PRIMARY KEY(profile_user_id, user_id),
+    FOREIGN KEY(profile_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS user_blocks (
+    blocker_user_id TEXT NOT NULL, blocked_user_id TEXT NOT NULL, created_at TEXT NOT NULL,
+    PRIMARY KEY(blocker_user_id, blocked_user_id),
+    CHECK(blocker_user_id != blocked_user_id),
+    FOREIGN KEY(blocker_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(blocked_user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS profile_showcase (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '', snapshot_json TEXT NOT NULL,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_profile_comments_profile ON profile_comments(profile_user_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_profile_showcase_user ON profile_showcase(user_id, created_at DESC);
+
   CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
   CREATE INDEX IF NOT EXISTS idx_email_tokens_user_id ON email_tokens(user_id);
   CREATE INDEX IF NOT EXISTS idx_social_links_user_id ON social_links(user_id, sort_order);
