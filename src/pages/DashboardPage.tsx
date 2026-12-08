@@ -337,7 +337,7 @@ export function DashboardPage({ onNavigate }: Props) {
               <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397]">
                 {group.label}
               </h2>
-              <div className="flex flex-wrap items-center gap-1 lg:flex-col lg:items-stretch">
+              <div className="flex w-full flex-col items-stretch gap-1.5">
                 {group.items.map((tab) => {
                   const Icon = tab.icon;
                   const active = activeTab === tab.id;
@@ -348,7 +348,7 @@ export function DashboardPage({ onNavigate }: Props) {
                       data-tab-id={tab.id}
                       onClick={() => { setActiveTab(tab.id); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
                       aria-current={active ? 'page' : undefined}
-                      className={`group flex shrink-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:w-full lg:gap-3 ${
+                      className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-3 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:gap-3 ${
                         active
                           ? 'border-emerald-400/25 bg-emerald-400/[0.10] text-emerald-200 shadow-[inset_0_0_18px_rgba(52,211,153,0.06)]'
                           : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'
