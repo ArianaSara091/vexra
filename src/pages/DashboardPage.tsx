@@ -116,6 +116,30 @@ export function DashboardPage({ onNavigate }: Props) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [navSearchOpen, setNavSearchOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
+  const [discordConnection, setDiscordConnection] = useState<{ connected: boolean; username: string }>({ connected: false, username: '' });
+  const [discordConnecting, setDiscordConnecting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api.getDiscordConnection().then((status) => { if (active) setDiscordConnection(status); }).catch(() => undefined);
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('discord')) {
+      const result = params.get('discord');
+      if (result === 'connected') {
+        api.getDiscordConnection().then((status) => { if (active) setDiscordConnection(status); }).catch(() => undefined);
+        setSaveFeedback({ type: 'ok', text: 'Discord account connected successfully.' });
+      } else if (result === 'already-linked') setSaveFeedback({ type: 'err', text: 'This Discord account is already linked to another VEXRA account.' });
+      else if (result === 'not-configured') setSaveFeedback({ type: 'err', text: 'Discord OAuth is not configured yet. Add the credentials in cPanel.' });
+      else if (result === 'error') setSaveFeedback({ type: 'err', text: 'Discord connection failed. Please try again.' });
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    return () => { active = false; };
+  }, []);
+  const handleDiscordConnect = async () => {
+    setDiscordConnecting(true);
+    try { const result = await api.startDiscordConnection(); window.location.assign(result.url); }
+    catch (error) { setSaveFeedback({ type: 'err', text: error instanceof Error ? error.message : 'Unable to start Discord connection.' }); setDiscordConnecting(false); }
+  };
 
   const loadDashboard = useCallback(async (silent = false) => {
     if (!silent) {
@@ -371,9 +395,9 @@ export function DashboardPage({ onNavigate }: Props) {
             <span className="font-medium text-white">{currentTabMeta.label}</span>
             {dirty && <span className="ml-2 text-xs text-amber-400">· Unsaved edits</span>}
           </div>
-          <a href="https://discord.gg/vexrawtf" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-[#5865F2]/40 bg-[#5865F2]/15 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#5865F2]/25">
-            <DashboardDiscordIcon /> Connect with Discord
-          </a>
+          <button type="button" onClick={handleDiscordConnect} disabled={discordConnecting || discordConnection.connected} className="inline-flex items-center gap-2 rounded-xl border border-[#5865F2]/40 bg-[#5865F2]/15 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#5865F2]/25 disabled:cursor-default disabled:opacity-80">
+            <DashboardDiscordIcon /> {discordConnection.connected ? `Connected: ${discordConnection.username}` : discordConnecting ? 'Connecting…' : 'Connect with Discord'}
+          </button>
         </header>
 
         {/* Workspace Body */}
