@@ -288,6 +288,7 @@ const SCHEMA_SQL = `
     avatar_url TEXT NOT NULL DEFAULT '/src/assets/images/preset_avatar_orb_1795957892439.jpg',
     background_url TEXT NOT NULL DEFAULT '/src/assets/images/preset_bg_abyss_1795957890963.jpg',
     background_type TEXT NOT NULL DEFAULT 'image' CHECK (background_type IN ('image', 'video', 'none')),
+    custom_css TEXT NOT NULL DEFAULT '',
     background_blur INTEGER NOT NULL DEFAULT 2,
     background_opacity INTEGER NOT NULL DEFAULT 60,
     music_url TEXT NOT NULL DEFAULT '',
@@ -758,6 +759,8 @@ export function initDatabase(): Promise<void> {
       }
     };
 
+    ensureColumns('profiles', [['custom_css', "TEXT NOT NULL DEFAULT ''"]]);
+
     ensureColumns('users', [
       ['is_admin', 'INTEGER NOT NULL DEFAULT 0'],
       ['role', "TEXT NOT NULL DEFAULT 'user'"],
@@ -1036,6 +1039,7 @@ export interface ProfileRow {
   avatar_url: string;
   background_url: string;
   background_type: 'image' | 'video' | 'none';
+  custom_css: string;
   background_blur: number;
   background_opacity: number;
   music_url: string;
