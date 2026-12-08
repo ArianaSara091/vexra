@@ -5499,6 +5499,53 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     });
   });
 
+  // Custom domains: requests are manually reviewed by the VEXRA team.
+  app.get('/api/dashboard/custom-domain', requireAuth, (req: AuthedRequest, res) => {
+    const row = db.prepare(
+      "SELECT id, status, created_at, updated_at FROM custom_domain_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 1"
+    ).get(req.authUser!.id) as { id: string; status: 'pending' | 'approved' | 'rejected'; created_at: string; updated_at: string } | undefined;
+    res.json({ request: row ? { id: row.id, status: row.status, createdAt: row.created_at, updatedAt: row.updated_at } : null, canCreate: row?.status === 'approved' });
+  });
+
+  app.post('/api/dashboard/custom-domain/request', requireAuth, (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const existing = db.prepare(
+      "SELECT id, status FROM custom_domain_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 1"
+    ).get(userId) as { id: string; status: string } | undefined;
+    if (existing?.status === 'approved') { res.status(409).json({ error: 'Custom domain access is already approved.' }); return; }
+    if (existing?.status === 'pending') { res.status(409).json({ error: 'Your custom domain request is already pending.' }); return; }
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    db.prepare(
+      "INSERT INTO custom_domain_requests (id, user_id, status, created_at, updated_at) VALUES (?, ?, 'pending', ?, ?)"
+    ).run(id, userId, now, now);
+    res.status(201).json({ success: true, request: { id, status: 'pending', createdAt: now, updatedAt: now }, discordUrl: 'https://discord.gg/vexrawtf' });
+  });
+
+  app.get('/api/admin/custom-domain-requests', requireAdmin, (_req, res) => {
+    const rows = db.prepare(
+      `SELECT r.id, r.user_id, r.status, r.created_at, r.updated_at, r.reviewed_at,
+              u.username, u.email
+       FROM custom_domain_requests r JOIN users u ON u.id = r.user_id
+       ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC LIMIT 100`
+    ).all() as Array<{ id:string; user_id:string; status:string; created_at:string; updated_at:string; reviewed_at:string|null; username:string; email:string }>;
+    res.json({ requests: rows.map(r => ({ id:r.id, userId:r.user_id, username:r.username, email:r.email, status:r.status, createdAt:r.created_at, updatedAt:r.updated_at, reviewedAt:r.reviewed_at })) });
+  });
+
+  app.post('/api/admin/custom-domain-requests/:id/:decision', requireAdmin, (req: AuthedRequest, res) => {
+    const decision = req.params.decision;
+    if (decision !== 'approve' && decision !== 'reject') { res.status(400).json({ error: 'Invalid decision.' }); return; }
+    const status = decision === 'approve' ? 'approved' : 'rejected';
+    const now = new Date().toISOString();
+    const result = db.prepare(
+      "UPDATE custom_domain_requests SET status = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'"
+    ).run(status, req.authUser!.id, now, now, req.params.id);
+    if (!result.changes) { res.status(404).json({ error: 'Pending custom domain request not found.' }); return; }
+    const request = db.prepare("SELECT user_id FROM custom_domain_requests WHERE id = ?").get(req.params.id) as { user_id:string };
+    recordAuditLog({ action: status === 'approved' ? 'custom_domain_request_approved' : 'custom_domain_request_rejected', actor: { id:req.authUser!.id, username:req.authUser!.username, role:req.authUser!.role }, targetUserId:request.user_id, reason:'Custom domain request reviewed' });
+    res.json({ success: true, status });
+  });
+
   // Public: Record real view
   app.post('/api/profiles/:username/view', publicEventLimiter, (req: AuthedRequest, res) => {
     const check = validateUsername(req.params.username);
