@@ -81,6 +81,18 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
 const request = apiRequest;
 
 export const api = {
+  getTokenShop() {
+    return request<{ balance: number; packs: Array<{ id: string; tokens: number; priceEur: number; label: string }>; transactions: Array<{ id: string; amount: number; balance_after: number; type: string; description: string; created_at: string }> }>('/api/shop/tokens');
+  },
+  buyTokenPack(packId: string) {
+    return request<{ url: string }>('/api/shop/tokens/checkout', { method: 'POST', body: JSON.stringify({ packId }) });
+  },
+  getClans() {
+    return request<{ clans: Array<{ id: string; name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; color: string; ownerUserId: string; createdAt: string; memberCount: number }>; membership: { clanId: string; role: string } | null; balance: number; createCost: number }>('/api/clans');
+  },
+  createClan(payload: { name: string; tag: string; description: string }) {
+    return request<{ success: boolean; clanId: string; message: string }>('/api/clans', { method: 'POST', body: JSON.stringify(payload) });
+  },
   getRewards() {
     return request<{ referral: { code: string; points: number; invitedCount: number; invited: Array<{ id: string; username: string; verified: boolean; pointsAwarded: number; createdAt: string }> }; rewards: Array<{ id: string; name: string; description: string; image_url: string; points_cost: number }>; claims: Array<{ id: string; order_id: string; reward_name: string; points_cost: number; status: 'Pending' | 'Pending Delivery' | 'Completed'; created_at: string; updated_at: string }> }>('/api/rewards');
   },
