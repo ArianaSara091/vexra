@@ -256,10 +256,18 @@ export const api = {
     return request<{ success: boolean; request: { id: string; status: string }; discordUrl: string }>('/api/dashboard/custom-domain/request', { method: 'POST' });
   },
   getAdminCustomDomainRequests() {
-    return request<{ requests: Array<{ id: string; userId: string; username: string; email: string; status: string; createdAt: string; reviewedAt: string | null }> }>('/api/admin/custom-domain-requests');
+    return request<{ requests: Array<{ id: string; userId: string; username: string; assignedUrl: string | null; status: string; createdAt: string; reviewedAt: string | null }> }>('/api/admin/custom-domain-requests');
   },
   reviewCustomDomainRequest(id: string, decision: 'approve' | 'reject') {
     return request<{ success: boolean; status: string }>(`/api/admin/custom-domain-requests/${encodeURIComponent(id)}/${decision}`, { method: 'POST' });
+  },
+  assignCustomDomain(username: string, customUrl: string) {
+    return request<{ success: boolean; username: string; assignedUrl: string }>('/api/admin/custom-domains/assign', {
+      method: 'POST', body: JSON.stringify({ username, customUrl }),
+    });
+  },
+  removeCustomDomain(username: string) {
+    return request<{ success: boolean }>(`/api/admin/custom-domains/assign/${encodeURIComponent(username)}`, { method: 'DELETE' });
   },
 
   getDashboard() {
