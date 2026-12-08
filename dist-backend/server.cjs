@@ -47957,6 +47957,34 @@ var SCHEMA_SQL = `
     updated_at TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS profile_comments (
+    id TEXT PRIMARY KEY, profile_user_id TEXT NOT NULL, author_user_id TEXT NOT NULL,
+    body TEXT NOT NULL, created_at TEXT NOT NULL,
+    FOREIGN KEY(profile_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(author_user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS profile_likes (
+    profile_user_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at TEXT NOT NULL,
+    PRIMARY KEY(profile_user_id, user_id),
+    FOREIGN KEY(profile_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS user_blocks (
+    blocker_user_id TEXT NOT NULL, blocked_user_id TEXT NOT NULL, created_at TEXT NOT NULL,
+    PRIMARY KEY(blocker_user_id, blocked_user_id),
+    CHECK(blocker_user_id != blocked_user_id),
+    FOREIGN KEY(blocker_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(blocked_user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS profile_showcase (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '', snapshot_json TEXT NOT NULL,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_profile_comments_profile ON profile_comments(profile_user_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_profile_showcase_user ON profile_showcase(user_id, created_at DESC);
+
   CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
   CREATE INDEX IF NOT EXISTS idx_email_tokens_user_id ON email_tokens(user_id);
   CREATE INDEX IF NOT EXISTS idx_social_links_user_id ON social_links(user_id, sort_order);
@@ -53045,6 +53073,148 @@ function createBackendApp(options) {
       userId,
       badges: getAwardedBadgesForUser(userId)
     });
+  });
+  app.get("/api/profiles/:username/community", (req, res) => {
+    const check = validateUsername(req.params.username);
+    if (!check.valid) {
+      res.status(404).json({ error: "Profile not found." });
+      return;
+    }
+    const target = db.prepare("SELECT id, username FROM users WHERE username = ? AND account_status = 'active'").get(check.normalized);
+    if (!target) {
+      res.status(404).json({ error: "Profile not found." });
+      return;
+    }
+    const viewer = resolveOptionalUser(req);
+    const viewerBlocksTarget = viewer ? Boolean(db.prepare("SELECT 1 FROM user_blocks WHERE blocker_user_id = ? AND blocked_user_id = ?").get(viewer.id, target.id)) : false;
+    const targetBlocksViewer = viewer ? Boolean(db.prepare("SELECT 1 FROM user_blocks WHERE blocker_user_id = ? AND blocked_user_id = ?").get(target.id, viewer.id)) : false;
+    const comments = targetBlocksViewer || viewerBlocksTarget ? [] : db.prepare(
+      `SELECT c.id,c.body,c.created_at AS createdAt,u.username FROM profile_comments c JOIN users u ON u.id=c.author_user_id WHERE c.profile_user_id=? ORDER BY c.created_at DESC LIMIT 50`
+    ).all(target.id);
+    const likeCount = db.prepare("SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?").get(target.id).count;
+    const liked = viewer ? Boolean(db.prepare("SELECT 1 FROM profile_likes WHERE profile_user_id=? AND user_id=?").get(target.id, viewer.id)) : false;
+    const blocked = viewer ? Boolean(db.prepare("SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?").get(viewer.id, target.id)) : false;
+    const showcase = db.prepare("SELECT id,title,description,created_at AS createdAt,snapshot_json AS snapshot FROM profile_showcase WHERE user_id=? ORDER BY created_at DESC LIMIT 12").all(target.id);
+    res.json({ comments, likeCount, liked, blocked, blockedByProfile: targetBlocksViewer, canInteract: !targetBlocksViewer && !viewerBlocksTarget, showcase: showcase.map((s2) => ({ id: s2.id, title: s2.title, description: s2.description, createdAt: s2.createdAt, snapshot: JSON.parse(s2.snapshot) })) });
+  });
+  app.post("/api/profiles/:username/comments", requireAuth, (req, res) => {
+    const check = validateUsername(req.params.username);
+    const body = typeof req.body?.body === "string" ? req.body.body.trim() : "";
+    if (!check.valid || !body || body.length > 500) {
+      res.status(400).json({ error: "Comment must contain 1\u2013500 characters." });
+      return;
+    }
+    const target = db.prepare("SELECT id FROM users WHERE username=? AND account_status='active'").get(check.normalized);
+    if (!target) {
+      res.status(404).json({ error: "Profile not found." });
+      return;
+    }
+    const authorId = req.authUser.id;
+    if (target.id === authorId || db.prepare("SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?").get(target.id, authorId) || db.prepare("SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?").get(authorId, target.id)) {
+      res.status(403).json({ error: "Comments are unavailable for this profile." });
+      return;
+    }
+    const id = import_crypto4.default.randomUUID(), now = (/* @__PURE__ */ new Date()).toISOString();
+    db.prepare("INSERT INTO profile_comments (id,profile_user_id,author_user_id,body,created_at) VALUES (?,?,?,?,?)").run(id, target.id, authorId, body, now);
+    res.status(201).json({ comment: { id, body, createdAt: now, username: req.authUser.username } });
+  });
+  app.delete("/api/profiles/:username/comments/:commentId", requireAuth, (req, res) => {
+    const check = validateUsername(req.params.username);
+    if (!check.valid) {
+      res.status(404).json({ error: "Profile not found." });
+      return;
+    }
+    const target = db.prepare("SELECT id FROM users WHERE username=?").get(check.normalized);
+    if (!target) {
+      res.status(404).json({ error: "Profile not found." });
+      return;
+    }
+    const comment = db.prepare("SELECT id,author_user_id FROM profile_comments WHERE id=? AND profile_user_id=?").get(req.params.commentId, target.id);
+    if (!comment) {
+      res.status(404).json({ error: "Comment not found." });
+      return;
+    }
+    if (comment.author_user_id !== req.authUser.id && target.id !== req.authUser.id) {
+      res.status(403).json({ error: "You cannot delete this comment." });
+      return;
+    }
+    db.prepare("DELETE FROM profile_comments WHERE id=?").run(comment.id);
+    res.json({ success: true });
+  });
+  app.post("/api/profiles/:username/like", requireAuth, (req, res) => {
+    const check = validateUsername(req.params.username);
+    if (!check.valid) {
+      res.status(404).json({ error: "Profile not found." });
+      return;
+    }
+    const target = db.prepare("SELECT id FROM users WHERE username=? AND account_status='active'").get(check.normalized);
+    if (!target) {
+      res.status(404).json({ error: "Profile not found." });
+      return;
+    }
+    if (target.id === req.authUser.id || db.prepare("SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?").get(target.id, req.authUser.id) || db.prepare("SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?").get(req.authUser.id, target.id)) {
+      res.status(403).json({ error: "You cannot like this profile." });
+      return;
+    }
+    const exists = db.prepare("SELECT 1 FROM profile_likes WHERE profile_user_id=? AND user_id=?").get(target.id, req.authUser.id);
+    if (exists) db.prepare("DELETE FROM profile_likes WHERE profile_user_id=? AND user_id=?").run(target.id, req.authUser.id);
+    else db.prepare("INSERT OR IGNORE INTO profile_likes(profile_user_id,user_id,created_at) VALUES(?,?,?)").run(target.id, req.authUser.id, (/* @__PURE__ */ new Date()).toISOString());
+    const count = db.prepare("SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?").get(target.id).count;
+    res.json({ liked: !exists, likeCount: count });
+  });
+  app.post("/api/users/:username/block", requireAuth, (req, res) => {
+    const check = validateUsername(req.params.username);
+    if (!check.valid) {
+      res.status(404).json({ error: "User not found." });
+      return;
+    }
+    const target = db.prepare("SELECT id FROM users WHERE username=?").get(check.normalized);
+    if (!target) {
+      res.status(404).json({ error: "User not found." });
+      return;
+    }
+    if (target.id === req.authUser.id) {
+      res.status(400).json({ error: "You cannot block yourself." });
+      return;
+    }
+    db.prepare("INSERT OR IGNORE INTO user_blocks(blocker_user_id,blocked_user_id,created_at) VALUES(?,?,?)").run(req.authUser.id, target.id, (/* @__PURE__ */ new Date()).toISOString());
+    res.json({ success: true, blocked: true });
+  });
+  app.delete("/api/users/:username/block", requireAuth, (req, res) => {
+    const check = validateUsername(req.params.username);
+    if (!check.valid) {
+      res.status(404).json({ error: "User not found." });
+      return;
+    }
+    const target = db.prepare("SELECT id FROM users WHERE username=?").get(check.normalized);
+    if (!target) {
+      res.status(404).json({ error: "User not found." });
+      return;
+    }
+    db.prepare("DELETE FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?").run(req.authUser.id, target.id);
+    res.json({ success: true, blocked: false });
+  });
+  app.post("/api/dashboard/showcase", requireAuth, (req, res) => {
+    const title = typeof req.body?.title === "string" ? req.body.title.trim().slice(0, 60) : "";
+    const description = typeof req.body?.description === "string" ? req.body.description.trim().slice(0, 240) : "";
+    if (!title) {
+      res.status(400).json({ error: "A template title is required." });
+      return;
+    }
+    const userId = req.authUser.id;
+    const profile = db.prepare("SELECT * FROM profiles WHERE user_id=?").get(userId);
+    if (!profile) {
+      res.status(404).json({ error: "Profile not found." });
+      return;
+    }
+    const snapshot = { backgroundType: profile.background_type, backgroundBlur: profile.background_blur, backgroundOpacity: profile.background_opacity, cursorPreset: profile.cursor_preset, fontFamily: profile.font_family, accentColor: profile.accent_color, cardOpacity: profile.card_opacity, cardBlur: profile.card_blur, cardRadius: profile.card_radius, cardBorderGlow: Boolean(profile.card_border_glow), layoutAlign: profile.layout_align, profileEffect: profile.profile_effect };
+    const id = import_crypto4.default.randomUUID(), now = (/* @__PURE__ */ new Date()).toISOString();
+    db.prepare("INSERT INTO profile_showcase(id,user_id,title,description,snapshot_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)").run(id, userId, title, description, JSON.stringify(snapshot), now, now);
+    res.status(201).json({ success: true, id });
+  });
+  app.delete("/api/dashboard/showcase/:id", requireAuth, (req, res) => {
+    db.prepare("DELETE FROM profile_showcase WHERE id=? AND user_id=?").run(req.params.id, req.authUser.id);
+    res.json({ success: true });
   });
   app.get("/api/profiles/featured", (_req, res) => {
     const rows = db.prepare(
