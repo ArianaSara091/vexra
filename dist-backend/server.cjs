@@ -47916,6 +47916,43 @@ var SCHEMA_SQL = `
     created_at TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS token_wallets (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS token_transactions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    amount INTEGER NOT NULL,
+    balance_after INTEGER NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('purchase', 'clan_create', 'admin_adjustment', 'refund')),
+    reference_id TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_token_transactions_user ON token_transactions(user_id, created_at DESC);
+  CREATE TABLE IF NOT EXISTS clans (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    tag TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    description TEXT NOT NULL DEFAULT '',
+    icon_url TEXT NOT NULL DEFAULT '',
+    banner_url TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT '#7DD3FC',
+    owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS clan_members (
+    clan_id TEXT NOT NULL REFERENCES clans(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner', 'co_leader', 'officer', 'member')),
+    joined_at TEXT NOT NULL,
+    PRIMARY KEY (clan_id, user_id),
+    UNIQUE(user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_clan_members_user ON clan_members(user_id);
+
   CREATE TABLE IF NOT EXISTS site_contents (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL CHECK (kind IN ('announcement', 'banner', 'notification')),
@@ -49379,6 +49416,7 @@ function normalizePaidStripeProduct(raw) {
   const val = raw.trim().toLowerCase();
   if (val === "premium") return "premium";
   if (val === "image-host") return "image-host";
+  if (val === "tokens") return "tokens";
   return null;
 }
 function resolveTrustedStripeUser(session) {
@@ -49387,7 +49425,12 @@ function resolveTrustedStripeUser(session) {
   return db.prepare("SELECT * FROM users WHERE id = ?").get(metaUserId);
 }
 function resolveTrustedStripeProduct(session) {
-  return normalizePaidStripeProduct(session.metadata?.product) || normalizePaidStripeProduct(session.metadata?.badgeId);
+  const product = normalizePaidStripeProduct(session.metadata?.product) || normalizePaidStripeProduct(session.metadata?.badgeId);
+  if (product === "tokens") {
+    const packId = String(session.metadata?.tokenPackId || "");
+    return ["tokens-500", "tokens-1500", "tokens-3500", "tokens-8000", "tokens-20000"].includes(packId) ? "tokens" : null;
+  }
+  return product;
 }
 function getStripePaymentIntentId(session) {
   if (typeof session.payment_intent === "string") return session.payment_intent;
@@ -49468,6 +49511,26 @@ function fulfillConfirmedStripeSession(params) {
       );
     } else if (product === "image-host") {
       db.prepare("UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?").run(now, user.id);
+    } else if (product === "tokens") {
+      const packs = {
+        "tokens-500": { tokens: 500, cents: 199 },
+        "tokens-1500": { tokens: 1500, cents: 499 },
+        "tokens-3500": { tokens: 3500, cents: 999 },
+        "tokens-8000": { tokens: 8e3, cents: 1999 },
+        "tokens-20000": { tokens: 2e4, cents: 3999 }
+      };
+      const packId = String(session.metadata?.tokenPackId || "");
+      const pack = packs[packId];
+      if (!pack || currency !== "eur" || amountTotal !== pack.cents || session.payment_status !== "paid") {
+        throw new Error("Token checkout amount, currency, or package does not match the server catalog.");
+      }
+      const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(user.id);
+      const balance = Number(wallet?.balance || 0) + pack.tokens;
+      db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(user.id, now);
+      db.prepare("UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?").run(balance, now, user.id);
+      db.prepare(
+        "INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)"
+      ).run(import_crypto4.default.randomUUID(), user.id, pack.tokens, balance, session.id, `Purchased ${pack.tokens} VEXRA Tokens`, now);
     }
     const awardedBadges = syncAutomaticBadgesForUser(user.id, "stripe_webhook");
     const requestId = typeof session.metadata?.requestId === "string" ? session.metadata.requestId.trim() : "";
@@ -50964,6 +51027,103 @@ function createBackendApp(options) {
   });
   app.post("/api/stripe/checkout/image-host", checkoutLimiter, requireAuth, async (req, res) => {
     await handleCreateStripeCheckout(req, res, "image-host");
+  });
+  const TOKEN_PACKS = [
+    { id: "tokens-500", tokens: 500, priceCents: 199, label: "500 Tokens" },
+    { id: "tokens-1500", tokens: 1500, priceCents: 499, label: "1,500 Tokens" },
+    { id: "tokens-3500", tokens: 3500, priceCents: 999, label: "3,500 Tokens" },
+    { id: "tokens-8000", tokens: 8e3, priceCents: 1999, label: "8,000 Tokens" },
+    { id: "tokens-20000", tokens: 2e4, priceCents: 3999, label: "20,000 Tokens" }
+  ];
+  app.get("/api/shop/tokens", requireAuth, (req, res) => {
+    const userId = req.authUser.id;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(userId, now);
+    const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId);
+    const transactions = db.prepare(
+      "SELECT id, amount, balance_after, type, description, created_at FROM token_transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 25"
+    ).all(userId);
+    res.json({ balance: wallet.balance, packs: TOKEN_PACKS.map((p) => ({ id: p.id, tokens: p.tokens, priceEur: p.priceCents / 100, label: p.label })), transactions });
+  });
+  app.post("/api/shop/tokens/checkout", checkoutLimiter, requireAuth, async (req, res) => {
+    const pack = TOKEN_PACKS.find((p) => p.id === req.body?.packId);
+    if (!pack) {
+      res.status(400).json({ error: "Select a valid Tokens package." });
+      return;
+    }
+    if (!config.stripeSecretKey || !config.frontendUrl) {
+      res.status(503).json({ error: "Stripe is not configured." });
+      return;
+    }
+    try {
+      const session = await getStripeClient().checkout.sessions.create({
+        mode: "payment",
+        client_reference_id: req.authUser.id,
+        customer_email: req.authUser.email,
+        line_items: [{ price_data: { currency: "eur", unit_amount: pack.priceCents, product_data: { name: `VEXRA ${pack.label}`, description: `${pack.tokens} VEXRA Tokens` } }, quantity: 1 }],
+        success_url: `${config.frontendUrl}/dashboard?tab=shop&checkout=success`,
+        cancel_url: `${config.frontendUrl}/dashboard?tab=shop&checkout=cancelled`,
+        metadata: { vexraUserId: req.authUser.id, userId: req.authUser.id, product: "tokens", tokenPackId: pack.id }
+      });
+      if (!session.url) {
+        res.status(502).json({ error: "Stripe did not return a checkout URL." });
+        return;
+      }
+      res.status(201).json({ url: session.url });
+    } catch {
+      res.status(502).json({ error: "Unable to create Tokens checkout session." });
+    }
+  });
+  app.get("/api/clans", requireAuth, (req, res) => {
+    const clans = db.prepare(
+      `SELECT c.id, c.name, c.tag, c.description, c.icon_url AS iconUrl, c.banner_url AS bannerUrl, c.color, c.owner_user_id AS ownerUserId, c.created_at AS createdAt, COUNT(m.user_id) AS memberCount
+       FROM clans c LEFT JOIN clan_members m ON m.clan_id = c.id GROUP BY c.id ORDER BY c.created_at DESC`
+    ).all();
+    const membership = db.prepare("SELECT clan_id AS clanId, role FROM clan_members WHERE user_id = ?").get(req.authUser.id);
+    const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(req.authUser.id);
+    res.json({ clans, membership: membership || null, balance: Number(wallet?.balance || 0), createCost: 2e3 });
+  });
+  app.post("/api/clans", requireAuth, (req, res) => {
+    if (!req.authUser.emailVerified) {
+      res.status(403).json({ error: "Verify your email before creating a clan." });
+      return;
+    }
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    const tag = typeof req.body?.tag === "string" ? req.body.tag.trim().toUpperCase() : "";
+    const description = typeof req.body?.description === "string" ? req.body.description.trim().slice(0, 500) : "";
+    if (name.length < 3 || name.length > 32 || !/^[A-Z0-9]{3,5}$/.test(tag)) {
+      res.status(400).json({ error: "Clan name must be 3\u201332 characters and tag must be 3\u20135 letters or numbers." });
+      return;
+    }
+    const existing = db.prepare("SELECT clan_id FROM clan_members WHERE user_id = ?").get(req.authUser.id);
+    if (existing) {
+      res.status(409).json({ error: "You are already a member of a clan." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const clanId = import_crypto4.default.randomUUID();
+    try {
+      db.transaction(() => {
+        db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(req.authUser.id, now);
+        const debit = db.prepare("UPDATE token_wallets SET balance = balance - 2000, updated_at = ? WHERE user_id = ? AND balance >= 2000").run(now, req.authUser.id);
+        if (debit.changes !== 1) throw new Error("INSUFFICIENT_TOKENS");
+        db.prepare("INSERT INTO clans (id, name, tag, description, owner_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(clanId, name, tag, description, req.authUser.id, now);
+        db.prepare("INSERT INTO clan_members (clan_id, user_id, role, joined_at) VALUES (?, ?, 'owner', ?)").run(clanId, req.authUser.id, now);
+        const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(req.authUser.id);
+        db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, -2000, ?, 'clan_create', ?, ?, ?)").run(import_crypto4.default.randomUUID(), req.authUser.id, wallet.balance, clanId, `Created clan [${tag}]`, now);
+      })();
+      res.status(201).json({ success: true, clanId, message: "Clan created. 2,000 Tokens were deducted." });
+    } catch (error) {
+      if (error instanceof Error && error.message === "INSUFFICIENT_TOKENS") {
+        res.status(400).json({ error: "You need 2,000 Tokens to create a clan." });
+        return;
+      }
+      if (String(error).toLowerCase().includes("unique")) {
+        res.status(409).json({ error: "That clan tag is already taken." });
+        return;
+      }
+      res.status(500).json({ error: "Could not create clan. No Tokens were deducted." });
+    }
   });
   app.post("/api/badges/:id/action", authLimiter, requireAuth, async (req, res) => {
     const idCheck = validateBadgeId(req.params.id);
