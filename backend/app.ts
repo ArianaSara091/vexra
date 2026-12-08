@@ -500,25 +500,29 @@ function normalizeReferrer(rawRef: unknown): string {
 
 function sanitizeProfileCss(input: unknown): string | null {
   if (typeof input !== 'string' || input.length > 12000) return null;
-  const css = input.trim();
-  if (!css) return '';
-  if (/@|url\s*\(|expression\s*\(|javascript:|behavior\s*:|-moz-binding|\\|<\/?style/i.test(css)) return null;
-  const rules = css.match(/[^{}]+\{[^{}]*\}/g);
-  if (!rules || rules.join('').replace(/\s/g, '') !== css.replace(/\s/g, '')) return null;
+  const markers = ['/* VEXRA_WINTER_WONDERLAND */', '/* VEXRA_INTRO_WARNING */'];
+  let css = input.trim();
+  const enabledMarkers = markers.filter((marker) => css.includes(marker));
+  for (const marker of markers) css = css.replaceAll(marker, '');
+  css = css.trim();
+  if (!css) return enabledMarkers.join('\\n');
+  if (/@|url\\s*\\(|expression\\s*\\(|javascript:|behavior\\s*:|-moz-binding|\\\\|<\\/?style/i.test(css)) return null;
+  const rules = css.match(/[^{}]+\\{[^{}]*\\}/g);
+  if (!rules || rules.join('').replace(/\\s/g, '') !== css.replace(/\\s/g, '')) return null;
   const output: string[] = [];
   for (const rule of rules) {
-    const parts = rule.match(/^([^{}]+)\{([^{}]*)\}$/);
+    const parts = rule.match(/^([^{}]+)\\{([^{}]*)\\}$/);
     if (!parts) return null;
     const selectors = parts[1].split(',').map((s) => s.trim());
-    if (selectors.some((s) => !s || /(^|\s)(html|body|:root)(\b|$)|[<>]/i.test(s))) return null;
+    if (selectors.some((s) => !s || /(^|\\s)(html|body|:root)(\\b|$)|[<>]/i.test(s))) return null;
     const declarations = parts[2].split(';').map((s) => s.trim()).filter(Boolean);
     for (const declaration of declarations) {
-      const match = declaration.match(/^([a-z-]+)\s*:\s*([^;]+)$/i);
-      if (!match || /url\s*\(|expression\s*\(|javascript:|behavior\s*:|-moz-binding/i.test(match[2])) return null;
+      const match = declaration.match(/^([a-z-]+)\\s*:\\s*([^;]+)$/i);
+      if (!match || /url\\s*\\(|expression\\s*\\(|javascript:|behavior\\s*:|-moz-binding/i.test(match[2])) return null;
     }
     output.push(selectors.map((s) => '.vexra-profile-root ' + s).join(', ') + ' { ' + declarations.join('; ') + ' }');
   }
-  return output.join('\n');
+  return [...enabledMarkers, output.join('\\n')].filter(Boolean).join('\\n');
 }
 
 function serializeProfile(user: Pick<UserRow, 'username' | 'email_verified' | 'created_at'>, profile: ProfileRow) {
@@ -2084,6 +2088,11 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       typeof body.showViews === 'boolean' ? (body.showViews ? 1 : 0) : currentProfile.show_views;
     const isPublished =
       typeof body.isPublished === 'boolean' ? (body.isPublished ? 1 : 0) : currentProfile.is_published;
+    const customCss = body.customCss === undefined ? (currentProfile.custom_css || '') : sanitizeProfileCss(body.customCss);
+    if (customCss === null) {
+      res.status(400).json({ error: 'Custom CSS is invalid or contains unsupported code.' });
+      return;
+    }
 
     db.transaction(() => {
       if (nextUsername !== currentUser.username) {
@@ -2096,7 +2105,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
           music_cover_url = ?, music_autoplay = ?, music_visible = ?, cursor_preset = ?, cursor_url = ?,
           cursor_trail = ?, font_family = ?, accent_color = ?, card_opacity = ?, card_blur = ?,
           card_radius = ?, card_border_glow = ?, layout_align = ?, profile_effect = ?,
-          click_to_enter = ?, enter_text = ?, show_views = ?, is_published = ?, updated_at = ?
+          click_to_enter = ?, enter_text = ?, show_views = ?, is_published = ?, custom_css = ?, updated_at = ?
          WHERE user_id = ?`
       ).run(
         displayName,
@@ -2127,6 +2136,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         enterText,
         showViews,
         isPublished,
+        customCss,
         now,
         userId
       );
