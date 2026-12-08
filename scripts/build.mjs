@@ -8,7 +8,9 @@ import dotenv from 'dotenv';
 import postcss from 'postcss';
 
 const rootDir = fileURLToPath(new URL('../', import.meta.url));
-const distDir = path.join(rootDir, 'dist');
+const distDir = process.env.VEXRA_DIST_DIR
+  ? path.resolve(rootDir, process.env.VEXRA_DIST_DIR)
+  : path.join(rootDir, 'dist');
 
 export async function buildFrontend({minify = process.env.NODE_ENV !== 'development'} = {}) {
   process.chdir(rootDir);
@@ -22,7 +24,8 @@ export async function buildFrontend({minify = process.env.NODE_ENV !== 'developm
     ].map((file) => path.join(rootDir, file)),
     quiet: true,
   });
-  const stageDir = await mkdtemp(path.join(rootDir, '.vexra-dist-build-'));
+  await mkdir(path.dirname(distDir), {recursive: true});
+  const stageDir = await mkdtemp(path.join(path.dirname(distDir), '.vexra-dist-build-'));
   const backupDir = `${stageDir}-previous`;
 
   try {

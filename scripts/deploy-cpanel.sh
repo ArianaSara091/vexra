@@ -116,6 +116,7 @@ sync_build_assets() {
 main() {
   local repo_dir="$HOME/repositories/vexra"
   local deploy_dir="$HOME/vexra-backend"
+  local build_dir
   local path
 
   set +u
@@ -128,8 +129,6 @@ main() {
     -u NPM_CONFIG_OMIT -u npm_config_omit \
     NODE_ENV=development npm ci --include=dev --production=false \
       --no-audit --no-fund --strict-allow-scripts
-  npm run build
-  npm run build:backend
 
   if [[ ! -f vexra-backend/package.json || ! -f vexra-backend/package-lock.json ]]; then
     printf 'Backend package manifest or lockfile is missing.\n' >&2
@@ -159,7 +158,21 @@ main() {
     npm install --omit=dev --no-audit --no-fund --strict-allow-scripts
   )
 
-  sync_build_assets "$repo_dir" "$deploy_dir"
+  build_dir="$(mktemp -d "$deploy_dir/tmp/vexra-build.XXXXXX")"
+  if ! VEXRA_DIST_DIR="$build_dir/dist" npm run build; then
+    rm -rf -- "$build_dir"
+    return 1
+  fi
+  if ! VEXRA_BACKEND_DIST_DIR="$build_dir/dist-backend" npm run build:backend; then
+    rm -rf -- "$build_dir"
+    return 1
+  fi
+  if ! sync_build_assets "$build_dir" "$deploy_dir"; then
+    rm -rf -- "$build_dir"
+    return 1
+  fi
+
+  rm -rf -- "$build_dir"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
