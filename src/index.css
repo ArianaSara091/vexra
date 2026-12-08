@@ -11,7 +11,8 @@
     background-color: #080808;
     color: #f8fafc;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    overflow-x: hidden;
+    overflow-x: clip;
+    overflow-y: auto;
   }
 
   h1, h2, h3, .font-display {
@@ -100,6 +101,7 @@ input[type='range'].vexra-slider::-moz-range-thumb {
 
   body {
     min-height: 100dvh;
+    overflow-y: auto;
     padding-bottom: env(safe-area-inset-bottom, 0px);
     overscroll-behavior-y: contain;
   }
@@ -177,4 +179,11 @@ input[type='range'].vexra-slider::-moz-range-thumb {
     padding: 0.75rem;
     border-radius: 1.25rem;
   }
+}
+
+
+/* Keep the document itself scrollable on desktop and mobile. */
+#root {
+  min-height: 100%;
+  overflow: visible;
 }
