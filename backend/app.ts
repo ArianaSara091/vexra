@@ -498,6 +498,29 @@ function normalizeReferrer(rawRef: unknown): string {
   }
 }
 
+function sanitizeProfileCss(input: unknown): string | null {
+  if (typeof input !== 'string' || input.length > 12000) return null;
+  const css = input.trim();
+  if (!css) return '';
+  if (/@|url\\s*\\(|expression\\s*\\(|javascript:|behavior\\s*:|-moz-binding|\\\\|<\\/?style/i.test(css)) return null;
+  const rules = css.match(/[^{}]+\\{[^{}]*\\}/g);
+  if (!rules || rules.join('').replace(/\\s/g, '') !== css.replace(/\\s/g, '')) return null;
+  const output: string[] = [];
+  for (const rule of rules) {
+    const parts = rule.match(/^([^{}]+)\\{([^{}]*)\\}$/);
+    if (!parts) return null;
+    const selectors = parts[1].split(',').map((s) => s.trim());
+    if (selectors.some((s) => !s || /(^|\\s)(html|body|:root)(\\b|$)|[<>]/i.test(s))) return null;
+    const declarations = parts[2].split(';').map((s) => s.trim()).filter(Boolean);
+    for (const declaration of declarations) {
+      const match = declaration.match(/^([a-z-]+)\\s*:\\s*([^;]+)$/i);
+      if (!match || /url\\s*\\(|expression\\s*\\(|javascript:|behavior\\s*:|-moz-binding/i.test(match[2])) return null;
+    }
+    output.push(selectors.map((s) => '.vexra-profile-root ' + s).join(', ') + ' { ' + declarations.join('; ') + ' }');
+  }
+  return output.join('\\n');
+}
+
 function serializeProfile(user: Pick<UserRow, 'username' | 'email_verified' | 'created_at'>, profile: ProfileRow) {
   return {
     username: user.username,
@@ -527,6 +550,7 @@ function serializeProfile(user: Pick<UserRow, 'username' | 'email_verified' | 'c
     cardBorderGlow: Boolean(profile.card_border_glow),
     layoutAlign: profile.layout_align,
     profileEffect: profile.profile_effect,
+    customCss: profile.custom_css || '',
     clickToEnter: Boolean(profile.click_to_enter),
     enterText: profile.enter_text,
     showViews: Boolean(profile.show_views),
@@ -5482,14 +5506,25 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     res.json({success:true,blocked:false});
   });
 
+  app.get('/api/dashboard/showcase', requireAuth, (req: AuthedRequest, res) => {
+    const rows = db.prepare('SELECT id,title,description,created_at AS createdAt,snapshot_json AS snapshot FROM profile_showcase WHERE user_id=? ORDER BY created_at DESC LIMIT 50').all(req.authUser!.id) as Array<{id:string;title:string;description:string;createdAt:string;snapshot:string}>;
+    res.json({ templates: rows.map((row) => {
+      let snapshot: Record<string, unknown> = {};
+      try { snapshot = JSON.parse(row.snapshot) as Record<string, unknown>; } catch { /* skip malformed snapshot data */ }
+      return { id: row.id, title: row.title, description: row.description, createdAt: row.createdAt, customCss: typeof snapshot.customCss === 'string' ? snapshot.customCss : '' };
+    }) });
+  });
+
   app.post('/api/dashboard/showcase', requireAuth, (req: AuthedRequest, res) => {
     const title=typeof req.body?.title==='string'?req.body.title.trim().slice(0,60):'';
     const description=typeof req.body?.description==='string'?req.body.description.trim().slice(0,240):'';
+    const customCss = sanitizeProfileCss(req.body?.customCss);
+    if (customCss === null) { res.status(400).json({error:'CSS is invalid or contains unsupported/external code.'}); return; }
     if(!title){res.status(400).json({error:'A template title is required.'});return;}
     const userId=req.authUser!.id;
     const profile=db.prepare('SELECT * FROM profiles WHERE user_id=?').get(userId) as ProfileRow|undefined;
     if(!profile){res.status(404).json({error:'Profile not found.'});return;}
-    const snapshot={backgroundType:profile.background_type,backgroundBlur:profile.background_blur,backgroundOpacity:profile.background_opacity,cursorPreset:profile.cursor_preset,fontFamily:profile.font_family,accentColor:profile.accent_color,cardOpacity:profile.card_opacity,cardBlur:profile.card_blur,cardRadius:profile.card_radius,cardBorderGlow:Boolean(profile.card_border_glow),layoutAlign:profile.layout_align,profileEffect:profile.profile_effect};
+    const snapshot={backgroundType:profile.background_type,backgroundBlur:profile.background_blur,backgroundOpacity:profile.background_opacity,cursorPreset:profile.cursor_preset,fontFamily:profile.font_family,accentColor:profile.accent_color,cardOpacity:profile.card_opacity,cardBlur:profile.card_blur,cardRadius:profile.card_radius,cardBorderGlow:Boolean(profile.card_border_glow),layoutAlign:profile.layout_align,profileEffect:profile.profile_effect,customCss};
     const id=crypto.randomUUID(),now=new Date().toISOString();
     db.prepare('INSERT INTO profile_showcase(id,user_id,title,description,snapshot_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').run(id,userId,title,description,JSON.stringify(snapshot),now,now);
     res.status(201).json({success:true,id});
@@ -5507,14 +5542,14 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     const cursor=typeof snapshot.cursorPreset==='string'&&cursors.has(snapshot.cursorPreset)?snapshot.cursorPreset:current.cursor_preset;
     const color=typeof snapshot.accentColor==='string'&&/^#[0-9a-fA-F]{6}$/.test(snapshot.accentColor)?snapshot.accentColor:current.accent_color;
     const number=(key:string,min:number,max:number,fallback:number)=>{const n=Number(snapshot[key]);return Number.isFinite(n)?Math.min(max,Math.max(min,Math.round(n))):fallback;};
-    db.prepare(`UPDATE profiles SET font_family=?,profile_effect=?,cursor_preset=?,accent_color=?,background_type=?,background_blur=?,background_opacity=?,card_opacity=?,card_blur=?,card_radius=?,card_border_glow=?,layout_align=?,updated_at=? WHERE user_id=?`).run(
+    db.prepare(`UPDATE profiles SET font_family=?,profile_effect=?,cursor_preset=?,accent_color=?,background_type=?,background_blur=?,background_opacity=?,card_opacity=?,card_blur=?,card_radius=?,card_border_glow=?,layout_align=?,custom_css=?,updated_at=? WHERE user_id=?`).run(
       font,effect,cursor,color,
       snapshot.backgroundType==='image'||snapshot.backgroundType==='video'||snapshot.backgroundType==='none'?snapshot.backgroundType:current.background_type,
       number('backgroundBlur',0,24,current.background_blur),number('backgroundOpacity',10,100,current.background_opacity),
       number('cardOpacity',20,100,current.card_opacity),number('cardBlur',0,32,current.card_blur),number('cardRadius',0,28,current.card_radius),
       typeof snapshot.cardBorderGlow==='boolean'?(snapshot.cardBorderGlow?1:0):current.card_border_glow,
       snapshot.layoutAlign==='left'||snapshot.layoutAlign==='center'?snapshot.layoutAlign:current.layout_align,
-      new Date().toISOString(),req.authUser!.id
+      sanitizeProfileCss(snapshot.customCss) || '',new Date().toISOString(),req.authUser!.id
     );
     res.json({success:true,message:'Template applied to your profile styling.'});
   });
