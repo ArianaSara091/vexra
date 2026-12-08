@@ -763,7 +763,7 @@ function resolveTrustedStripeUser(session: Stripe.Checkout.Session): UserRow | u
 function resolveTrustedStripeProduct(session: Stripe.Checkout.Session): StripePaidProduct | null {
   if (session.metadata?.product === 'tokens') {
     const packId = String(session.metadata?.tokenPackId || '');
-    return ['tokens-500','tokens-1500','tokens-3500','tokens-8000','tokens-20000'].includes(packId) ? 'tokens' : null;
+    return config.tokenPacks.some((pack) => pack.id === packId) ? 'tokens' : null;
   }
   return normalizePaidStripeProduct(session.metadata?.product) ||
     normalizePaidStripeProduct(session.metadata?.badgeId);
@@ -884,16 +884,11 @@ function fulfillConfirmedStripeSession(params: {
     } else if (product === 'image-host') {
       db.prepare('UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?').run(now, user.id);
     } else if (product === 'tokens') {
-      const packs: Record<string, { tokens: number; cents: number }> = {
-        'tokens-500': { tokens: 500, cents: 199 },
-        'tokens-1500': { tokens: 1500, cents: 499 },
-        'tokens-3500': { tokens: 3500, cents: 999 },
-        'tokens-8000': { tokens: 8000, cents: 1999 },
-        'tokens-20000': { tokens: 20000, cents: 3999 },
-      };
       const packId = String(session.metadata?.tokenPackId || '');
-      const pack = packs[packId];
-      if (!pack || currency !== 'eur' || amountTotal !== pack.cents || session.payment_status !== 'paid') {
+      const pack = config.tokenPacks.find((candidate) => candidate.id === packId);
+      if (!pack || !Number.isSafeInteger(pack.tokens) || pack.tokens <= 0 ||
+          !Number.isSafeInteger(pack.priceCents) || pack.priceCents <= 0 ||
+          currency !== 'eur' || amountTotal !== pack.priceCents || session.payment_status !== 'paid') {
         throw new Error('Token checkout amount, currency, or package does not match the server catalog.');
       }
       const wallet = db.prepare('SELECT balance FROM token_wallets WHERE user_id = ?').get(user.id) as { balance: number } | undefined;
@@ -2763,15 +2758,14 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     await handleCreateStripeCheckout(req, res, 'image-host');
   });
 
-  const TOKEN_PACKS = [
-    { id: 'tokens-500', tokens: 500, priceCents: 199, label: '500 Tokens' },
-    { id: 'tokens-1500', tokens: 1500, priceCents: 499, label: '1,500 Tokens' },
-    { id: 'tokens-3500', tokens: 3500, priceCents: 999, label: '3,500 Tokens' },
-    { id: 'tokens-8000', tokens: 8000, priceCents: 1999, label: '8,000 Tokens' },
-    { id: 'tokens-20000', tokens: 20000, priceCents: 3999, label: '20,000 Tokens' },
-  ] as const;
+  const TOKEN_PACKS = config.tokenPacks;
+  const tokenPacksConfigured = TOKEN_PACKS.every((pack) =>
+    Number.isSafeInteger(pack.tokens) && pack.tokens > 0 &&
+    Number.isSafeInteger(pack.priceCents) && pack.priceCents > 0
+  );
 
   app.get('/api/shop/tokens', requireAuth, (req: AuthedRequest, res) => {
+    if (!tokenPacksConfigured) { res.status(503).json({ error: 'Tokens packages are not configured on the server.' }); return; }
     const userId = req.authUser!.id;
     const now = new Date().toISOString();
     db.prepare('INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)').run(userId, now);
@@ -2783,6 +2777,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   });
 
   app.post('/api/shop/tokens/checkout', checkoutLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    if (!tokenPacksConfigured) { res.status(503).json({ error: 'Tokens packages are not configured on the server.' }); return; }
     const pack = TOKEN_PACKS.find(p => p.id === req.body?.packId);
     if (!pack) { res.status(400).json({ error: 'Select a valid Tokens package.' }); return; }
     if (!config.stripeSecretKey || !config.frontendUrl) {
