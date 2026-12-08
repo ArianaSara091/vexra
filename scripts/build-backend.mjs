@@ -16,6 +16,9 @@ await build({
   platform: 'node',
   format: 'cjs',
   outfile: path.join(outputDir, 'server.cjs'),
+  nodePaths: process.env.VEXRA_BUILD_TOOLS_DIR
+    ? [path.join(path.resolve(process.env.VEXRA_BUILD_TOOLS_DIR), 'node_modules')]
+    : undefined,
   external: [
     'express',
     'cors',
