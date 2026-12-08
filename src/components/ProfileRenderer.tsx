@@ -34,6 +34,8 @@ const WINTER_WONDERLAND_PROFILE_CSS = `.vexra-profile-root { background: radial-
 .vexra-profile-root h1 { text-shadow: 0 0 24px rgba(125,211,252,.38); }
 .vexra-profile-root a.rounded-full { border-color: rgba(190,231,255,.4) !important; background: rgba(128,198,232,.13) !important; }`;
 
+const CARD_LAYOUT_MARKER_PATTERN = /\/\* VEXRA_CARD_LAYOUT_(POSTER|SPLIT|CENTERED|ADDRESS) \*\//g;
+
 function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
   const m = Math.floor(seconds / 60);
@@ -131,10 +133,12 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
   const accent = /^#[0-9a-fA-F]{6}$/.test(profile.accentColor) ? profile.accentColor : '#168BFF';
   const cardBgAlpha = Math.max(0.2, Math.min(1, profile.cardOpacity / 100));
   const bgScrimAlpha = Math.max(0.1, Math.min(1, (100 - profile.backgroundOpacity) / 100 + 0.25));
-  const isCentered = profile.layoutAlign === 'center';
+  const cardLayoutMatch = (profile.customCss || '').match(/\/\* VEXRA_CARD_LAYOUT_(POSTER|SPLIT|CENTERED|ADDRESS) \*\//);
+  const cardLayout = (cardLayoutMatch?.[1]?.toLowerCase() || 'poster') as 'poster' | 'split' | 'centered' | 'address';
+  const isCentered = profile.layoutAlign === 'center' || cardLayout === 'centered';
   const showIntroWarning = !isPreview && Boolean(profile.customCss?.includes('/* VEXRA_INTRO_WARNING */'));
   const showWinterTheme = Boolean(profile.customCss?.includes('/* VEXRA_WINTER_WONDERLAND */'));
-  const safeCustomCss = (profile.customCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING) \*\//g, '').trim();
+  const safeCustomCss = (profile.customCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING|CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS)) \*\//g, '').trim();
 
   const initials = (profile.displayName || profile.username || 'V')
     .slice(0, 2)
@@ -273,7 +277,8 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
         style={{ minHeight: '100dvh' }}
       >
         <div
-          className={`w-full transition-all duration-300 ${
+          data-card-layout={cardLayout}
+          className={`vexra-profile-card w-full transition-all duration-300 ${
             mobileFrame ? 'max-w-[320px]' : 'max-w-[580px]'
           }`}
           style={{
@@ -293,12 +298,12 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
           <div className={`${mobileFrame ? 'p-4' : 'p-5 sm:p-6'} flex flex-col gap-3.5`}>
             {/* Header / Identity */}
             <div
-              className={`flex flex-row items-start gap-4 ${
+              className={`vexra-card-identity flex ${cardLayout === 'centered' ? 'flex-col items-center text-center' : 'flex-row items-start'} gap-4 ${
                 isCentered ? 'sm:justify-center text-center' : 'sm:justify-start text-left'
               }`}
             >
               <div
-                className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-full border-2 bg-[#12151C]"
+                className={`vexra-card-avatar relative shrink-0 overflow-hidden border-2 bg-[#12151C] ${cardLayout === 'split' ? 'h-36 w-28 sm:h-44 sm:w-40 rounded-2xl' : cardLayout === 'address' ? 'h-12 w-12 rounded-xl' : 'h-16 w-16 sm:h-20 sm:w-20 rounded-full'}`}
                 style={{
                   boxShadow: profile.cardBorderGlow ? `0 0 24px ${accent}30` : undefined,
                 }}
@@ -318,7 +323,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                 )}
               </div>
 
-              <div className="min-w-0 flex-1 space-y-2">
+              <div className={`vexra-card-details min-w-0 ${cardLayout === 'centered' ? 'w-full flex-none space-y-2' : 'flex-1 space-y-2'}`}>
               <div className="min-w-0 max-w-full">
                 <div
                   className={`flex items-center gap-1.5 ${
@@ -365,6 +370,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                   }`}
                 >
                   <span className="font-mono-tabular">@{profile.username}</span>
+                  {cardLayout === 'address' && <span className="font-mono-tabular text-[10px] text-white/55">vexra.wtf/{profile.username}</span>}
 
                 </div>
               </div>
