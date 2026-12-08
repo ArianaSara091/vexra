@@ -134,11 +134,12 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full overflow-hidden bg-[#080808] text-[#F8FAFC] ${
+      className={`vexra-profile-root relative w-full overflow-hidden bg-[#080808] text-[#F8FAFC] ${
         isPreview ? 'min-h-[640px] h-full' : 'min-h-screen'
       } ${profile.cursorPreset !== 'default' ? 'cursor-none' : ''}`}
       style={{ fontFamily: `'${profile.fontFamily || 'Outfit'}', 'Plus Jakarta Sans', sans-serif` }}
     >
+      {profile.customCss && <style>{profile.customCss}</style>}
       {/* Background Layer */}
       {profile.backgroundType !== 'none' && safeBgUrl && !bgFailed && (
         <div
