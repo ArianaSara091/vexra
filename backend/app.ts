@@ -5620,7 +5620,8 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     const row = db.prepare(
       "SELECT id, status, created_at, updated_at FROM custom_domain_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 1"
     ).get(req.authUser!.id) as { id: string; status: 'pending' | 'approved' | 'rejected'; created_at: string; updated_at: string } | undefined;
-    res.json({ request: row ? { id: row.id, status: row.status, createdAt: row.created_at, updatedAt: row.updated_at } : null, canCreate: row?.status === 'approved' });
+    const assignment = db.prepare("SELECT custom_url FROM custom_domain_assignments WHERE user_id = ?").get(req.authUser!.id) as { custom_url: string } | undefined;
+    res.json({ request: row ? { id: row.id, status: row.status, createdAt: row.created_at, updatedAt: row.updated_at } : null, canCreate: row?.status === 'approved', assignedUrl: assignment?.custom_url || null });
   });
 
   app.post('/api/dashboard/custom-domain/request', requireAuth, (req: AuthedRequest, res) => {
@@ -5641,11 +5642,12 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   app.get('/api/admin/custom-domain-requests', requireAdmin, (_req, res) => {
     const rows = db.prepare(
       `SELECT r.id, r.user_id, r.status, r.created_at, r.updated_at, r.reviewed_at,
-              u.username, u.email
+              u.username, a.custom_url
        FROM custom_domain_requests r JOIN users u ON u.id = r.user_id
+       LEFT JOIN custom_domain_assignments a ON a.user_id = u.id
        ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC LIMIT 100`
-    ).all() as Array<{ id:string; user_id:string; status:string; created_at:string; updated_at:string; reviewed_at:string|null; username:string; email:string }>;
-    res.json({ requests: rows.map(r => ({ id:r.id, userId:r.user_id, username:r.username, email:r.email, status:r.status, createdAt:r.created_at, updatedAt:r.updated_at, reviewedAt:r.reviewed_at })) });
+    ).all() as Array<{ id:string; user_id:string; status:string; created_at:string; updated_at:string; reviewed_at:string|null; username:string; custom_url:string|null }>;
+    res.json({ requests: rows.map(r => ({ id:r.id, userId:r.user_id, username:r.username, assignedUrl:r.custom_url, status:r.status, createdAt:r.created_at, updatedAt:r.updated_at, reviewedAt:r.reviewed_at })) });
   });
 
   app.post('/api/admin/custom-domain-requests/:id/:decision', requireAdmin, (req: AuthedRequest, res) => {
@@ -5660,6 +5662,41 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     const request = db.prepare("SELECT user_id FROM custom_domain_requests WHERE id = ?").get(req.params.id) as { user_id:string };
     recordAuditLog({ action: status === 'approved' ? 'custom_domain_request_approved' : 'custom_domain_request_rejected', actor: { id:req.authUser!.id, username:req.authUser!.username, role:req.authUser!.role }, targetUserId:request.user_id, reason:'Custom domain request reviewed' });
     res.json({ success: true, status });
+  });
+
+  app.post('/api/admin/custom-domains/assign', requireAdmin, (req: AuthedRequest, res) => {
+    const username = String(req.body?.username || '').trim().toLowerCase();
+    const rawUrl = String(req.body?.customUrl || '').trim();
+    const check = validateUsername(username);
+    if (!check.valid) { res.status(400).json({ error: 'Enter a valid username.' }); return; }
+    let parsed: URL;
+    try { parsed = new URL(rawUrl); } catch { res.status(400).json({ error: 'Enter a valid HTTPS URL.' }); return; }
+    if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) {
+      res.status(400).json({ error: 'Use an HTTPS URL without login details, query parameters or fragments.' }); return;
+    }
+    const normalizedUrl = parsed.toString().replace(/\/$/, '');
+    const target = db.prepare("SELECT id FROM users WHERE username = ?").get(check.normalized) as { id:string } | undefined;
+    if (!target) { res.status(404).json({ error: 'VEXRA user not found.' }); return; }
+    const now = new Date().toISOString();
+    try {
+      db.prepare(`INSERT INTO custom_domain_assignments (id, user_id, custom_url, assigned_by, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET custom_url = excluded.custom_url, assigned_by = excluded.assigned_by, updated_at = excluded.updated_at`)
+        .run(crypto.randomUUID(), target.id, normalizedUrl, req.authUser!.id, now, now);
+    } catch (error) {
+      res.status(409).json({ error: 'This URL is already assigned to another VEXRA profile.' }); return;
+    }
+    recordAuditLog({ action:'custom_domain_assigned', actor:{ id:req.authUser!.id, username:req.authUser!.username, role:req.authUser!.role }, targetUserId:target.id, reason:'Custom URL assigned: '+normalizedUrl });
+    res.json({ success:true, username:check.normalized, assignedUrl:normalizedUrl });
+  });
+
+  app.delete('/api/admin/custom-domains/assign/:username', requireAdmin, (req: AuthedRequest, res) => {
+    const check = validateUsername(req.params.username);
+    if (!check.valid) { res.status(400).json({ error:'Invalid username.' }); return; }
+    const target = db.prepare("SELECT id FROM users WHERE username = ?").get(check.normalized) as { id:string } | undefined;
+    if (!target) { res.status(404).json({ error:'VEXRA user not found.' }); return; }
+    db.prepare("DELETE FROM custom_domain_assignments WHERE user_id = ?").run(target.id);
+    res.json({ success:true });
   });
 
   // Public: Record real view
