@@ -27,8 +27,20 @@ export function TemplatesPanel({ onApply }: Props) {
   const [submitOpen, setSubmitOpen] = useState(false);
   const [submitTitle, setSubmitTitle] = useState('');
   const [submitDescription, setSubmitDescription] = useState('');
+  const [submitCss, setSubmitCss] = useState('');
+  const [myTemplates, setMyTemplates] = useState<Array<{id:string;title:string;description:string;createdAt:string;customCss:string}>>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(false);
   const [submitBusy, setSubmitBusy] = useState(false);
   const [submitFeedback, setSubmitFeedback] = useState('');
+
+  const loadMyTemplates = async () => {
+    setTemplatesLoading(true);
+    try { const result = await api.getShowcaseTemplates(); setMyTemplates(result.templates || []); }
+    catch (error) { setSubmitFeedback(error instanceof Error ? error.message : 'Could not load your templates.'); }
+    finally { setTemplatesLoading(false); }
+  };
+
+  React.useEffect(() => { void loadMyTemplates(); }, []);
 
   const visible = useMemo(() => TEMPLATES.filter((template) => {
     const matchesFilter = filter === 'All' || filter === 'Trending' || template.category === filter;
@@ -79,9 +91,10 @@ export function TemplatesPanel({ onApply }: Props) {
       {submitOpen && <form onSubmit={async (e) => {
         e.preventDefault(); setSubmitBusy(true); setSubmitFeedback('');
         try {
-          await api.publishShowcaseTemplate(submitTitle, submitDescription);
-          setSubmitTitle(''); setSubmitDescription('');
-          setSubmitFeedback('Template published to the community Showcase.');
+          await api.publishShowcaseTemplate(submitTitle, submitDescription, submitCss);
+          setSubmitTitle(''); setSubmitDescription(''); setSubmitCss('');
+          await loadMyTemplates();
+          setSubmitFeedback('Template saved. It is now listed in My Templates.');
         } catch (error) {
           setSubmitFeedback(error instanceof Error ? error.message : 'Could not publish template.');
         } finally { setSubmitBusy(false); }
@@ -92,10 +105,18 @@ export function TemplatesPanel({ onApply }: Props) {
         <label className="block text-xs text-[#A7AFBE]">Description
           <textarea maxLength={240} value={submitDescription} onChange={e => setSubmitDescription(e.target.value)} placeholder="Describe your template..." rows={3} className="mt-1 w-full resize-y rounded-lg border border-white/10 bg-[#080A0F] px-3 py-2.5 text-sm text-white outline-none focus:border-[#8B45A5]" />
         </label>
-        <p className="text-[11px] leading-5 text-amber-300">Save your profile with “Save &amp; Publish” first. The Showcase template is created from your currently saved profile style.</p>
+        <label className="block text-xs text-[#A7AFBE]">Custom CSS
+          <textarea value={submitCss} onChange={e => setSubmitCss(e.target.value)} maxLength={12000} rows={8} spellCheck={false} placeholder={'.profile-card {\n  border-radius: 24px;\n  box-shadow: 0 0 30px #8b45a5;\n}'} className="mt-1 w-full resize-y rounded-lg border border-white/10 bg-[#080A0F] px-3 py-2.5 font-mono text-xs text-white outline-none focus:border-[#8B45A5]" />
+        </label>
+        <p className="text-[11px] leading-5 text-[#929BAD]">CSS is scoped to the profile. External imports, URLs and scripts are not allowed.</p>
         <button disabled={submitBusy || !submitTitle.trim()} className="rounded-full bg-[#8B45A5] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40">{submitBusy ? 'Publishing…' : 'Publish to Showcase'}</button>
         {submitFeedback && <p role="status" className="text-xs text-[#B9C1CF]">{submitFeedback}</p>}
       </form>}
+
+      <section className="space-y-3">
+        <div className="flex items-center justify-between"><div><h3 className="text-sm font-semibold text-white">My Templates</h3><p className="text-xs text-[#929BAD]">Your saved community templates.</p></div><button type="button" onClick={() => void loadMyTemplates()} className="text-xs text-[#C9A3FF]">Refresh</button></div>
+        {templatesLoading ? <p className="text-xs text-[#929BAD]">Loading templates…</p> : myTemplates.length === 0 ? <p className="rounded-xl border border-white/10 bg-[#0F1116] p-4 text-xs text-[#929BAD]">You have not saved any templates yet.</p> : <div className="grid gap-3 md:grid-cols-2">{myTemplates.map(item => <article key={item.id} className="rounded-xl border border-white/10 bg-[#0F1116] p-4"><h4 className="text-sm font-semibold text-white">{item.title}</h4><p className="mt-1 text-xs text-[#929BAD]">{item.description || 'No description'}</p><p className="mt-2 text-[10px] text-[#778195]">{item.customCss ? 'Custom CSS included' : 'Profile settings snapshot'}</p><div className="mt-3 flex gap-2"><button type="button" onClick={async()=>{try{await api.useShowcaseTemplate(item.id);setApplied(item.id);setSubmitFeedback('Template applied. Save & Publish to keep the changes.');}catch(e){setSubmitFeedback(e instanceof Error?e.message:'Could not apply template.');}}} className="rounded-full bg-[#48234F] px-3 py-2 text-xs text-white">Use Template</button><button type="button" onClick={async()=>{try{await api.deleteShowcaseTemplate(item.id);await loadMyTemplates();}catch(e){setSubmitFeedback(e instanceof Error?e.message:'Could not delete template.');}}} className="rounded-full border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button></div></article>)}</div>}
+      </section>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
         {FILTERS.map((item) => <button key={item} type="button" onClick={() => setFilter(item)} className={`shrink-0 rounded-full border px-4 py-2 text-xs transition-colors ${filter === item ? 'border-[#8B45A5] bg-[#48234F] text-white' : 'border-white/10 bg-white/[0.03] text-[#A7AFBE] hover:bg-white/[0.07]'}`}>{item}</button>)}
