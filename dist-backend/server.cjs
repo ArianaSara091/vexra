@@ -49416,7 +49416,6 @@ function normalizePaidStripeProduct(raw) {
   const val = raw.trim().toLowerCase();
   if (val === "premium") return "premium";
   if (val === "image-host") return "image-host";
-  if (val === "tokens") return "tokens";
   return null;
 }
 function resolveTrustedStripeUser(session) {
@@ -49425,12 +49424,11 @@ function resolveTrustedStripeUser(session) {
   return db.prepare("SELECT * FROM users WHERE id = ?").get(metaUserId);
 }
 function resolveTrustedStripeProduct(session) {
-  const product = normalizePaidStripeProduct(session.metadata?.product) || normalizePaidStripeProduct(session.metadata?.badgeId);
-  if (product === "tokens") {
+  if (session.metadata?.product === "tokens") {
     const packId = String(session.metadata?.tokenPackId || "");
     return ["tokens-500", "tokens-1500", "tokens-3500", "tokens-8000", "tokens-20000"].includes(packId) ? "tokens" : null;
   }
-  return product;
+  return normalizePaidStripeProduct(session.metadata?.product) || normalizePaidStripeProduct(session.metadata?.badgeId);
 }
 function getStripePaymentIntentId(session) {
   if (typeof session.payment_intent === "string") return session.payment_intent;
