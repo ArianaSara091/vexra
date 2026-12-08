@@ -464,6 +464,43 @@ const SCHEMA_SQL = `
     created_at TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS token_wallets (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS token_transactions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    amount INTEGER NOT NULL,
+    balance_after INTEGER NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('purchase', 'clan_create', 'admin_adjustment', 'refund')),
+    reference_id TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_token_transactions_user ON token_transactions(user_id, created_at DESC);
+  CREATE TABLE IF NOT EXISTS clans (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    tag TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    description TEXT NOT NULL DEFAULT '',
+    icon_url TEXT NOT NULL DEFAULT '',
+    banner_url TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT '#7DD3FC',
+    owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS clan_members (
+    clan_id TEXT NOT NULL REFERENCES clans(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner', 'co_leader', 'officer', 'member')),
+    joined_at TEXT NOT NULL,
+    PRIMARY KEY (clan_id, user_id),
+    UNIQUE(user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_clan_members_user ON clan_members(user_id);
+
   CREATE TABLE IF NOT EXISTS site_contents (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL CHECK (kind IN ('announcement', 'banner', 'notification')),
