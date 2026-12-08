@@ -48116,6 +48116,18 @@ function initDatabase() {
           CURRENT_TIMESTAMP
         );
     `);
+    rawDb.exec(`
+      INSERT OR IGNORE INTO badges
+        (id, name, description, requirement, action_label, action_url, award_rule, award_text, svg_icon, category, color, sort_order, created_at, updated_at)
+      VALUES
+        ('snow', 'Snow',
+         'A seasonal winter badge for members who joined VEXRA between December 14 and December 28, 2026.',
+         'Create a VEXRA account between December 14 and December 28, 2026 (inclusive).',
+         '', '', 'manual',
+         'Automatically awarded to accounts created during the winter event.',
+         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#7DD3FC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4 7l16 10M4 17 20 7M8.5 3.8 12 6l3.5-2.2M8.5 20.2 12 18l3.5 2.2M3.8 8.5 6 12l-2.2 3.5M20.2 8.5 18 12l2.2 3.5"/></svg>',
+         'event', '#7DD3FC', 8, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+    `);
     const ensureColumns = (table, cols) => {
       const info = rawDb.exec(`PRAGMA table_info(${table});`);
       const existing = new Set(
@@ -49837,6 +49849,13 @@ function createBackendApp(options) {
           `INSERT INTO sessions (id, user_id, token_hash, user_agent, expires_at, created_at)
            VALUES (?, ?, ?, ?, ?, ?)`
         ).run(sessionId, userId, sessionTokenHash, String(req.get("user-agent") || "").slice(0, 200), sessionExpires, now);
+        const registrationDate = now.slice(0, 10);
+        if (registrationDate >= "2026-12-14" && registrationDate <= "2026-12-28") {
+          db.prepare(
+            `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at)
+             VALUES (?, ?, 'snow', 'system', ?)`
+          ).run(import_crypto4.default.randomUUID(), userId, now);
+        }
       });
       createAccountTx();
       const mailResult = await sendVerificationCodeEmail(emailCheck.normalized, userCheck.normalized, verificationCode);
