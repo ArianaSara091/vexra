@@ -2,12 +2,26 @@ import React from 'react';
 
 const WINTER_THEME_MARKER = '/* VEXRA_WINTER_WONDERLAND */';
 const INTRO_WARNING_MARKER = '/* VEXRA_INTRO_WARNING */';
+const CARD_LAYOUT_MARKERS = {
+  poster: '/* VEXRA_CARD_LAYOUT_POSTER */',
+  split: '/* VEXRA_CARD_LAYOUT_SPLIT */',
+  centered: '/* VEXRA_CARD_LAYOUT_CENTERED */',
+  address: '/* VEXRA_CARD_LAYOUT_ADDRESS */',
+} as const;
+type CardLayout = keyof typeof CARD_LAYOUT_MARKERS;
+function selectedCardLayout(css: string | undefined): CardLayout {
+  return (Object.keys(CARD_LAYOUT_MARKERS) as CardLayout[]).find((key) => css?.includes(CARD_LAYOUT_MARKERS[key])) || 'poster';
+}
 
-function updateAppearanceMarkers(currentCss: string | undefined, changes: { winter?: boolean; intro?: boolean }) {
-  const markers = new Set((currentCss || '').match(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING) \*\//g) || []);
+function updateAppearanceMarkers(currentCss: string | undefined, changes: { winter?: boolean; intro?: boolean; cardLayout?: CardLayout }) {
+  const markers = new Set((currentCss || '').match(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING|CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS)) \*\//g) || []);
   if (changes.winter !== undefined) changes.winter ? markers.add(WINTER_THEME_MARKER) : markers.delete(WINTER_THEME_MARKER);
   if (changes.intro !== undefined) changes.intro ? markers.add(INTRO_WARNING_MARKER) : markers.delete(INTRO_WARNING_MARKER);
-  const otherCss = (currentCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING) \*\//g, '').trim();
+  if (changes.cardLayout !== undefined) {
+    Object.values(CARD_LAYOUT_MARKERS).forEach((marker) => markers.delete(marker));
+    markers.add(CARD_LAYOUT_MARKERS[changes.cardLayout]);
+  }
+  const otherCss = (currentCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING|CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS)) \*\//g, '').trim();
   return [...markers, otherCss].filter(Boolean).join('\n');
 }
 import { ACCENT_SWATCHES, PROFILE_EFFECTS, ProfileConfig } from '../../types/vexra';
@@ -37,6 +51,34 @@ export function AppearancePanel({ profile, onChange }: Props) {
             <div className="text-sm font-medium text-white">Winter Wonderland</div>
             <div className="mt-1 text-xs text-[#9EA6B5]">Icy glass card, snowy night backdrop and frosted buttons.</div>
           </button>
+        </div>
+      </div>
+
+
+      {/* Profile card layouts */}
+      <div className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold text-white">Card Layout</h2>
+          <p className="mt-1 text-xs text-[#9EA6B5]">Choose how your profile card is arranged for visitors.</p>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {([
+            ['poster', 'Poster', 'Classic profile card with avatar and details side by side.'],
+            ['split', 'Split', 'Large profile image beside your profile information.'],
+            ['centered', 'Centered', 'Avatar, name and details centered in the card.'],
+            ['address', 'Address', 'Minimal profile with your profile address emphasized.'],
+          ] as const).map(([layout, title, description]) => {
+            const active = selectedCardLayout(profile.customCss) === layout;
+            return (
+              <button key={layout} type="button" onClick={() => onChange({ customCss: updateAppearanceMarkers(profile.customCss, { cardLayout: layout }) })} aria-pressed={active} className={'rounded-xl border p-3 text-left transition ' + (active ? 'border-[#8bdcff] bg-[#8bdcff]/10' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
+                <div className={'mb-3 flex h-16 items-center gap-2 rounded-lg border border-white/10 bg-gradient-to-br from-[#252a33] to-[#090b10] p-2 ' + (layout === 'centered' ? 'flex-col justify-center' : '')}>
+                  {layout === 'split' ? <><div className="h-full w-1/3 rounded bg-slate-400/50" /><div className="flex-1 space-y-2"><div className="h-2 w-3/4 rounded bg-white/70" /><div className="h-1.5 w-full rounded bg-white/20" /><div className="h-1.5 w-2/3 rounded bg-white/20" /></div></> : layout === 'address' ? <div className="w-full space-y-2"><div className="h-2 w-2/3 rounded bg-white/70" /><div className="h-1.5 w-full rounded bg-sky-300/50" /></div> : <><div className="h-8 w-8 shrink-0 rounded-full bg-slate-300/60" /><div className="space-y-2"><div className="h-2 w-16 rounded bg-white/70" /><div className="h-1.5 w-24 rounded bg-white/20" /></div></>}
+                </div>
+                <div className="text-sm font-medium text-white">{title}</div>
+                <div className="mt-1 text-xs text-[#9EA6B5]">{description}</div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
