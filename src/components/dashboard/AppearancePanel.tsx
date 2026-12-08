@@ -1,6 +1,15 @@
 import React from 'react';
 
-const WINTER_WONDERLAND_CSS = "/* VEXRA Winter Wonderland profile theme */\n.vexra-profile-root {\n  background: radial-gradient(ellipse at 18% 12%, rgba(114,204,244,.24), transparent 38%), radial-gradient(ellipse at 82% 78%, rgba(181,226,255,.16), transparent 42%), linear-gradient(145deg,#071522 0%,#102d43 48%,#07121e 100%) !important;\n}\n.vexra-profile-root::after {\n  content:\"\"; position:absolute; inset:0; z-index:15; pointer-events:none; opacity:.46;\n  background-image: radial-gradient(2px 2px at 12% 18%,rgba(255,255,255,.95) 50%,transparent 100%), radial-gradient(3px 3px at 34% 72%,rgba(211,241,255,.85) 50%,transparent 100%), radial-gradient(2px 2px at 68% 28%,rgba(255,255,255,.9) 50%,transparent 100%), radial-gradient(2px 2px at 88% 62%,rgba(211,241,255,.8) 50%,transparent 100%), radial-gradient(1.5px 1.5px at 52% 46%,rgba(255,255,255,.8) 50%,transparent 100%);\n  background-size:260px 260px;\n}\n.vexra-profile-root .relative.z-20 > div > div {\n  border-color:rgba(180,229,255,.38) !important;\n  background:linear-gradient(145deg,rgba(12,35,52,.88),rgba(7,23,36,.90)) !important;\n  box-shadow:0 24px 70px rgba(0,0,0,.48),0 0 38px rgba(104,194,238,.16),inset 0 1px 0 rgba(255,255,255,.12) !important;\n}\n.vexra-profile-root h1 { text-shadow:0 0 24px rgba(125,211,252,.38); }\n.vexra-profile-root a.group.flex.min-h-\\\\[52px\\\\] {\n  border-color:rgba(173,224,255,.34) !important;\n  background:linear-gradient(135deg,rgba(140,207,240,.20),rgba(19,57,79,.58)) !important;\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 8px 24px rgba(0,0,0,.18); backdrop-filter:blur(14px);\n}\n.vexra-profile-root a.rounded-full { border-color:rgba(190,231,255,.4) !important; background:rgba(128,198,232,.13) !important; }\n@media (prefers-reduced-motion:no-preference) {\n .vexra-profile-root::after { animation:vexra-winter-drift 24s linear infinite; }\n @keyframes vexra-winter-drift { from { background-position:0 0; } to { background-position:0 260px; } }\n}";
+const WINTER_THEME_MARKER = '/* VEXRA_WINTER_WONDERLAND */';
+const INTRO_WARNING_MARKER = '/* VEXRA_INTRO_WARNING */';
+
+function updateAppearanceMarkers(currentCss: string | undefined, changes: { winter?: boolean; intro?: boolean }) {
+  const markers = new Set((currentCss || '').match(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING) \*\//g) || []);
+  if (changes.winter !== undefined) changes.winter ? markers.add(WINTER_THEME_MARKER) : markers.delete(WINTER_THEME_MARKER);
+  if (changes.intro !== undefined) changes.intro ? markers.add(INTRO_WARNING_MARKER) : markers.delete(INTRO_WARNING_MARKER);
+  const otherCss = (currentCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING) \*\//g, '').trim();
+  return [...markers, otherCss].filter(Boolean).join('\\n');
+}
 import { ACCENT_SWATCHES, PROFILE_EFFECTS, ProfileConfig } from '../../types/vexra';
 
 interface Props {
@@ -18,12 +27,12 @@ export function AppearancePanel({ profile, onChange }: Props) {
           <p className="mt-1 text-xs text-[#9EA6B5]">Choose a complete visual style for your public profile. This is separate from particle effects and the site's global colors.</p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <button type="button" onClick={() => onChange({ customCss: '' })} aria-pressed={!profile.customCss} className={'rounded-xl border p-4 text-left transition ' + (!profile.customCss ? 'border-[#8bdcff] bg-[#8bdcff]/10' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
+          <button type="button" onClick={() => onChange({ customCss: updateAppearanceMarkers(profile.customCss, { winter: false }) })} aria-pressed={!profile.customCss?.includes(WINTER_THEME_MARKER)} className={'rounded-xl border p-4 text-left transition ' + (!profile.customCss?.includes(WINTER_THEME_MARKER) ? 'border-[#8bdcff] bg-[#8bdcff]/10' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
             <div className="mb-3 h-12 rounded-lg border border-white/10 bg-gradient-to-br from-[#171b22] to-[#08090d]" />
             <div className="text-sm font-medium text-white">Original</div>
             <div className="mt-1 text-xs text-[#9EA6B5]">Keep your current profile styling.</div>
           </button>
-          <button type="button" onClick={() => onChange({ customCss: WINTER_WONDERLAND_CSS })} aria-pressed={profile.customCss === WINTER_WONDERLAND_CSS} className={'rounded-xl border p-4 text-left transition ' + (profile.customCss === WINTER_WONDERLAND_CSS ? 'border-[#8bdcff] bg-[#8bdcff]/10' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
+          <button type="button" onClick={() => onChange({ customCss: updateAppearanceMarkers(profile.customCss, { winter: true }) })} aria-pressed={Boolean(profile.customCss?.includes(WINTER_THEME_MARKER))} className={'rounded-xl border p-4 text-left transition ' + (profile.customCss?.includes(WINTER_THEME_MARKER) ? 'border-[#8bdcff] bg-[#8bdcff]/10' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
             <div className="mb-3 h-12 rounded-lg border border-sky-200/30 bg-[radial-gradient(ellipse_at_20%_20%,#8bdcff55,transparent_45%),linear-gradient(135deg,#071522,#17415b)]" />
             <div className="text-sm font-medium text-white">Winter Wonderland</div>
             <div className="mt-1 text-xs text-[#9EA6B5]">Icy glass card, snowy night backdrop and frosted buttons.</div>
@@ -40,13 +49,9 @@ export function AppearancePanel({ profile, onChange }: Props) {
           </div>
           <input
             type="checkbox"
-            checked={Boolean(profile.customCss?.includes('/* VEXRA_INTRO_WARNING */'))}
+            checked={Boolean(profile.customCss?.includes(INTRO_WARNING_MARKER))}
             onChange={(e) => {
-              const current = profile.customCss || '';
-              const next = e.target.checked
-                ? (current.includes('/* VEXRA_INTRO_WARNING */') ? current : [current.trim(), '/* VEXRA_INTRO_WARNING */'].filter(Boolean).join('\\n'))
-                : current.replace('/* VEXRA_INTRO_WARNING */', '').trim();
-              onChange({ customCss: next });
+              onChange({ customCss: updateAppearanceMarkers(profile.customCss, { intro: e.target.checked }) });
             }}
             className="h-4 w-4 accent-[#168BFF]"
           />
