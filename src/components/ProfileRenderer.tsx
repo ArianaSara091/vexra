@@ -34,8 +34,6 @@ const WINTER_WONDERLAND_PROFILE_CSS = `.vexra-profile-root { background: radial-
 .vexra-profile-root h1 { text-shadow: 0 0 24px rgba(125,211,252,.38); }
 .vexra-profile-root a.rounded-full { border-color: rgba(190,231,255,.4) !important; background: rgba(128,198,232,.13) !important; }`;
 
-const CARD_LAYOUT_MARKER_PATTERN = /\/\* VEXRA_CARD_LAYOUT_(POSTER|SPLIT|CENTERED|ADDRESS) \*\//g;
-
 function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
   const m = Math.floor(seconds / 60);
