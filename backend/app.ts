@@ -500,7 +500,14 @@ function normalizeReferrer(rawRef: unknown): string {
 
 function sanitizeProfileCss(input: unknown): string | null {
   if (typeof input !== 'string' || input.length > 12000) return null;
-  const markers = ['/* VEXRA_WINTER_WONDERLAND */', '/* VEXRA_INTRO_WARNING */'];
+  const markers = [
+    '/* VEXRA_WINTER_WONDERLAND */',
+    '/* VEXRA_INTRO_WARNING */',
+    '/* VEXRA_CARD_LAYOUT_POSTER */',
+    '/* VEXRA_CARD_LAYOUT_SPLIT */',
+    '/* VEXRA_CARD_LAYOUT_CENTERED */',
+    '/* VEXRA_CARD_LAYOUT_ADDRESS */',
+  ];
   let css = input.trim();
   const enabledMarkers = markers.filter((marker) => css.includes(marker));
   for (const marker of markers) css = css.replaceAll(marker, '');
