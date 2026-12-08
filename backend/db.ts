@@ -416,6 +416,17 @@ const SCHEMA_SQL = `
     FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS custom_domain_requests (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    reviewed_by TEXT NOT NULL DEFAULT '',
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_custom_domain_requests_status ON custom_domain_requests(status, created_at DESC);
+
   CREATE TABLE IF NOT EXISTS stripe_webhook_events (
     event_id TEXT PRIMARY KEY,
     event_type TEXT NOT NULL,
