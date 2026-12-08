@@ -124,7 +124,10 @@ main() {
   cd "$repo_dir"
 
   node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 12)) { console.error("Vite 8 requires Node.js >=22.12.0"); process.exit(1); }'
-  npm ci --include=dev --production=false --no-audit --no-fund --strict-allow-scripts
+  env -u NPM_CONFIG_PRODUCTION -u npm_config_production \
+    -u NPM_CONFIG_OMIT -u npm_config_omit \
+    NODE_ENV=development npm ci --include=dev --production=false \
+      --no-audit --no-fund --strict-allow-scripts
   if [[ ! -x node_modules/.bin/vite ]]; then
     printf 'Vite was not installed; refusing to build without frontend dev dependencies.\n' >&2
     return 1
