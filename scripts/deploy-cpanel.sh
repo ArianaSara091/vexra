@@ -127,16 +127,29 @@ main() {
   env -u NPM_CONFIG_PRODUCTION -u npm_config_production \
     -u NPM_CONFIG_OMIT -u npm_config_omit \
     NPM_CONFIG_BIN_LINKS=true npm_config_bin_links=true \
+    NPM_CONFIG_OMIT= npm_config_omit= \
     NODE_ENV=development npm ci --include=dev --production=false --bin-links=true \
       --no-audit --no-fund --strict-allow-scripts
   if [[ ! -f node_modules/vite/bin/vite.js ]]; then
-    printf 'Vite was missing after npm ci; installing frontend build dependencies explicitly.\n' >&2
+    printf 'Vite was missing after npm ci; installing isolated frontend build dependencies.\n' >&2
+    rm -rf -- "$repo_dir/.vexra-build-tools"
+    mkdir -p -- "$repo_dir/.vexra-build-tools" "$repo_dir/node_modules"
     env -u NPM_CONFIG_PRODUCTION -u npm_config_production \
       -u NPM_CONFIG_OMIT -u npm_config_omit \
       NPM_CONFIG_BIN_LINKS=true npm_config_bin_links=true \
-      NODE_ENV=development npm install --include=dev --production=false --bin-links=true \
-        --no-save --package-lock=false --no-audit --no-fund \
-        --strict-allow-scripts vite @vitejs/plugin-react
+      NPM_CONFIG_OMIT= npm_config_omit= \
+      NODE_ENV=development npm install --prefix "$repo_dir/.vexra-build-tools" \
+        --include=dev --production=false --bin-links=true --package-lock=false \
+        --no-audit --no-fund \
+        vite@8.4.0 @vitejs/plugin-react@6.3.0 esbuild@0.28.0
+    rm -rf -- "$repo_dir/node_modules/vite" \
+      "$repo_dir/node_modules/@vitejs/plugin-react" \
+      "$repo_dir/node_modules/esbuild"
+    ln -s -- "../.vexra-build-tools/node_modules/vite" "$repo_dir/node_modules/vite"
+    mkdir -p -- "$repo_dir/node_modules/@vitejs"
+    ln -s -- "../../.vexra-build-tools/node_modules/@vitejs/plugin-react" \
+      "$repo_dir/node_modules/@vitejs/plugin-react"
+    ln -s -- "../.vexra-build-tools/node_modules/esbuild" "$repo_dir/node_modules/esbuild"
   fi
   if [[ ! -f node_modules/vite/bin/vite.js ]]; then
     printf 'Vite is still unavailable after installing frontend build dependencies.\n' >&2
