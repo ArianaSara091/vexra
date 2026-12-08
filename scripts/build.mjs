@@ -2,10 +2,15 @@ import {cp, mkdtemp, mkdir, readFile, rename, rm, stat, writeFile} from 'node:fs
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {build as bundle} from 'esbuild';
-import tailwindcss from '@tailwindcss/postcss';
-import dotenv from 'dotenv';
-import postcss from 'postcss';
+import {loadBuildDependency} from './load-build-dependency.mjs';
+
+const [{build: bundle}, {default: tailwindcss}, {default: dotenv}, {default: postcss}] =
+  await Promise.all([
+    loadBuildDependency('esbuild'),
+    loadBuildDependency('@tailwindcss/postcss'),
+    loadBuildDependency('dotenv'),
+    loadBuildDependency('postcss'),
+  ]);
 
 const rootDir = fileURLToPath(new URL('../', import.meta.url));
 const distDir = process.env.VEXRA_DIST_DIR

@@ -1,6 +1,8 @@
-import {build} from 'esbuild';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {loadBuildDependency} from './load-build-dependency.mjs';
+
+const {build} = await loadBuildDependency('esbuild');
 
 const rootDir = fileURLToPath(new URL('../', import.meta.url));
 process.chdir(rootDir);

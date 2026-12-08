@@ -118,7 +118,7 @@ main() {
   local deploy_dir="$HOME/vexra-backend"
   local nodevenv_dir="$HOME/nodevenv/vexra-backend/22"
   local nodevenv_real node_modules_target
-  local build_dir
+  local build_dir build_tools_dir
   local path
 
   set +u
@@ -194,11 +194,47 @@ main() {
     )
   fi
   build_dir="$(mktemp -d "$deploy_dir/tmp/vexra-build.XXXXXX")"
-  if ! VEXRA_DIST_DIR="$build_dir/dist" npm run build; then
+  build_tools_dir="$build_dir/build-tools"
+  if ! node - "$repo_dir" "$build_tools_dir" <<'NODE'
+const fs = require('node:fs');
+const path = require('node:path');
+const [repoDir, buildToolsDir] = process.argv.slice(2);
+const packageJson = require(path.join(repoDir, 'package.json'));
+const lock = require(path.join(repoDir, 'package-lock.json'));
+const names = ['esbuild', '@tailwindcss/postcss', 'postcss', 'dotenv'];
+const dependencies = Object.fromEntries(names.map((name) => {
+  const locked = lock.packages[`node_modules/${name}`]?.version;
+  if (!locked) throw new Error(`Missing locked build dependency: ${name}`);
+  return [name, locked];
+}));
+const allowScripts = Object.fromEntries(
+  Object.entries(packageJson.allowScripts || {})
+    .filter(([name]) => name === `esbuild@${dependencies.esbuild}`)
+);
+fs.mkdirSync(buildToolsDir, {recursive: true});
+fs.writeFileSync(
+  path.join(buildToolsDir, 'package.json'),
+  JSON.stringify({name: 'vexra-cpanel-build-tools', private: true, dependencies, allowScripts})
+);
+NODE
+  then
     rm -rf -- "$build_dir"
     return 1
   fi
-  if ! VEXRA_BACKEND_DIST_DIR="$build_dir/dist-backend" npm run build:backend; then
+  if ! env -u NPM_CONFIG_PRODUCTION -u npm_config_production \
+    -u NPM_CONFIG_OMIT -u npm_config_omit \
+    NODE_ENV=production npm install --prefix "$build_tools_dir" --no-save \
+      --package-lock=false --no-audit --no-fund --strict-allow-scripts; then
+    rm -rf -- "$build_dir"
+    return 1
+  fi
+  if ! VEXRA_BUILD_TOOLS_DIR="$build_tools_dir" \
+    VEXRA_DIST_DIR="$build_dir/dist" npm run build; then
+    rm -rf -- "$build_dir"
+    return 1
+  fi
+  if ! VEXRA_BUILD_TOOLS_DIR="$build_tools_dir" \
+    VEXRA_BACKEND_DIST_DIR="$build_dir/dist-backend" npm run build:backend; then
     rm -rf -- "$build_dir"
     return 1
   fi
