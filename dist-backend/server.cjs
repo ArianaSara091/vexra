@@ -47455,6 +47455,9 @@ var config = {
   },
   adminEmails: (process.env.ADMIN_EMAILS || "").split(",").map((e2) => e2.trim().toLowerCase()).filter(Boolean),
   discordUrl: sanitizeDiscordUrl(process.env.DISCORD_URL),
+  discordClientId: cleanEnv(process.env.DISCORD_CLIENT_ID),
+  discordClientSecret: cleanEnv(process.env.DISCORD_CLIENT_SECRET),
+  discordRedirectUri: cleanEnv(process.env.DISCORD_REDIRECT_URI) || `${(cleanEnv(process.env.APP_URL) || cleanEnv(process.env.FRONTEND_URL) || "https://vexra.wtf").replace(/\/+$/, "")}/api/auth/discord/callback`,
   geminiApiKey: cleanEnv(process.env.GEMINI_API_KEY),
   paymentWebhookSecret: cleanEnv(process.env.PAYMENT_WEBHOOK_SECRET),
   stripeSecretKey: cleanEnv(process.env.STRIPE_SECRET_KEY),
@@ -48137,8 +48140,11 @@ function initDatabase() {
       ["creator_verified", "INTEGER NOT NULL DEFAULT 0"],
       ["donated_eur", "REAL NOT NULL DEFAULT 0"],
       ["gifted_count", "INTEGER NOT NULL DEFAULT 0"],
-      ["has_image_host", "INTEGER NOT NULL DEFAULT 0"]
+      ["has_image_host", "INTEGER NOT NULL DEFAULT 0"],
+      ["discord_id", "TEXT"],
+      ["discord_username", "TEXT NOT NULL DEFAULT ''"]
     ]);
+    rawDb.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_discord_id ON users(discord_id) WHERE discord_id IS NOT NULL;");
     const ownerRes = rawDb.exec("SELECT id FROM users WHERE role = 'owner' LIMIT 1;");
     const hasOwner = Boolean(ownerRes[0]?.values?.length);
     if (!hasOwner) {
@@ -48935,6 +48941,21 @@ function setSessionCookie(res, req, token) {
   if (isHttps) parts.push("Secure");
   res.setHeader("Set-Cookie", parts.join("; "));
 }
+function setDiscordStateCookie(res, req, value) {
+  const secure = req.secure || req.get("x-forwarded-proto") === "https";
+  const parts = [`vexra_discord_state=${encodeURIComponent(value)}`, "Path=/api/auth/discord", "HttpOnly", "SameSite=Lax", "Max-Age=600"];
+  if (secure) parts.push("Secure");
+  res.append("Set-Cookie", parts.join("; "));
+}
+function clearDiscordStateCookie(res, req) {
+  const secure = req.secure || req.get("x-forwarded-proto") === "https";
+  const parts = ["vexra_discord_state=", "Path=/api/auth/discord", "HttpOnly", "SameSite=Lax", "Max-Age=0"];
+  if (secure) parts.push("Secure");
+  res.append("Set-Cookie", parts.join("; "));
+}
+function signDiscordState(payload) {
+  return import_crypto4.default.createHmac("sha256", config.jwtSecret).update(payload).digest("hex");
+}
 function clearSessionCookie(res, req) {
   const isHttps = req.secure || req.get("x-forwarded-proto") === "https";
   const parts = ["vexra_session=", "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=0"];
@@ -49553,6 +49574,80 @@ function createBackendApp(options) {
     res.json({ received: true, ignored: true });
   });
   app.use(import_express.default.json({ limit: "1mb" }));
+  app.get("/api/auth/discord/status", requireAuth, (req, res) => {
+    const row = db.prepare("SELECT discord_id, discord_username FROM users WHERE id = ?").get(req.authUser.id);
+    res.json({ connected: Boolean(row?.discord_id), username: row?.discord_username || "" });
+  });
+  app.get("/api/auth/discord/start", requireAuth, (req, res) => {
+    if (!config.discordClientId) {
+      res.status(503).json({ error: "Discord OAuth is not configured." });
+      return;
+    }
+    const expires = Date.now() + 10 * 60 * 1e3;
+    const payload = JSON.stringify({ userId: req.authUser.id, expires, nonce: import_crypto4.default.randomBytes(24).toString("hex") });
+    const encoded = Buffer.from(payload).toString("base64url");
+    setDiscordStateCookie(res, req, `${encoded}.${signDiscordState(encoded)}`);
+    const authorize = new URL("https://discord.com/oauth2/authorize");
+    authorize.searchParams.set("client_id", config.discordClientId);
+    authorize.searchParams.set("redirect_uri", config.discordRedirectUri);
+    authorize.searchParams.set("response_type", "code");
+    authorize.searchParams.set("scope", "identify");
+    authorize.searchParams.set("state", encoded);
+    res.json({ url: authorize.toString() });
+  });
+  const discordOAuthLimiter = (0, import_express_rate_limit.default)({ windowMs: 15 * 60 * 1e3, max: 10, standardHeaders: true, legacyHeaders: false });
+  app.get("/api/auth/discord/callback", discordOAuthLimiter, async (req, res) => {
+    const code = typeof req.query.code === "string" ? req.query.code : "";
+    const state = typeof req.query.state === "string" ? req.query.state : "";
+    const saved = parseCookies(req.headers.cookie).vexra_discord_state || "";
+    clearDiscordStateCookie(res, req);
+    const separator = saved.lastIndexOf(".");
+    if (!code || !state || separator < 1) {
+      res.redirect(`${config.frontendUrl || config.appUrl}/dashboard?discord=error`);
+      return;
+    }
+    const encoded = saved.slice(0, separator), signature = saved.slice(separator + 1), expected = signDiscordState(encoded);
+    const validSignature = signature.length === expected.length && import_crypto4.default.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+    let stateData = null;
+    try {
+      stateData = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    } catch {
+      stateData = null;
+    }
+    if (!validSignature || state !== encoded || !stateData?.userId || !Number.isFinite(stateData.expires) || stateData.expires < Date.now()) {
+      res.redirect(`${config.frontendUrl || config.appUrl}/dashboard?discord=error`);
+      return;
+    }
+    if (!config.discordClientId || !config.discordClientSecret) {
+      res.redirect(`${config.frontendUrl || config.appUrl}/dashboard?discord=not-configured`);
+      return;
+    }
+    try {
+      const account = db.prepare("SELECT id FROM users WHERE id = ? AND account_status = 'active'").get(stateData.userId);
+      if (!account) {
+        res.redirect(`${config.frontendUrl || config.appUrl}/login?discord=error`);
+        return;
+      }
+      const tokenResponse = await fetch("https://discord.com/api/oauth2/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: config.discordClientId, client_secret: config.discordClientSecret, grant_type: "authorization_code", code, redirect_uri: config.discordRedirectUri }) });
+      if (!tokenResponse.ok) throw new Error("Discord token exchange failed");
+      const tokenData = await tokenResponse.json();
+      if (!tokenData.access_token) throw new Error("Missing Discord access token");
+      const userResponse = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `${tokenData.token_type || "Bearer"} ${tokenData.access_token}` } });
+      if (!userResponse.ok) throw new Error("Discord profile lookup failed");
+      const discordUser = await userResponse.json();
+      if (!discordUser.id || !discordUser.username) throw new Error("Incomplete Discord profile");
+      const linked = db.prepare("SELECT id FROM users WHERE discord_id = ? AND id != ?").get(discordUser.id, stateData.userId);
+      if (linked) {
+        res.redirect(`${config.frontendUrl || config.appUrl}/dashboard?discord=already-linked`);
+        return;
+      }
+      db.prepare("UPDATE users SET discord_id = ?, discord_username = ?, updated_at = ? WHERE id = ?").run(discordUser.id, discordUser.global_name || discordUser.username, (/* @__PURE__ */ new Date()).toISOString(), stateData.userId);
+      res.redirect(`${config.frontendUrl || config.appUrl}/dashboard?discord=connected`);
+    } catch (error) {
+      console.error("[discord-oauth] Callback failed:", error instanceof Error ? error.message : "Unknown error");
+      res.redirect(`${config.frontendUrl || config.appUrl}/dashboard?discord=error`);
+    }
+  });
   const authLimiter = (0, import_express_rate_limit.default)({
     windowMs: 15 * 60 * 1e3,
     max: 40,
