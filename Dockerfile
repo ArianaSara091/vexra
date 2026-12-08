@@ -5,10 +5,10 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm ci || npm install
 
-COPY backend ./backend
-COPY tsconfig.json ./
-
-RUN npm run build:backend
+# Build both the frontend and backend from the same source revision.
+# .dockerignore excludes node_modules, generated dist folders, local data, uploads and secrets.
+COPY . .
+RUN npm run build && npm run build:backend
 
 FROM node:22-bookworm-slim AS runner
 
@@ -22,6 +22,7 @@ ENV UPLOAD_DIR=/app/uploads
 COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev || npm install --omit=dev
 
+COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/dist-backend ./dist-backend
 
 RUN mkdir -p /app/data /app/uploads && chown -R node:node /app
