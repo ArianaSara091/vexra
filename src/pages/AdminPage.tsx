@@ -6,6 +6,7 @@ import {
   Send,
   Crown,
   Gift,
+  Globe,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -57,6 +58,7 @@ const ADMIN_TABS = [
   { id: 'premium', label: 'Premium Management', icon: Crown },
   { id: 'giveaways', label: 'Giveaway Winners', icon: Gift },
   { id: 'content', label: 'Website Management', icon: Megaphone },
+  { id: 'custom-domains', label: 'Custom Domains', icon: Globe },
   { id: 'audit', label: 'Audit Logs', icon: ScrollText },
   { id: 'settings', label: 'Settings', icon: Settings },
 ] as const;
@@ -162,6 +164,9 @@ export function AdminPage({ onNavigate }: Props) {
     return 'overview';
   });
 
+  const [domainRequests, setDomainRequests] = useState<Array<{ id: string; userId: string; username: string; email: string; status: string; createdAt: string; reviewedAt: string | null }>>([]);
+  const [domainRequestsLoading, setDomainRequestsLoading] = useState(false);
+  const [domainActionBusy, setDomainActionBusy] = useState<string | null>(null);
   const [bannerFeedback, setBannerFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
   const [confirmReason, setConfirmReason] = useState('');
@@ -278,6 +283,13 @@ export function AdminPage({ onNavigate }: Props) {
     }
   };
 
+  const loadCustomDomainRequests = useCallback(async () => {
+    setDomainRequestsLoading(true);
+    try { const res = await api.getAdminCustomDomainRequests(); setDomainRequests(res.requests); }
+    catch (err) { showError(err, 'Failed to load custom domain requests.'); }
+    finally { setDomainRequestsLoading(false); }
+  }, []);
+
   const loadOverview = useCallback(async () => {
     setOverviewLoading(true);
     try {
@@ -392,11 +404,13 @@ export function AdminPage({ onNavigate }: Props) {
     if (activeTab === 'content') void loadContent();
     if (activeTab === 'audit') void loadAuditLogs();
     if (activeTab === 'settings') void loadSettings();
+    if (activeTab === 'custom-domains') void loadCustomDomainRequests();
   }, [
     activeTab,
     hasAdminAccess,
     loadAuditLogs,
     loadContent,
+    loadCustomDomainRequests,
     loadGiveaways,
     loadOverview,
     loadPremium,
@@ -882,6 +896,33 @@ export function AdminPage({ onNavigate }: Props) {
                   </div>
                   <p className="mt-2 text-center text-[10px] text-[#737B8B]">Gemini provides guidance only. It does not edit or deploy website files.</p>
                 </form>
+              </section>
+            )}
+
+            {activeTab === 'custom-domains' && (
+              <section className="space-y-5">
+                <div>
+                  <h1 className="font-display text-2xl font-semibold text-white">Custom Domain Requests</h1>
+                  <p className="mt-1 text-sm text-[#9EA6B5]">Approve access only after the team confirms payment in the Discord ticket.</p>
+                </div>
+                <div className="flex justify-end">
+                  <button type="button" onClick={() => void loadCustomDomainRequests()} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white">Refresh</button>
+                </div>
+                {domainRequestsLoading ? <p className="text-sm text-[#9EA6B5]">Loading requests...</p> : domainRequests.length === 0 ? (
+                  <div className="rounded-xl border border-white/10 bg-[#0F1116] p-6 text-sm text-[#9EA6B5]">No custom domain requests yet.</div>
+                ) : domainRequests.map((item) => (
+                  <div key={item.id} className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#0F1116] p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="font-medium text-white">@{item.username} <span className="ml-2 text-xs text-[#9EA6B5]">{item.status}</span></p>
+                      <p className="mt-1 break-all text-xs text-[#9EA6B5]">{item.email}</p>
+                      <p className="mt-1 text-[11px] text-[#737B8B]">{formatDateTime(item.createdAt)}</p>
+                    </div>
+                    {item.status === 'pending' && <div className="flex gap-2">
+                      <button type="button" disabled={domainActionBusy === item.id} onClick={async () => { setDomainActionBusy(item.id); try { await api.reviewCustomDomainRequest(item.id, 'approve'); showSuccess('Custom domain access approved.'); await loadCustomDomainRequests(); } catch (e) { showError(e, 'Approval failed.'); } finally { setDomainActionBusy(null); } }} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white disabled:opacity-50">Approve</button>
+                      <button type="button" disabled={domainActionBusy === item.id} onClick={async () => { setDomainActionBusy(item.id); try { await api.reviewCustomDomainRequest(item.id, 'reject'); showSuccess('Request rejected.'); await loadCustomDomainRequests(); } catch (e) { showError(e, 'Rejection failed.'); } finally { setDomainActionBusy(null); } }} className="rounded-lg border border-rose-500/30 px-3 py-2 text-xs text-rose-300 disabled:opacity-50">Reject</button>
+                    </div>}
+                  </div>
+                ))}
               </section>
             )}
 
