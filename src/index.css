@@ -258,3 +258,19 @@ input[type='range'].vexra-slider::-moz-range-thumb { background: #8bdcff; }
 [class*="to-emerald"], [class*="to-green-"], [class*="to-fuchsia"],
 [class*="to-pink-"], [class*="to-rose-"], [class*="to-purple-"],
 [class*="to-violet-"] { --tw-gradient-to: #55c8f2 var(--tw-gradient-to-position) !important; }
+
+
+/* Subtle winter sparkle across the whole app; never blocks clicks or scrolling. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  opacity: .16;
+  background-image:
+    radial-gradient(2px 2px at 18px 34px, rgba(224, 248, 255, .9) 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 92px 118px, rgba(183, 237, 255, .9) 50%, transparent 100%),
+    radial-gradient(2px 2px at 176px 72px, rgba(224, 248, 255, .75) 50%, transparent 100%);
+  background-size: 220px 180px;
+}
