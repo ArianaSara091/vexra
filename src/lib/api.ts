@@ -338,6 +338,9 @@ export const api = {
   publishShowcaseTemplate(title: string, description: string) {
     return request<{success:boolean;id:string}>('/api/dashboard/showcase',{method:'POST',body:JSON.stringify({title,description})});
   },
+  useShowcaseTemplate(id: string) {
+    return request<{success:boolean;message:string}>(`/api/dashboard/showcase/${encodeURIComponent(id)}/use`,{method:'POST'});
+  },
   deleteShowcaseTemplate(id: string) {
     return request<{success:boolean}>(`/api/dashboard/showcase/${encodeURIComponent(id)}`,{method:'DELETE'});
   },
