@@ -693,6 +693,7 @@ export function initDatabase(): Promise<void> {
          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#7DD3FC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4 7l16 10M4 17 20 7M8.5 3.8 12 6l3.5-2.2M8.5 20.2 12 18l3.5 2.2M3.8 8.5 6 12l-2.2 3.5M20.2 8.5 18 12l2.2 3.5"/></svg>',
          'event', '#7DD3FC', 8, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
     `);
+    if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
 
     // Idempotent column migrations for existing vexra.db databases
     const ensureColumns = (table: string, cols: Array<[string, string]>) => {
