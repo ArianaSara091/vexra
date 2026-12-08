@@ -47868,6 +47868,17 @@ var SCHEMA_SQL = `
     FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS custom_domain_requests (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    reviewed_by TEXT NOT NULL DEFAULT '',
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_custom_domain_requests_status ON custom_domain_requests(status, created_at DESC);
+
   CREATE TABLE IF NOT EXISTS stripe_webhook_events (
     event_id TEXT PRIMARY KEY,
     event_type TEXT NOT NULL,
@@ -53094,6 +53105,60 @@ function createBackendApp(options) {
       customButtons: customButtons.map(serializeCustomButton),
       badges
     });
+  });
+  app.get("/api/dashboard/custom-domain", requireAuth, (req, res) => {
+    const row = db.prepare(
+      "SELECT id, status, created_at, updated_at FROM custom_domain_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 1"
+    ).get(req.authUser.id);
+    res.json({ request: row ? { id: row.id, status: row.status, createdAt: row.created_at, updatedAt: row.updated_at } : null, canCreate: row?.status === "approved" });
+  });
+  app.post("/api/dashboard/custom-domain/request", requireAuth, (req, res) => {
+    const userId = req.authUser.id;
+    const existing = db.prepare(
+      "SELECT id, status FROM custom_domain_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 1"
+    ).get(userId);
+    if (existing?.status === "approved") {
+      res.status(409).json({ error: "Custom domain access is already approved." });
+      return;
+    }
+    if (existing?.status === "pending") {
+      res.status(409).json({ error: "Your custom domain request is already pending." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const id = import_crypto4.default.randomUUID();
+    db.prepare(
+      "INSERT INTO custom_domain_requests (id, user_id, status, created_at, updated_at) VALUES (?, ?, 'pending', ?, ?)"
+    ).run(id, userId, now, now);
+    res.status(201).json({ success: true, request: { id, status: "pending", createdAt: now, updatedAt: now }, discordUrl: "https://discord.gg/vexrawtf" });
+  });
+  app.get("/api/admin/custom-domain-requests", requireAdmin, (_req, res) => {
+    const rows = db.prepare(
+      `SELECT r.id, r.user_id, r.status, r.created_at, r.updated_at, r.reviewed_at,
+              u.username, u.email
+       FROM custom_domain_requests r JOIN users u ON u.id = r.user_id
+       ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC LIMIT 100`
+    ).all();
+    res.json({ requests: rows.map((r2) => ({ id: r2.id, userId: r2.user_id, username: r2.username, email: r2.email, status: r2.status, createdAt: r2.created_at, updatedAt: r2.updated_at, reviewedAt: r2.reviewed_at })) });
+  });
+  app.post("/api/admin/custom-domain-requests/:id/:decision", requireAdmin, (req, res) => {
+    const decision = req.params.decision;
+    if (decision !== "approve" && decision !== "reject") {
+      res.status(400).json({ error: "Invalid decision." });
+      return;
+    }
+    const status = decision === "approve" ? "approved" : "rejected";
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const result = db.prepare(
+      "UPDATE custom_domain_requests SET status = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'"
+    ).run(status, req.authUser.id, now, now, req.params.id);
+    if (!result.changes) {
+      res.status(404).json({ error: "Pending custom domain request not found." });
+      return;
+    }
+    const request = db.prepare("SELECT user_id FROM custom_domain_requests WHERE id = ?").get(req.params.id);
+    recordAuditLog({ action: status === "approved" ? "custom_domain_request_approved" : "custom_domain_request_rejected", actor: { id: req.authUser.id, username: req.authUser.username, role: req.authUser.role }, targetUserId: request.user_id, reason: "Custom domain request reviewed" });
+    res.json({ success: true, status });
   });
   app.post("/api/profiles/:username/view", publicEventLimiter, (req, res) => {
     const check = validateUsername(req.params.username);
