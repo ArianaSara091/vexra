@@ -110,7 +110,7 @@ export function DashboardPage({ onNavigate }: Props) {
   const [customButtons, setCustomButtons] = useState<CustomButton[]>([]);
   const [badges, setBadges] = useState<AwardedBadge[]>([]);
   const [hasPremium, setHasPremium] = useState(false);
-  const [customDomainStatus, setCustomDomainStatus] = useState<{ request: { id: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; updatedAt: string } | null; canCreate: boolean } | null>(null);
+  const [customDomainStatus, setCustomDomainStatus] = useState<{ request: { id: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; updatedAt: string } | null; canCreate: boolean; assignedUrl?: string | null } | null>(null);
   const [customDomainBusy, setCustomDomainBusy] = useState(false);
   const [canClaimFirstAdmin, setCanClaimFirstAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -480,6 +480,13 @@ export function DashboardPage({ onNavigate }: Props) {
                     )}
                     {customDomainStatus?.canCreate && (
                       <div><p className="font-medium text-emerald-300">Custom domain access approved</p><p className="mt-2 text-sm text-[#9EA6B5]">Your payment has been approved. Contact the VEXRA team in your ticket to complete domain setup.</p><a href="https://discord.gg/vexrawtf" target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white">Create Custom Domain</a></div>
+                    )}
+                    {customDomainStatus?.assignedUrl && (
+                      <div className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-4">
+                        <p className="text-sm font-medium text-emerald-300">Custom URL assigned</p>
+                        <a href={customDomainStatus.assignedUrl} target="_blank" rel="noreferrer" className="mt-2 block break-all text-sm text-white underline">{customDomainStatus.assignedUrl}</a>
+                        <p className="mt-2 text-xs text-[#9EA6B5]">The URL opens only after its domain is configured to point to VEXRA.</p>
+                      </div>
                     )}
                   </div>
                 </section>
