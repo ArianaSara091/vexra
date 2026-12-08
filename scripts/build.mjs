@@ -50,6 +50,9 @@ export async function buildFrontend({minify = process.env.NODE_ENV !== 'developm
         target: 'es2022',
         jsx: 'automatic',
         minify,
+        nodePaths: process.env.VEXRA_BUILD_TOOLS_DIR
+          ? [path.join(path.resolve(process.env.VEXRA_BUILD_TOOLS_DIR), 'node_modules')]
+          : undefined,
         define: {
           __VEXRA_API_URL__: JSON.stringify(process.env.VEXRA_API_URL || ''),
         },
