@@ -120,6 +120,9 @@ export const config = {
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean),
   discordUrl: sanitizeDiscordUrl(process.env.DISCORD_URL),
+  discordClientId: cleanEnv(process.env.DISCORD_CLIENT_ID),
+  discordClientSecret: cleanEnv(process.env.DISCORD_CLIENT_SECRET),
+  discordRedirectUri: cleanEnv(process.env.DISCORD_REDIRECT_URI) || `${(cleanEnv(process.env.APP_URL) || cleanEnv(process.env.FRONTEND_URL) || 'https://vexra.wtf').replace(/\/+$/, '')}/api/auth/discord/callback`,
   geminiApiKey: cleanEnv(process.env.GEMINI_API_KEY),
   paymentWebhookSecret: cleanEnv(process.env.PAYMENT_WEBHOOK_SECRET),
   stripeSecretKey: cleanEnv(process.env.STRIPE_SECRET_KEY),
