@@ -150,7 +150,6 @@ export function DashboardPage({ onNavigate }: Props) {
     try {
       const result = await api.requestCustomDomain();
       setCustomDomainStatus({ request: result.request as { id: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; updatedAt: string }, canCreate: false });
-      window.open('https://discord.gg/vexrawtf', '_blank', 'noopener,noreferrer');
       setSaveFeedback({ type: 'ok', text: 'Request created. Open a ticket in Discord to receive the price and payment instructions.' });
     } catch (error) {
       if (error instanceof Error && error.message.toLowerCase().includes('already pending')) {
@@ -480,7 +479,7 @@ export function DashboardPage({ onNavigate }: Props) {
                       <div><p className="font-medium text-rose-300">Request not approved</p><p className="mt-2 text-sm text-[#9EA6B5]">You can submit a new request or contact the team on Discord.</p><button type="button" onClick={() => void handleCustomDomainRequest()} className="mt-4 rounded-xl bg-[#5865F2] px-4 py-3 text-sm font-semibold text-white">Request Again</button></div>
                     )}
                     {customDomainStatus?.canCreate && (
-                      <div><p className="font-medium text-emerald-300">Custom domain access approved</p><p className="mt-2 text-sm text-[#9EA6B5]">Your payment has been approved. Contact the VEXRA team in your ticket to complete domain setup.</p><a href="https://discord.gg/vexrawtf" target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white">Continue Domain Setup</a></div>
+                      <div><p className="font-medium text-emerald-300">Custom domain access approved</p><p className="mt-2 text-sm text-[#9EA6B5]">Your payment has been approved. Contact the VEXRA team in your ticket to complete domain setup.</p><a href="https://discord.gg/vexrawtf" target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white">Create Custom Domain</a></div>
                     )}
                   </div>
                 </section>
