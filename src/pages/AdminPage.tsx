@@ -1096,9 +1096,7 @@ export function AdminPage({ onNavigate }: Props) {
                                   )}
                                 </p>
                                 <p className="mt-0.5 text-[11px] text-[#7D8596] truncate">
-                                  {u.role === 'owner' || !u.email
-                                    ? `${u.displayName} · ${formatRoleLabel(u.role)}`
-                                    : u.email}
+                                  `${u.displayName} · ${formatRoleLabel(u.role)}`
                                 </p>
                               </div>
                               <div className="text-right shrink-0">
@@ -1214,9 +1212,7 @@ export function AdminPage({ onNavigate }: Props) {
                                 )}
                               </div>
                               <p className="text-xs text-[#9EA6B5] truncate">
-                                {entry.role === 'owner' || !entry.email
-                                  ? `${formatRoleLabel(entry.role)} (@${entry.username})`
-                                  : entry.email}{' '}
+                                `${formatRoleLabel(entry.role)} (@${entry.username})`{' '}
                                 · {entry.viewsCount.toLocaleString()} views · Joined{' '}
                                 {formatDateTime(entry.createdAt)}
                               </p>
@@ -1351,9 +1347,7 @@ export function AdminPage({ onNavigate }: Props) {
                               </span>
                             </p>
                             <p className="mt-0.5 text-xs text-[#7D8596]">
-                              {member.role === 'owner' || !member.email
-                                ? `@${member.username} · ${formatRoleLabel(member.role)}`
-                                : member.email}{' '}
+                              `@${member.username} · ${formatRoleLabel(member.role)}`{' '}
                               · {member.staffBadgeAwarded ? 'Staff badge active' : 'Administrative role'}
                             </p>
                           </div>
@@ -1486,9 +1480,7 @@ export function AdminPage({ onNavigate }: Props) {
                               </span>
                             </p>
                             <p className="mt-0.5 text-xs text-[#7D8596]">
-                              {member.role === 'owner' || !member.email
-                                ? `@${member.username} · ${formatRoleLabel(member.role)}`
-                                : `${member.email} · ${formatRoleLabel(member.role)}`}
+                              `@${member.username} · ${formatRoleLabel(member.role)}`
                             </p>
                           </div>
                           <button
