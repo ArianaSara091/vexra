@@ -126,7 +126,7 @@ export const config = {
   get smtp(): SmtpRuntimeConfig {
     return getSmtpConfig();
   },
-  ownerUserId: cleanEnv(process.env.OWNER_USER_ID) || '20e89cb3',
+  ownerUserId: cleanEnv(process.env.OWNER_USER_ID),
   adminEmails: (process.env.ADMIN_EMAILS || '')
     .split(',')
     .map((e) => e.trim().toLowerCase())
