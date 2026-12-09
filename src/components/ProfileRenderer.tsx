@@ -131,12 +131,12 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
   const accent = /^#[0-9a-fA-F]{6}$/.test(profile.accentColor) ? profile.accentColor : '#168BFF';
   const cardBgAlpha = Math.max(0.2, Math.min(1, profile.cardOpacity / 100));
   const bgScrimAlpha = Math.max(0.1, Math.min(1, (100 - profile.backgroundOpacity) / 100 + 0.25));
-  const cardLayoutMatch = (profile.customCss || '').match(/\/\* VEXRA_CARD_LAYOUT_(POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY) \*\//);
-  const cardLayout = (cardLayoutMatch?.[1]?.toLowerCase() || 'poster') as 'poster' | 'split' | 'centered' | 'address' | 'minimal' | 'neon' | 'glass' | 'wide' | 'focus' | 'luxury';
+  const cardLayoutMatch = (profile.customCss || '').match(/\/\* VEXRA_CARD_LAYOUT_(POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY|AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY) \*\//);
+  const cardLayout = (cardLayoutMatch?.[1]?.toLowerCase() || 'poster') as 'poster' | 'split' | 'centered' | 'address' | 'minimal' | 'neon' | 'glass' | 'wide' | 'focus' | 'luxury' | 'aurora' | 'sunset' | 'midnight' | 'carbon' | 'holographic' | 'ruby';
   const isCentered = profile.layoutAlign === 'center' || cardLayout === 'centered' || cardLayout === 'focus';
   const showIntroWarning = !isPreview && Boolean(profile.customCss?.includes('/* VEXRA_INTRO_WARNING */'));
   const showWinterTheme = Boolean(profile.customCss?.includes('/* VEXRA_WINTER_WONDERLAND */'));
-  const safeCustomCss = (profile.customCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING|CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY)) \*\//g, '').trim();
+  const safeCustomCss = (profile.customCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING|CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY|AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY)) \*\//g, '').trim();
 
   const initials = (profile.displayName || profile.username || 'V')
     .slice(0, 2)
@@ -295,12 +295,33 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
             ...(cardLayout === 'neon' ? { border: '1px solid rgba(59,130,246,.62)', boxShadow: '0 24px 60px rgba(0,0,0,.65), 0 0 24px rgba(37,99,235,.28), 0 0 42px rgba(220,38,38,.16)' } : {}),
             ...(cardLayout === 'glass' ? { backgroundColor: 'rgba(255,255,255,.075)', border: '1px solid rgba(255,255,255,.2)', boxShadow: '0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12)' } : {}),
             ...(cardLayout === 'luxury' ? { border: '1px solid rgba(214,176,92,.42)', boxShadow: '0 24px 60px rgba(0,0,0,.65), 0 0 28px rgba(214,176,92,.10)' } : {}),
-            border: profile.cardBorderGlow
-              ? `1px solid ${accent}44`
-              : '1px solid rgba(255, 255, 255, 0.08)',
-            boxShadow: profile.cardBorderGlow
-              ? `0 24px 60px rgba(0, 0, 0, 0.65), 0 0 36px ${accent}18`
-              : '0 24px 60px rgba(0, 0, 0, 0.65)',
+            backgroundImage: cardLayout === 'aurora'
+              ? 'linear-gradient(135deg, rgba(13,148,136,.30), rgba(8,145,178,.22) 48%, rgba(124,58,237,.30))'
+              : cardLayout === 'sunset'
+                ? 'linear-gradient(135deg, rgba(244,63,94,.34), rgba(249,115,22,.24) 52%, rgba(251,191,36,.22))'
+                : cardLayout === 'holographic'
+                  ? 'linear-gradient(135deg, rgba(217,70,239,.28), rgba(34,211,238,.22), rgba(250,204,21,.20))'
+                  : cardLayout === 'ruby'
+                    ? 'linear-gradient(145deg, rgba(127,29,29,.48), rgba(190,24,93,.22), rgba(8,8,8,.92))'
+                    : cardLayout === 'midnight'
+                      ? 'linear-gradient(145deg, rgba(15,35,65,.96), rgba(8,13,25,.98))'
+                      : cardLayout === 'carbon'
+                        ? 'linear-gradient(145deg, rgba(39,44,52,.98), rgba(10,12,16,.98))'
+                        : undefined,
+            border: cardLayout === 'aurora' ? '1px solid rgba(94,234,212,.42)'
+              : cardLayout === 'sunset' ? '1px solid rgba(251,113,133,.48)'
+              : cardLayout === 'midnight' ? '1px solid rgba(96,165,250,.34)'
+              : cardLayout === 'carbon' ? '1px solid rgba(203,213,225,.24)'
+              : cardLayout === 'holographic' ? '1px solid rgba(232,121,249,.52)'
+              : cardLayout === 'ruby' ? '1px solid rgba(248,113,113,.48)'
+              : profile.cardBorderGlow ? `1px solid ${accent}44` : '1px solid rgba(255, 255, 255, 0.08)',
+            boxShadow: cardLayout === 'aurora' ? '0 24px 65px rgba(0,0,0,.62), 0 0 38px rgba(45,212,191,.13)'
+              : cardLayout === 'sunset' ? '0 24px 65px rgba(0,0,0,.62), 0 0 38px rgba(251,113,133,.16)'
+              : cardLayout === 'midnight' ? '0 24px 65px rgba(0,0,0,.65), 0 0 30px rgba(59,130,246,.12)'
+              : cardLayout === 'carbon' ? '0 24px 65px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06)'
+              : cardLayout === 'holographic' ? '0 24px 65px rgba(0,0,0,.62), 0 0 42px rgba(217,70,239,.17)'
+              : cardLayout === 'ruby' ? '0 24px 65px rgba(0,0,0,.65), 0 0 38px rgba(239,68,68,.17)'
+              : profile.cardBorderGlow ? `0 24px 60px rgba(0, 0, 0, 0.65), 0 0 36px ${accent}18` : '0 24px 60px rgba(0, 0, 0, 0.65)',
           }}
         >
           <div className={`${mobileFrame ? 'p-4' : 'p-5 sm:p-6'} flex flex-col gap-3.5`}>
