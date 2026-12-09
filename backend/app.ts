@@ -2436,6 +2436,22 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     const isPublished =
       typeof body.isPublished === 'boolean' ? (body.isPublished ? 1 : 0) : currentProfile.is_published;
     const customCss = body.customCss === undefined ? (currentProfile.custom_css || '') : sanitizeProfileCss(body.customCss);
+    const premiumCardMarkers = [
+      '/* VEXRA_CARD_LAYOUT_NEON */',
+      '/* VEXRA_CARD_LAYOUT_GLASS */',
+      '/* VEXRA_CARD_LAYOUT_LUXURY */',
+    ];
+    const requestsPremiumCard = premiumCardMarkers.some((marker) => customCss?.includes(marker));
+    if (requestsPremiumCard) {
+      refreshExpiredPremiumIfNeeded(req.authUser!.id);
+      const entitlement = db.prepare('SELECT has_premium, premium_expires_at FROM users WHERE id = ?').get(req.authUser!.id) as { has_premium: number; premium_expires_at: string | null } | undefined;
+      const premiumExpiry = entitlement?.premium_expires_at ? new Date(entitlement.premium_expires_at).getTime() : 0;
+      const premiumActive = Boolean(entitlement?.has_premium) && (!entitlement?.premium_expires_at || premiumExpiry > Date.now());
+      if (!premiumActive) {
+        res.status(403).json({ error: 'VEXRA Premium is required to use this profile card layout.' });
+        return;
+      }
+    }
     if (customCss === null) {
       res.status(400).json({ error: 'Custom CSS is invalid or contains unsupported code.' });
       return;
