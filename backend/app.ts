@@ -442,8 +442,8 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): vo
 
 function requireOwner(req: AuthedRequest, res: Response, next: NextFunction): void {
   requireAuth(req, res, () => {
-    if (!hasConfiguredOwnerBadge(req.authUser?.id)) {
-      res.status(403).json({ error: 'The exclusive VEXRA Owner badge is required.' });
+    if (!req.authUser?.id || req.authUser.id !== config.ownerUserId) {
+      res.status(403).json({ error: 'Configured Owner ID required.' });
       return;
     }
     next();
