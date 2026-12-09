@@ -101,8 +101,11 @@ export function AppearancePanel({ profile, onChange, hasPremium }: Props) {
             return <button key={theme.id} type="button" disabled={locked} onClick={() => { const clean = (profile.customCss || '').replace(/\/\* VEXRA_PROFILE_THEME_(?:AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY) \*\//g, '').split(WINTER_THEME_MARKER).join('').trim(); onChange({ customCss: [marker, clean].filter(Boolean).join('\n') }); }} aria-pressed={active} className={'rounded-xl border p-4 text-left transition ' + (active ? 'border-[#8bdcff] bg-[#8bdcff]/10' : locked ? 'border-amber-300/20 bg-[#080808] opacity-70 cursor-not-allowed' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
               <div
                 aria-hidden="true"
-                className={'mb-3 h-12 w-full rounded-lg border border-white/15 bg-gradient-to-r ' + theme.swatch}
-                style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,.12)' }}
+                className="mb-3 h-12 w-full rounded-lg border border-white/15"
+                style={{
+                  background: `linear-gradient(110deg, ${theme.colors.join(', ')})`,
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,.12)',
+                }}
               />
               <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium text-white">{theme.title}</span>{'premium' in theme && theme.premium && <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">{locked ? <Lock size={10} /> : <Crown size={10} />} PREMIUM</span>}</div>
               <div className="mt-1 text-xs text-[#9EA6B5]">{theme.desc}</div>
