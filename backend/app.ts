@@ -2781,9 +2781,14 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     const userId = req.authUser!.id;
     const today = new Date().toISOString().slice(0, 10);
     const wallet = db.prepare('SELECT balance FROM token_wallets WHERE user_id = ?').get(userId) as { balance: number } | undefined;
+    // Keep the tree responsive as the event grows: render the latest 42
+    // ornaments while retaining the complete history and total count.
     const ornaments = db.prepare(
-      'SELECT id, username, color, created_at AS createdAt FROM christmas_tree_ornaments ORDER BY created_at ASC'
+      'SELECT id, username, color, created_at AS createdAt FROM christmas_tree_ornaments WHERE id IN (SELECT id FROM christmas_tree_ornaments ORDER BY created_at DESC LIMIT 42) ORDER BY created_at ASC'
     ).all() as Array<{ id: string; username: string; color: string; createdAt: string }>;
+    const ornamentCount = db.prepare(
+      'SELECT COUNT(*) AS total FROM christmas_tree_ornaments'
+    ).get() as { total: number };
     const decoratedToday = Boolean(db.prepare(
       'SELECT id FROM christmas_tree_ornaments WHERE user_id = ? AND event_day = ?'
     ).get(userId, today));
@@ -2794,7 +2799,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       ornaments,
       decoratedToday,
       balance: Number(wallet?.balance || 0),
-      totalOrnaments: ornaments.length,
+      totalOrnaments: Number(ornamentCount?.total || 0),
       roleEarned,
     });
   });
