@@ -648,6 +648,20 @@ const SCHEMA_SQL = `
 
 const OFFICIAL_BADGES_SEED = [
   {
+    id: 'owner',
+    name: 'VEXRA Owner',
+    description: 'The official founder and owner of VEXRA.',
+    requirement: 'Reserved exclusively for the account configured as OWNER_USER_ID.',
+    action_label: '',
+    action_url: '',
+    award_rule: 'manual',
+    award_text: 'Automatically assigned to the configured VEXRA Owner account.',
+    category: 'staff',
+    color: '#D8B46A',
+    sort_order: 0,
+    svg_icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M12 2.2 14.8 5l4 .6.6 4L22.2 12l-2.8 2.8-.6 4-4 .6-2.8 2.8-2.8-2.8-4-.6-.6-4L1.8 12l2.8-2.8.6-4 4-.6L12 2.2Z" fill="#D8B46A" fill-opacity=".2" stroke="#F4D58D" stroke-width="1.25"/><path d="m12 5.3 1.8 4 4.3.5-3.2 3 .9 4.3-3.8-2.2-3.8 2.2.9-4.3-3.2-3 4.3-.5 1.8-4Z" fill="#F4D58D"/><circle cx="12" cy="12" r="1.4" fill="#FFF7DF"/></svg>',
+  },
+  {
     id: 'staff',
     name: 'Staff',
     description: 'Be a part of the Vexra staff team.',
@@ -957,6 +971,24 @@ export function initDatabase(): Promise<void> {
       }
     } finally {
       seedStmt.free();
+    }
+
+    // The configured Owner receives the exclusive Owner badge; no role or email can substitute for it.
+    if (config.ownerUserId) {
+      const ownerExists = rawDb.prepare('SELECT id FROM users WHERE id = ? AND account_status = ?').getAsObject
+        ? null
+        : null;
+      const ownerUser = rawDb.prepare('SELECT id FROM users WHERE id = ? AND account_status = ?');
+      try {
+        ownerUser.bind([config.ownerUserId, 'active']);
+        if (ownerUser.step()) {
+          rawDb.exec('INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) VALUES (' +
+            "'" + crypto.randomUUID() + "', '" + config.ownerUserId.replace(/'/g, "''") + "', 'owner', 'system', '" + now + "');");
+          if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
+        }
+      } finally {
+        ownerUser.free();
+      }
     }
 
     // Seed default global admin settings if missing
