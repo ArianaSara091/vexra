@@ -4,6 +4,9 @@ import { db, initDatabase } from './db';
 import { getSmtpStatus } from './mailer';
 
 async function startBackend() {
+  if ((process.env.JWT_SECRET || '').trim().length < 32) {
+    throw new Error('JWT_SECRET must be configured with at least 32 characters. Refusing to start with a random or weak session secret.');
+  }
   const envCheck = validateEnvironment();
   if (!envCheck.valid) {
     console.warn(`[vexra-backend] Missing environment variables: ${envCheck.missing.join(', ')}`);
