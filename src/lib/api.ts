@@ -103,7 +103,7 @@ export const api = {
     return request<{ success: boolean; clanId: string; message: string }>('/api/clans', { method: 'POST', body: JSON.stringify(payload) });
   },
   getClanDetails(clanId: string) {
-    return request<{ clan: { id: string; name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; color: string; ownerUserId: string; createdAt: string; memberCount: number }; members: Array<{ userId: string; username: string; joinedAt: string; rank: number; rankName: string }>; myRank: number; canManage: boolean }>(`/api/clans/${encodeURIComponent(clanId)}`);
+    return request<{ clan: { id: string; name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; color: string; guildTagIcon: string; ownerUserId: string; createdAt: string; memberCount: number }; members: Array<{ userId: string; username: string; joinedAt: string; rank: number; rankName: string }>; myRank: number; canManage: boolean }>(`/api/clans/${encodeURIComponent(clanId)}`);
   },
   updateClanSettings(clanId: string, payload: { name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; guildTagIcon: string }) {
     return request<{ success: boolean }>(`/api/clans/${encodeURIComponent(clanId)}/settings`, { method: 'PATCH', body: JSON.stringify(payload) });
