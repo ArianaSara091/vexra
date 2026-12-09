@@ -23,7 +23,7 @@ function selectedCardLayout(css: string | undefined): CardLayout {
 function updateCardLayout(currentCss: string | undefined, layout: CardLayout): string {
   const markerPattern = /\/\* VEXRA_CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY) \*\//g;
   const otherCss = (currentCss || '').replace(markerPattern, '').trim();
-  return [CARD_LAYOUT_MARKERS[layout], otherCss].filter(Boolean).join('\\n');
+  return [CARD_LAYOUT_MARKERS[layout], otherCss].filter(Boolean).join('\n');
 }
 
 const layouts: { id: CardLayout; title: string; description: string }[] = [
