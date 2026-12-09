@@ -362,23 +362,23 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                   </h1>
 
                   {badges.length > 0 && (
-                    <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border border-white/15 bg-black/35 px-2 py-1 shadow-inner backdrop-blur-md">
+                    <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-white/12 bg-black/25 px-1.5 py-0.5 shadow-inner backdrop-blur-md">
                       {badges.map((badge) => {
                         const isVexraOwner = badge.id === 'owner';
                         const badgeColor = isVexraOwner ? '#F4D58D' : (/^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent);
                         const isSelected = selectedBadge?.id === badge.id;
                         return (
-                          <span key={badge.id} className={'relative inline-flex ' + (isVexraOwner ? 'rounded-full bg-[#D8B46A]/15 p-0.5 shadow-[0_0_12px_rgba(216,180,106,0.42)]' : '')}>
+                          <span key={badge.id} className={'relative inline-flex ' + (isVexraOwner ? 'rounded-full bg-[#D8B46A]/8 p-[1px]' : '')}>
                             <button
                               type="button"
                               onClick={() => setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))}
                               title={badge.name}
                               aria-label={badge.name + ' badge'}
                               aria-pressed={isSelected}
-                              className={'flex items-center justify-center rounded-full transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 cursor-pointer ' + (isVexraOwner ? 'h-7 w-7 ring-1 ring-[#F4D58D]/70' : 'h-5 w-5') + (isSelected ? ' bg-white/10' : '')}
+                              className={'flex items-center justify-center rounded-full transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 cursor-pointer ' + (isVexraOwner ? 'h-5 w-5 ring-1 ring-[#F4D58D]/35' : 'h-5 w-5') + (isSelected ? ' bg-white/10' : '')}
                               style={{ color: badgeColor, ['--tw-ring-color' as string]: badgeColor }}
                             >
-                              <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className={isVexraOwner ? 'h-5 w-5 drop-shadow-[0_0_5px_rgba(244,213,141,0.8)]' : 'h-3.5 w-3.5'} />
+                              <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className={isVexraOwner ? 'h-3.5 w-3.5' : 'h-3.5 w-3.5'} />
                             </button>
                             {isSelected && (
                               <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#17191f]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">
