@@ -7,8 +7,8 @@ type ClanDetails = Awaited<ReturnType<typeof api.getClanDetails>>;
 
 const RANKS = [
   { rank: 6, name: 'Owner', color: '#F5B942' },
-  { rank: 5, name: 'Co-Leader', color: '#F87171' },
-  { rank: 3, name: 'First 10', color: '#60A5FA' },
+  { rank: 5, name: 'Co-Owner', color: '#F87171' },
+  { rank: 3, name: 'Admin', color: '#60A5FA' },
   { rank: 2, name: 'Member', color: '#4ADE80' },
   { rank: 1, name: 'Recruit', color: '#94A3B8' },
 ];
@@ -104,7 +104,7 @@ export function ClansPanel() {
   if (details) {
     const clanColor = /^#[0-9a-fA-F]{6}$/.test(details.clan.color || '') ? details.clan.color : '#8b5cf6';
     const rankCounts = RANKS.map(rank => ({ ...rank, count: details.members.filter(member => member.rank === rank.rank).length }));
-    const tabs = ['overview', 'members', 'rules', 'roles', 'applications', 'targets', ...(details.myRank === 6 ? ['settings'] : [])];
+    const tabs = ['overview', 'members', 'rules', 'roles', 'applications', 'targets', ...(details.myRank >= 3 ? ['settings'] : [])];
     const tabLabels: Record<string, string> = { overview: 'Overview', members: 'Members', rules: 'Rules', roles: 'Roles', applications: 'Applications', targets: 'Targets', settings: 'Clan Settings' };
     const permissions = [
       ['View applications', [6, 5]],
@@ -119,7 +119,7 @@ export function ClansPanel() {
       ['Spend clan tokens', [6, 5]],
       ['Create and revoke invite links', [6, 5]],
       ['View activity logs', [6, 5]],
-      ['Rename clan and change tag', [6]],
+      ['Rename clan and change tag', [6, 5, 3]],
       ['Transfer / delete clan', [6]],
     ];
     return <div className="w-full space-y-7 p-5 sm:space-y-8 sm:p-8">
@@ -201,8 +201,8 @@ export function ClansPanel() {
         </tbody></table></div>
       </section>}
 
-      {activeClanTab === 'settings' && details.myRank === 6 && <form onSubmit={e => { e.preventDefault(); void run('clan-settings', async () => { await api.updateClanSettings(details.clan.id, { name: clanNameDraft, tag: clanTagDraft, description: clanDescriptionDraft, iconUrl: clanIconDraft, bannerUrl: clanBannerDraft, guildTagIcon: guildTagIconDraft }); setNotice('Clan settings saved.'); setDetails(await api.getClanDetails(details.clan.id)); }); }} className="space-y-5 rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8">
-        <div><h2 className="text-xl font-bold text-white">Clan Settings</h2><p className="mt-1 text-sm text-white/45">Only the Clan Owner can customize this clan.</p></div>
+      {activeClanTab === 'settings' && details.myRank >= 3 && <form onSubmit={e => { e.preventDefault(); void run('clan-settings', async () => { await api.updateClanSettings(details.clan.id, { name: clanNameDraft, tag: clanTagDraft, description: clanDescriptionDraft, iconUrl: clanIconDraft, bannerUrl: clanBannerDraft, guildTagIcon: guildTagIconDraft }); setNotice('Clan settings saved.'); setDetails(await api.getClanDetails(details.clan.id)); }); }} className="space-y-5 rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8">
+        <div><h2 className="text-xl font-bold text-white">Clan Settings</h2><p className="mt-1 text-sm text-white/45">Clan Owner, Co-Owner and Admin can customize this clan.</p></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-xs text-white/60">Clan name<input required minLength={3} maxLength={32} value={clanNameDraft} onChange={e => setClanNameDraft(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white outline-none focus:border-sky-400"/></label>
           <label className="block text-xs text-white/60">Guild Tag — exactly 4 letters or 4 digits<input required minLength={4} maxLength={4} pattern="([A-Za-z]{4}|[0-9]{4})" value={clanTagDraft} onChange={e => setClanTagDraft(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 font-mono text-sm uppercase text-white outline-none focus:border-sky-400"/></label>
