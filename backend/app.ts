@@ -513,6 +513,12 @@ function sanitizeProfileCss(input: unknown): string | null {
     '/* VEXRA_CARD_LAYOUT_WIDE */',
     '/* VEXRA_CARD_LAYOUT_FOCUS */',
     '/* VEXRA_CARD_LAYOUT_LUXURY */',
+    '/* VEXRA_CARD_LAYOUT_AURORA */',
+    '/* VEXRA_CARD_LAYOUT_SUNSET */',
+    '/* VEXRA_CARD_LAYOUT_MIDNIGHT */',
+    '/* VEXRA_CARD_LAYOUT_CARBON */',
+    '/* VEXRA_CARD_LAYOUT_HOLOGRAPHIC */',
+    '/* VEXRA_CARD_LAYOUT_RUBY */',
   ];
   let css = input.trim();
   const enabledMarkers = markers.filter((marker) => css.includes(marker));
@@ -2440,6 +2446,9 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       '/* VEXRA_CARD_LAYOUT_NEON */',
       '/* VEXRA_CARD_LAYOUT_GLASS */',
       '/* VEXRA_CARD_LAYOUT_LUXURY */',
+      '/* VEXRA_CARD_LAYOUT_SUNSET */',
+      '/* VEXRA_CARD_LAYOUT_HOLOGRAPHIC */',
+      '/* VEXRA_CARD_LAYOUT_RUBY */',
     ];
     const requestsPremiumCard = premiumCardMarkers.some((marker) => customCss?.includes(marker));
     if (requestsPremiumCard) {
