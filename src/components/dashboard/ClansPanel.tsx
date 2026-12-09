@@ -129,26 +129,28 @@ export function ClansPanel() {
       </div>
       {notice && <div className="rounded-xl border border-white/10 bg-white/[.04] p-3 text-sm text-white/75">{notice}</div>}
 
-      <section className="relative isolate overflow-hidden rounded-[2rem] border p-5 sm:p-8" style={{ borderColor: clanColor + '70', background: details.clan.bannerUrl ? `linear-gradient(90deg, rgba(0,0,0,.82), rgba(0,0,0,.46)), url("${details.clan.bannerUrl}") center/cover` : `radial-gradient(ellipse at top left, ${clanColor}30, transparent 55%), linear-gradient(135deg, #171719, #09090b)`, boxShadow: `0 16px 55px ${clanColor}12` }}>
-        <div className="relative flex min-h-48 flex-col justify-end">
-          <div className="mb-5 flex items-start justify-between gap-4">
-            <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border-2 bg-black/40 text-xl font-black text-white" style={{ borderColor: clanColor }}>
-              {details.clan.iconUrl ? <img src={details.clan.iconUrl} alt="" className="h-full w-full object-cover"/> : <ShieldCheck size={34} style={{ color: clanColor }}/>}
-            </div>
-            {details.myRank > 0 && <span className="rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-300"><Crown size={13} className="mr-1 inline"/> You: {RANKS.find(r => r.rank === details.myRank)?.name || 'Member'}</span>}
+      <section className="relative isolate -mx-5 overflow-hidden border-y border-white/10 sm:mx-0 sm:rounded-[2rem] sm:border" style={{ borderColor: clanColor + '65', background: details.clan.bannerUrl ? `linear-gradient(180deg, rgba(5,8,13,.08) 0%, rgba(5,8,13,.92) 78%), url("${details.clan.bannerUrl}") center/cover` : `radial-gradient(ellipse at 18% 0%, ${clanColor}55, transparent 48%), radial-gradient(ellipse at 100% 100%, ${clanColor}20, transparent 50%), linear-gradient(135deg,#101923 0%,#080a0e 72%)` }}>
+        <div className="relative flex min-h-[310px] flex-col justify-end p-5 pt-20 sm:min-h-[350px] sm:p-8">
+          <div className="absolute right-5 top-5 flex items-center gap-2 rounded-full border border-white/20 bg-black/45 px-3 py-2 text-xs font-bold text-white backdrop-blur-md sm:right-8 sm:top-8">
+            <Crown size={14} style={{ color: clanColor }}/> {RANKS.find(r => r.rank === details.myRank)?.name || 'Visitor'}
           </div>
-          <p className="inline-flex items-center gap-2 text-sm font-bold tracking-[.22em]" style={{ color: clanColor }}>{details.clan.guildTagIcon && <span>{details.clan.guildTagIcon}</span>}{details.clan.tag}</p>
-          <h1 className="mt-1 break-words text-4xl font-black tracking-tight text-white sm:text-5xl">{details.clan.name}</h1>
-          <p className="mt-2 max-w-2xl text-sm text-white/65">{details.clan.description || 'No clan description yet.'}</p>
-          <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-white/75">
-            <span className="rounded-full border border-white/20 bg-black/35 px-3 py-2">{details.clan.memberCount}/50 members</span>
-            <span className="rounded-full border border-white/20 bg-black/35 px-3 py-2">{details.members.length} members listed</span>
-            <span className="rounded-full border border-white/20 bg-black/35 px-3 py-2">{details.clan.createdAt ? new Date(details.clan.createdAt).toLocaleDateString() : 'Clan'}</span>
+          <div className="mb-5 flex h-[76px] w-[76px] items-center justify-center overflow-hidden rounded-[22px] border-2 bg-black/45 shadow-2xl backdrop-blur" style={{ borderColor: clanColor }}>
+            {details.clan.iconUrl ? <img src={details.clan.iconUrl} alt="" className="h-full w-full object-cover"/> : <ShieldCheck size={36} style={{ color: clanColor }}/>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-black uppercase tracking-[.28em]" style={{ color: clanColor }}>
+            {details.clan.guildTagIcon && <span>{details.clan.guildTagIcon}</span>}{details.clan.tag}<span className="h-1 w-1 rounded-full bg-white/40"/>VEXRA CLAN
+          </div>
+          <h1 className="mt-2 max-w-3xl break-words text-4xl font-black tracking-tight text-white sm:text-5xl">{details.clan.name}</h1>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-white/65">{details.clan.description || 'A VEXRA community. Build your crew and reach goals together.'}</p>
+          <div className="mt-6 grid max-w-xl grid-cols-3 gap-2">
+            <div className="rounded-xl border border-white/15 bg-black/40 px-3 py-3 backdrop-blur"><strong className="block text-lg text-white">{details.clan.memberCount}<span className="text-xs text-white/40">/50</span></strong><span className="text-[11px] text-white/50">Members</span></div>
+            <div className="rounded-xl border border-white/15 bg-black/40 px-3 py-3 backdrop-blur"><strong className="block text-lg text-white">{rankCounts.filter(r => r.count > 0).length}</strong><span className="text-[11px] text-white/50">Ranks active</span></div>
+            <div className="rounded-xl border border-white/15 bg-black/40 px-3 py-3 backdrop-blur"><strong className="block truncate text-lg text-white">{details.clan.createdAt ? new Date(details.clan.createdAt).toLocaleDateString(undefined,{month:'short',year:'2-digit'}) : '—'}</strong><span className="text-[11px] text-white/50">Created</span></div>
           </div>
         </div>
       </section>
 
-      <nav className="flex gap-3 overflow-x-auto rounded-2xl border border-white/10 bg-[#111113] p-3" aria-label="Clan sections">
+      <nav className="sticky top-[76px] z-20 flex gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[#090b0f]/95 p-2 shadow-xl backdrop-blur-xl" aria-label="Clan sections">
         {tabs.map(tab => <button key={tab} type="button" onClick={() => { setActiveClanTab(tab); if (tab === 'applications' && details.myRank >= 5) void run('applications', async () => { await loadApplications(details.clan.id); }); }} className="shrink-0 rounded-xl px-4 py-3 text-sm font-bold transition" style={activeClanTab === tab ? { color: clanColor, backgroundColor: clanColor + '20', boxShadow: `inset 0 0 0 1px ${clanColor}55` } : { color: 'rgba(255,255,255,.55)' }}>
           {tabLabels[tab]}{tab === 'members' && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-xs">{details.members.length}</span>}
         </button>)}
@@ -169,14 +171,14 @@ export function ClansPanel() {
 
         <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8">
           <h2 className="text-xl font-bold text-white">Info</h2>
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl border p-5 text-center" style={{ borderColor: clanColor + '40', backgroundColor: clanColor + '10' }}><strong className="block text-3xl text-white">{details.clan.memberCount}<span className="text-base text-white/40">/50</span></strong><span className="mt-1 block text-sm text-white/55">Members</span></div>
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-2xl border p-4 text-left" style={{ borderColor: clanColor + '40', backgroundColor: clanColor + '10' }}><strong className="block text-3xl text-white">{details.clan.memberCount}<span className="text-base text-white/40">/50</span></strong><span className="mt-1 block text-sm text-white/55">Members</span></div>
             <div className="rounded-2xl border p-5 text-center" style={{ borderColor: clanColor + '40', backgroundColor: clanColor + '10' }}><strong className="block text-3xl text-white">{rankCounts.filter(r => r.count > 0).length}</strong><span className="mt-1 block text-sm text-white/55">Ranks in use</span></div>
-            <div className="rounded-2xl border p-5 text-center" style={{ borderColor: clanColor + '40', backgroundColor: clanColor + '10' }}><strong className="block text-3xl text-white">{details.members.filter(m => m.rank >= 4).length}</strong><span className="mt-1 block text-sm text-white/55">Leadership</span></div>
+            <div className="rounded-2xl border p-5 text-center" style={{ borderColor: clanColor + '40', backgroundColor: clanColor + '10' }}><strong className="block text-3xl text-white">{details.members.filter(m => m.rank >= 5).length}</strong><span className="mt-1 block text-sm text-white/55">Leadership</span></div>
             <div className="rounded-2xl border p-5 text-center" style={{ borderColor: clanColor + '40', backgroundColor: clanColor + '10' }}><strong className="block text-3xl text-white">{details.clan.tag}</strong><span className="mt-1 block text-sm text-white/55">Clan tag</span></div>
           </div>
-          <div className="mt-6 divide-y divide-white/10 text-sm">
-            <div className="flex justify-between gap-4 py-4"><span className="text-white/45">Created</span><strong className="text-right text-white">{details.clan.createdAt ? new Date(details.clan.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</strong></div>
+          <div className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
+            <div className="flex justify-between gap-4 rounded-xl border border-white/[.07] bg-black/20 px-4 py-3"><span className="text-white/45">Created</span><strong className="text-right text-white">{details.clan.createdAt ? new Date(details.clan.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</strong></div>
             <div className="flex justify-between gap-4 py-4"><span className="text-white/45">Name</span><strong className="text-right text-white">{details.clan.name}</strong></div>
             <div className="flex justify-between gap-4 py-4"><span className="text-white/45">Tag</span><strong className="rounded-lg border px-3 py-1 font-mono" style={{ color: clanColor, borderColor: clanColor + '66', backgroundColor: clanColor + '14' }}>{details.clan.tag}</strong></div>
             <div className="flex justify-between gap-4 py-4"><span className="text-white/45">Members</span><strong className="text-white">{details.members.length}</strong></div>
