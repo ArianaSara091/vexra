@@ -49286,7 +49286,7 @@ function hasConfiguredOwnerBadge(userId) {
 }
 function requireAdmin(req, res, next) {
   requireAuth(req, res, () => {
-    if (!hasConfiguredOwnerBadge(req.authUser?.id)) {
+    if (!req.authUser?.id || req.authUser.id !== config.ownerUserId) {
       res.status(403).json({ error: "Configured Owner ID required." });
       return;
     }
