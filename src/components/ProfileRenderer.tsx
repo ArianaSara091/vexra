@@ -172,6 +172,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       {safeCustomCss && <style>{safeCustomCss}</style>}
       {showWinterTheme && <style>{WINTER_WONDERLAND_PROFILE_CSS}</style>}
       {profileThemeStyle && <style>{profileThemeStyle}</style>}
+      <style>{".vexra-profile-root, .vexra-profile-root * { box-sizing: border-box; }\n.vexra-profile-root { width: 100%; min-width: 0; overflow-x: clip; }\n.vexra-profile-viewport { width: 100%; min-width: 0; }\n.vexra-profile-card { min-width: 0; }\n.vexra-profile-card img, .vexra-profile-card video { max-width: 100%; }\n.vexra-profile-card a, .vexra-profile-card p { overflow-wrap: anywhere; }\n@media (min-width: 1024px) { .vexra-profile-card { width: min(100%, 760px); } .vexra-profile-card[data-card-layout=wide] { width: min(100%, 1040px); } }\n@media (max-width: 640px) { .vexra-profile-viewport { align-items: flex-start; } .vexra-profile-card { width: 100%; } .vexra-profile-card .vexra-card-identity { gap: 12px; } .vexra-profile-card h1 { overflow-wrap: anywhere; } }"}</style>\n
       {showIntroWarning && (
         <div
           aria-hidden="true"
@@ -296,18 +297,18 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
       {/* Main Centered Profile Viewport */}
       <div
-        className={`relative z-20 mx-auto flex w-full items-center justify-center ${
-          mobileFrame ? 'min-h-[100dvh] px-4 py-8' : 'min-h-[100dvh] px-4 py-8 sm:px-6 sm:py-10'
+        className={`vexra-profile-viewport relative z-20 mx-auto flex w-full items-center justify-center ${
+          mobileFrame ? 'min-h-[100dvh] px-3 py-6' : 'min-h-[100dvh] px-3 py-8 sm:px-6 sm:py-10 lg:px-10 lg:py-14'
         }`}
         style={{ minHeight: '100dvh' }}
       >
         <div
           data-card-layout={cardLayout}
-          className={`vexra-profile-card w-full transition-all duration-300 ${
-            mobileFrame ? 'max-w-[320px]' : cardLayout === 'wide' ? 'max-w-[760px]' : 'max-w-[580px]'
+          className={`vexra-profile-card w-full min-w-0 transition-all duration-300 ${
+            mobileFrame ? 'max-w-[340px]' : cardLayout === 'wide' ? 'max-w-[1040px]' : 'max-w-[760px]'
           }`}
           style={{
-            transform: 'translateY(-2dvh)',
+            transform: mobileFrame ? 'none' : 'translateY(-1dvh)',
             backgroundColor: `rgba(12, 14, 19, ${cardBgAlpha})`,
             backdropFilter: `blur(${profile.cardBlur}px)`,
             WebkitBackdropFilter: `blur(${profile.cardBlur}px)`,
@@ -346,7 +347,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
               : profile.cardBorderGlow ? `0 24px 60px rgba(0, 0, 0, 0.65), 0 0 36px ${accent}18` : '0 24px 60px rgba(0, 0, 0, 0.65)',
           }}
         >
-          <div className={`${mobileFrame ? 'p-4' : 'p-5 sm:p-6'} flex flex-col gap-3.5`}>
+          <div className={`${mobileFrame ? 'p-4' : 'p-4 sm:p-6 lg:p-8'} flex min-w-0 flex-col gap-3.5 sm:gap-4 lg:gap-5`}>
             {/* Header / Identity */}
             <div
               className={`vexra-card-identity flex ${cardLayout === 'centered' || cardLayout === 'focus' ? 'flex-col items-center text-center' : 'flex-row items-start'} gap-4 ${
