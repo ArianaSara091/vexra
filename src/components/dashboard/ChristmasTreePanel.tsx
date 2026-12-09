@@ -30,7 +30,7 @@ const TREE_SLOTS = Array.from({ length: 42 }, (_, index) => {
     top: 17 + row * 10.2,
     visible: column < columnsInRow,
   };
-});
+}).filter((slot) => slot.visible);
 
 export function ChristmasTreePanel() {
   const [tree, setTree] = useState<TreeData | null>(null);
