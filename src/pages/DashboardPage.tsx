@@ -34,6 +34,7 @@ import { SiteNoticesBar } from '../components/SiteNoticesBar';
 import { OverviewPanel } from '../components/dashboard/OverviewPanel';
 import { ProfileEditorPanel } from '../components/dashboard/ProfileEditorPanel';
 import { AppearancePanel } from '../components/dashboard/AppearancePanel';
+import { CardsPanel } from '../components/dashboard/CardsPanel';
 import { WidgetsPanel } from '../components/dashboard/WidgetsPanel';
 import { MusicPanel } from '../components/dashboard/MusicPanel';
 import { BackgroundsPanel } from '../components/dashboard/BackgroundsPanel';
@@ -531,7 +532,7 @@ export function DashboardPage({ onNavigate }: Props) {
                   onUploadComplete={handleUploadComplete}
                 />
               )}
-              {activeTab === 'look' && <div className="space-y-6"><AppearancePanel profile={profile} onChange={handleProfilePatch} hasPremium={hasPremium} /></div>}
+              {activeTab === 'look' && <div className="space-y-8"><AppearancePanel profile={profile} onChange={handleProfilePatch} hasPremium={hasPremium} /><CardsPanel profile={profile} onChange={handleProfilePatch} hasPremium={hasPremium} /></div>}
               {activeTab === 'music' && (
                 <MusicPanel
                   profile={profile}
