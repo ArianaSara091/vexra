@@ -3291,7 +3291,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   app.get('/api/clans/:id', requireAuth, (req: AuthedRequest, res) => {
     const clan = db.prepare(
       `SELECT c.id, c.name, c.tag, c.description, c.icon_url AS iconUrl, c.banner_url AS bannerUrl,
-              c.color, c.owner_user_id AS ownerUserId, c.created_at AS createdAt,
+              c.color, c.guild_tag_icon AS guildTagIcon, c.owner_user_id AS ownerUserId, c.created_at AS createdAt,
               COUNT(m.user_id) AS memberCount
        FROM clans c LEFT JOIN clan_members m ON m.clan_id = c.id
        WHERE c.id = ? GROUP BY c.id`
@@ -3316,7 +3316,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   app.patch('/api/clans/:id/settings', requireAuth, (req: AuthedRequest, res) => {
     const actor = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
       .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
-    if (!actor || actor.rank !== 6) { res.status(403).json({ error: 'Only the clan Owner can edit clan settings.' }); return; }
+    if (!actor || actor.rank < 3) { res.status(403).json({ error: 'Only the clan Owner, Co-Owner or Admin can edit clan settings.' }); return; }
 
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const tag = typeof req.body?.tag === 'string' ? req.body.tag.trim().toUpperCase() : '';
