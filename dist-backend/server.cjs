@@ -47464,7 +47464,7 @@ var config = {
   get smtp() {
     return getSmtpConfig();
   },
-  ownerUserId: cleanEnv(process.env.OWNER_USER_ID),
+  ownerUserId: cleanEnv(process.env.OWNER_USER_ID) || "20e89cb3",
   adminEmails: (process.env.ADMIN_EMAILS || "").split(",").map((e2) => e2.trim().toLowerCase()).filter(Boolean),
   discordUrl: sanitizeDiscordUrl(process.env.DISCORD_URL),
   discordClientId: cleanEnv(process.env.DISCORD_CLIENT_ID),
