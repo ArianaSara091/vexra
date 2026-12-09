@@ -46,9 +46,9 @@ Error generating stack: `+l.message+`
   .vexra-profile-card .vexra-card-details h1 { overflow-wrap: anywhere; }
   .vexra-profile-card .vexra-card-details > div:first-child > div:first-child { justify-content: center; flex-wrap: nowrap; gap: 5px; width: 100%; }
   .vexra-profile-card .vexra-card-details > div:first-child > div:first-child h1 { flex: 0 1 auto; min-width: 0; font-size: clamp(18px, 5vw, 23px); }
-  .vexra-profile-card .vexra-badge-showcase { flex: 0 1 auto; flex-wrap: nowrap; justify-content: center; gap: 2px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-  .vexra-profile-card .vexra-badge-showcase button { width: 19px; height: 19px; min-width: 19px; justify-content: center; gap: 0; padding: 2px; border-radius: 6px; }
-  .vexra-profile-card .vexra-badge-showcase button svg { width: 12px; height: 12px; }
+  .vexra-profile-card .vexra-badge-showcase { flex: 0 1 auto; display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 3px; padding: 4px 7px; border: 1px solid rgba(244,213,141,.42); border-radius: 999px; background: rgba(8,10,16,.48); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+  .vexra-profile-card .vexra-badge-showcase button { width: 24px; height: 24px; min-width: 24px; justify-content: center; gap: 0; padding: 3px; border-radius: 999px; }
+  .vexra-profile-card .vexra-badge-showcase button svg { width: 16px; height: 16px; }
   .vexra-profile-card .vexra-badge-showcase button span { display: none; }
 }`}),"\\n",jt&&(0,K.jsxs)("div",{"aria-hidden":"true",className:"pointer-events-none absolute inset-0 z-[60] flex items-center justify-center bg-[#050505]/95",style:{animation:"vexra-intro-warning-out 2.8s ease forwards"},children:[(0,K.jsx)("style",{children:`@keyframes vexra-intro-warning-out {
             0% { opacity: 0; }
