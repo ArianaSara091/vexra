@@ -56,24 +56,25 @@ const NAV_GROUPS = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
   ]},
   { label: 'Shop', items: [
-    { id: 'shop', label: 'Shop', icon: Coins, preview: false },
-    { id: 'shop', label: 'Tokens', icon: Coins, preview: false },
+    { id: 'shop', label: 'Shop & Tokens', icon: Coins, preview: false },
   ]},
   { label: 'Clans', items: [
     { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
   ]},
   { label: 'Customize', items: [
-    { id: 'look', label: 'Customize', icon: Palette, preview: true },
-    { id: 'templates', label: 'Templates', icon: LayoutTemplate, preview: false },
-    { id: 'christmas-tree', label: 'Christmas Tree', icon: TreePine, preview: false },
+    { id: 'editor', label: 'Profile', icon: UserCog, preview: true },
+    { id: 'look', label: 'Look', icon: Palette, preview: true },
     { id: 'backgrounds', label: 'Background', icon: ImageIcon, preview: true },
     { id: 'effects', label: 'Effects', icon: MousePointer, preview: true },
     { id: 'music', label: 'Music', icon: Music, preview: true },
     { id: 'links', label: 'Links', icon: Link2, preview: true },
     { id: 'badges', label: 'Badges', icon: Award, preview: false },
+    { id: 'templates', label: 'Templates', icon: LayoutTemplate, preview: false },
+  ]},
+  { label: 'Community', items: [
+    { id: 'christmas-tree', label: 'Christmas Tree', icon: TreePine, preview: false },
   ]},
   { label: 'Account', items: [
-    { id: 'editor', label: 'Profile', icon: UserCog, preview: true },
     { id: 'settings', label: 'Settings', icon: Settings, preview: false },
     { id: 'custom-domains', label: 'Custom Domains', icon: Globe, preview: false },
   ]},
