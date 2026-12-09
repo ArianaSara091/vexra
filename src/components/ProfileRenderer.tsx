@@ -44,7 +44,15 @@ const CRIMSON_GLASS_PROFILE_CSS = `.vexra-profile-root .vexra-profile-card { bor
 .vexra-profile-root .vexra-card-socials a:hover { border-color: rgba(255,65,80,.8) !important; box-shadow: 0 0 18px rgba(239,35,55,.2); }
 .vexra-profile-root .vexra-music-player { border-color: rgba(239,35,55,.34) !important; background: linear-gradient(120deg,rgba(45,8,15,.55),rgba(8,8,11,.72)) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
 .vexra-profile-root .vexra-music-player .vexra-slider { accent-color: #ef2337; }
-@media (prefers-reduced-motion: no-preference) { .vexra-profile-root .vexra-profile-card { animation: vexra-crimson-glow 5s ease-in-out infinite alternate; } @keyframes vexra-crimson-glow { from { box-shadow: 0 24px 70px rgba(0,0,0,.58), 0 0 20px rgba(239,35,55,.16), inset 0 1px 0 rgba(255,255,255,.09); } to { box-shadow: 0 24px 70px rgba(0,0,0,.58), 0 0 34px rgba(239,35,55,.29), inset 0 1px 0 rgba(255,255,255,.09); } } }`;
+@media (prefers-reduced-motion: no-preference) { .vexra-profile-root .vexra-profile-card { animation: vexra-crimson-glow 5s ease-in-out infinite alternate; } @keyframes vexra-crimson-glow { from { box-shadow: 0 24px 70px rgba(0,0,0,.58), 0 0 20px rgba(239,35,55,.16), inset 0 1px 0 rgba(255,255,255,.09); } to { box-shadow: 0 24px 70px rgba(0,0,0,.58), 0 0 34px rgba(239,35,55,.29), inset 0 1px 0 rgba(255,255,255,.09); } } }
+.vexra-profile-root .vexra-rain-layer { position: fixed; inset: 0; z-index: 10; pointer-events: none; overflow: hidden; opacity: .42; background-image: repeating-linear-gradient(105deg, transparent 0 34px, rgba(255,255,255,0) 35px, rgba(255,255,255,.25) 36px, transparent 38px 76px); background-size: 180px 260px; animation: vexra-rain-fall .72s linear infinite; mask-image: linear-gradient(to bottom, transparent, black 12%, black 88%, transparent); }
+@keyframes vexra-rain-fall { from { background-position: 0 -260px; } to { background-position: -40px 0; } }
+.vexra-profile-root .vexra-badge-showcase { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:9px 11px; border:1px solid rgba(239,35,55,.24); border-radius:18px; background:linear-gradient(110deg,rgba(42,9,15,.55),rgba(8,8,11,.48)); box-shadow:inset 0 1px 0 rgba(255,255,255,.05); }
+.vexra-profile-root .vexra-music-player { padding:13px !important; border-radius:18px !important; }
+.vexra-profile-root .vexra-music-player .vexra-music-cover { width:52px !important; height:52px !important; border-radius:12px !important; }
+.vexra-profile-root .vexra-music-player .vexra-music-play { width:34px !important; height:34px !important; border-radius:999px !important; box-shadow:0 0 18px rgba(239,35,55,.28); }
+@media (prefers-reduced-motion: reduce) { .vexra-profile-root .vexra-rain-layer { animation:none; } }
+`;
 
 const WINTER_WONDERLAND_PROFILE_CSS = `.vexra-profile-root { background: radial-gradient(ellipse at 18% 12%, rgba(114,204,244,.24), transparent 38%), radial-gradient(ellipse at 82% 78%, rgba(181,226,255,.16), transparent 42%), linear-gradient(145deg,#071522 0%,#102d43 48%,#07121e 100%) !important; }
 .vexra-profile-root::after { content: ""; position: absolute; inset: 0; z-index: 15; pointer-events: none; opacity: .46; background-image: radial-gradient(2px 2px at 12% 18%,rgba(255,255,255,.95) 50%,transparent 100%), radial-gradient(3px 3px at 34% 72%,rgba(211,241,255,.85) 50%,transparent 100%), radial-gradient(2px 2px at 68% 28%,rgba(255,255,255,.9) 50%,transparent 100%), radial-gradient(2px 2px at 88% 62%,rgba(211,241,255,.8) 50%,transparent 100%), radial-gradient(1.5px 1.5px at 52% 46%,rgba(255,255,255,.8) 50%,transparent 100%); background-size: 260px 260px; }
@@ -183,6 +191,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       {showWinterTheme && <style>{WINTER_WONDERLAND_PROFILE_CSS}</style>}
       {profileThemeStyle && <style>{profileThemeStyle}</style>}
       {useCrimsonGlass && <style>{CRIMSON_GLASS_PROFILE_CSS}</style>}
+      {useCrimsonGlass && !isPreview && <div className="vexra-rain-layer" aria-hidden="true" />}
       <style>{".vexra-profile-root, .vexra-profile-root * { box-sizing: border-box; }\n.vexra-profile-root { width: 100%; min-width: 0; overflow-x: clip; }\n.vexra-profile-viewport { width: 100%; min-width: 0; }\n.vexra-profile-card { min-width: 0; }\n.vexra-profile-card img, .vexra-profile-card video { max-width: 100%; }\n.vexra-profile-card a, .vexra-profile-card p { overflow-wrap: anywhere; }\n@media (min-width: 1024px) { .vexra-profile-card { width: min(100%, 760px); } .vexra-profile-card[data-card-layout=wide] { width: min(100%, 1040px); } }\n@media (max-width: 640px) { .vexra-profile-viewport { align-items: flex-start; } .vexra-profile-card { width: 100%; } .vexra-profile-card .vexra-card-identity { gap: 12px; } .vexra-profile-card h1 { overflow-wrap: anywhere; } }"}</style>\n
       {showIntroWarning && (
         <div
@@ -394,23 +403,24 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                   </h1>
 
                   {badges.length > 0 && (
-                    <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-white/12 bg-black/25 px-1.5 py-0.5 shadow-inner backdrop-blur-md">
+                    <div className="vexra-badge-showcase max-w-full">
                       {badges.map((badge) => {
                         const isVexraOwner = badge.id === 'owner';
                         const badgeColor = isVexraOwner ? '#F4D58D' : (/^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent);
                         const isSelected = selectedBadge?.id === badge.id;
                         return (
-                          <span key={badge.id} className={'relative inline-flex ' + (isVexraOwner ? 'rounded-full bg-[#D8B46A]/8 p-[1px]' : '')}>
+                          <span key={badge.id} className="relative inline-flex">
                             <button
                               type="button"
                               onClick={() => setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))}
                               title={badge.name}
                               aria-label={badge.name + ' badge'}
                               aria-pressed={isSelected}
-                              className={'flex items-center justify-center rounded-full transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 cursor-pointer ' + (isVexraOwner ? 'h-5 w-5 ring-1 ring-[#F4D58D]/35' : 'h-5 w-5') + (isSelected ? ' bg-white/10' : '')}
+                              className="flex items-center gap-1.5 rounded-full px-2 py-1 transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 cursor-pointer"
                               style={{ color: badgeColor, ['--tw-ring-color' as string]: badgeColor }}
                             >
                               <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className={isVexraOwner ? 'h-3.5 w-3.5' : 'h-3.5 w-3.5'} />
+                              <span className="text-[10px] font-semibold text-white/85">{badge.name}</span>
                             </button>
                             {isSelected && (
                               <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#17191f]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">
@@ -542,7 +552,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
             {profile.musicVisible && safeMusicUrl && (
               <div className="vexra-music-player rounded-xl border border-white/10 bg-black/35 px-3 py-2.5">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#141720]">
+                  <div className="vexra-music-cover flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#141720]">
                     {safeCoverUrl ? (
                       <img
                         src={safeCoverUrl}
@@ -583,7 +593,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                       type="button"
                       onClick={toggleAudio}
                       aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
-                      className="flex h-7 w-7 items-center justify-center rounded-md text-white transition-transform hover:scale-105 cursor-pointer"
+                      className="vexra-music-play flex h-7 w-7 items-center justify-center rounded-md text-white transition-transform hover:scale-105 cursor-pointer"
                       style={{ backgroundColor: accent }}
                     >
                       {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 ml-0.5" />}
