@@ -51755,7 +51755,10 @@ function createBackendApp(options) {
        ORDER BY cm.rank DESC, cm.joined_at ASC`
     ).all(req.params.id);
     const myMembership = db.prepare("SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?").get(req.params.id, req.authUser.id);
-    res.json({ clan, members, myRank: Number(myMembership?.rank || 0), canManage: Boolean(myMembership?.rank === 6) });
+    const ownApplication = db.prepare(
+      "SELECT id, message, status, created_at AS createdAt, reviewed_at AS reviewedAt FROM clan_applications WHERE clan_id = ? AND user_id = ?"
+    ).get(req.params.id, req.authUser.id) || null;
+    res.json({ clan, members, myRank: Number(myMembership?.rank || 0), canManage: Boolean(myMembership?.rank === 6), ownApplication });
   });
   app.patch("/api/clans/:id/settings", requireAuth, (req, res) => {
     const actor = db.prepare("SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?").get(req.params.id, req.authUser.id);
@@ -51800,6 +51803,85 @@ function createBackendApp(options) {
       }
       res.status(500).json({ error: "Could not save clan settings." });
     }
+  });
+  app.post("/api/clans/:id/applications", requireAuth, (req, res) => {
+    const clan = db.prepare("SELECT id FROM clans WHERE id = ?").get(req.params.id);
+    if (!clan) {
+      res.status(404).json({ error: "Clan not found." });
+      return;
+    }
+    const membership = db.prepare("SELECT clan_id FROM clan_members WHERE user_id = ?").get(req.authUser.id);
+    if (membership) {
+      res.status(409).json({ error: "You must leave your current clan before applying to another one." });
+      return;
+    }
+    const message = typeof req.body?.message === "string" ? req.body.message.trim().slice(0, 500) : "";
+    const existing = db.prepare("SELECT id, status FROM clan_applications WHERE clan_id = ? AND user_id = ?").get(req.params.id, req.authUser.id);
+    if (existing?.status === "pending") {
+      res.status(409).json({ error: "You already have a pending application for this clan." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    if (existing) {
+      db.prepare("UPDATE clan_applications SET message = ?, status = 'pending', reviewed_by = '', reviewed_at = NULL, created_at = ? WHERE id = ?").run(message, now, existing.id);
+      res.json({ success: true, applicationId: existing.id, status: "pending", message: "Your application has been resubmitted." });
+      return;
+    }
+    const id = import_crypto5.default.randomUUID();
+    db.prepare("INSERT INTO clan_applications (id, clan_id, user_id, message, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)").run(id, req.params.id, req.authUser.id, message, now);
+    res.status(201).json({ success: true, applicationId: id, status: "pending", message: "Your application has been sent." });
+  });
+  app.get("/api/clans/:id/applications", requireAuth, (req, res) => {
+    const actor = db.prepare("SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?").get(req.params.id, req.authUser.id);
+    if (!actor || actor.rank < 3) {
+      res.status(403).json({ error: "You do not have permission to view clan applications." });
+      return;
+    }
+    const applications = db.prepare(
+      `SELECT a.id, a.user_id AS userId, u.username, a.message, a.status,
+              a.created_at AS createdAt, a.reviewed_at AS reviewedAt
+       FROM clan_applications a JOIN users u ON u.id = a.user_id
+       WHERE a.clan_id = ? AND a.status = 'pending'
+       ORDER BY a.created_at ASC`
+    ).all(req.params.id);
+    res.json({ applications });
+  });
+  app.patch("/api/clans/:id/applications/:applicationId", requireAuth, (req, res) => {
+    const actor = db.prepare("SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?").get(req.params.id, req.authUser.id);
+    if (!actor || actor.rank < 4) {
+      res.status(403).json({ error: "Only Owner, Co-Leader or Officer can review applications." });
+      return;
+    }
+    const decision = req.body?.decision;
+    if (decision !== "accepted" && decision !== "rejected") {
+      res.status(400).json({ error: "Choose accept or reject." });
+      return;
+    }
+    const application = db.prepare("SELECT id, user_id AS userId, status FROM clan_applications WHERE id = ? AND clan_id = ?").get(req.params.applicationId, req.params.id);
+    if (!application || application.status !== "pending") {
+      res.status(404).json({ error: "Pending application not found." });
+      return;
+    }
+    if (decision === "accepted") {
+      const currentMembership = db.prepare("SELECT clan_id FROM clan_members WHERE user_id = ?").get(application.userId);
+      if (currentMembership) {
+        res.status(409).json({ error: "This user has already joined a clan." });
+        return;
+      }
+      const count = db.prepare("SELECT COUNT(*) AS count FROM clan_members WHERE clan_id = ?").get(req.params.id);
+      if (Number(count.count) >= 50) {
+        res.status(409).json({ error: "This clan has reached its 50-member limit." });
+        return;
+      }
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    db.transaction(() => {
+      db.prepare("UPDATE clan_applications SET status = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?").run(decision, req.authUser.id, now, application.id);
+      if (decision === "accepted") {
+        db.prepare("INSERT INTO clan_members (clan_id, user_id, role, rank, joined_at) VALUES (?, ?, 'member', 2, ?)").run(req.params.id, application.userId, now);
+      }
+    })();
+    res.json({ success: true, status: decision });
   });
   app.post("/api/clans/:id/members", requireAuth, (req, res) => {
     const actor = db.prepare("SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?").get(req.params.id, req.authUser.id);
