@@ -164,7 +164,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`vexra-profile-root relative w-full overflow-hidden bg-[#080808] text-[#F8FAFC] ${
+      className={`vexra-profile-root relative w-full overflow-visible bg-transparent text-[#F8FAFC] ${
         isPreview ? 'min-h-[640px] h-full' : 'min-h-screen'
       } ${profile.cursorPreset !== 'default' ? 'cursor-none' : ''}`}
       style={{ fontFamily: `'${profile.fontFamily || 'Outfit'}', 'Plus Jakarta Sans', sans-serif` }}
@@ -212,7 +212,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       {/* Background Layer */}
       {profile.backgroundType !== 'none' && safeBgUrl && !bgFailed && (
         <div
-          className="pointer-events-none absolute inset-0 overflow-hidden"
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
           style={{
             filter: profile.backgroundBlur > 0 ? `blur(${profile.backgroundBlur}px)` : undefined,
             transform: profile.backgroundBlur > 0 ? 'scale(1.06)' : undefined,
@@ -243,7 +243,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
       {/* Contrast Scrim */}
       <div
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none fixed inset-0 z-0"
         style={{
           background: `radial-gradient(circle at 50% 25%, rgba(8,8,8,${Math.max(
             0.25,
