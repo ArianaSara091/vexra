@@ -133,6 +133,12 @@ export const api = {
   purchaseShopProduct(productId: string) {
     return request<{ success: boolean; orderId: string; balance: number; status: string }>(`/api/shop/products/${encodeURIComponent(productId)}/purchase`, { method: 'POST' });
   },
+  getAdminTokenUser(identifier: string) {
+    return request<{ user: { id: string; username: string; email: string; balance: number }; transactions: Array<{ id: string; amount: number; balanceAfter: number; type: string; description: string; createdAt: string }> }>(`/api/admin/tokens/user?q=${encodeURIComponent(identifier)}`);
+  },
+  adjustAdminUserTokens(userId: string, amount: number, reason: string) {
+    return request<{ success: boolean; balance: number; message: string }>(`/api/admin/tokens/users/${encodeURIComponent(userId)}`, { method: 'POST', body: JSON.stringify({ amount, reason }) });
+  },
   getAdminShopProducts() {
     return request<{ products: Array<{ id: string; name: string; description: string; imageUrl: string; category: string; rewardType: string; rewardConfigJson: string; stripeEnabled: number; stripePriceCents: number; tokenEnabled: number; tokenPrice: number; active: number; createdAt: string; updatedAt: string }> }>('/api/admin/shop/products');
   },
