@@ -78,3 +78,20 @@ jobs:
 
           echo "Could not publish build artifacts after 5 attempts"
           exit 1
+
+      - name: Deploy frontend to cPanel via FTPS
+        if: ${{ success() && secrets.CPANEL_FTP_HOST != '' && secrets.CPANEL_FTP_USERNAME != '' && secrets.CPANEL_FTP_PASSWORD != '' && secrets.CPANEL_FTP_SERVER_DIR != '' }}
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.CPANEL_FTP_HOST }}
+          username: ${{ secrets.CPANEL_FTP_USERNAME }}
+          password: ${{ secrets.CPANEL_FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: ./dist/
+          server-dir: ${{ secrets.CPANEL_FTP_SERVER_DIR }}
+          dangerous-clean-slate: false
+
+      - name: Explain skipped cPanel deployment
+        if: ${{ success() && (secrets.CPANEL_FTP_HOST == '' || secrets.CPANEL_FTP_USERNAME == '' || secrets.CPANEL_FTP_PASSWORD == '' || secrets.CPANEL_FTP_SERVER_DIR == '') }}
+        run: echo "cPanel deployment skipped: configure CPANEL_FTP_HOST, CPANEL_FTP_USERNAME, CPANEL_FTP_PASSWORD and CPANEL_FTP_SERVER_DIR."
+
