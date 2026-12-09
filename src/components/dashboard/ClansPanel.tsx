@@ -25,6 +25,7 @@ export function ClansPanel() {
   const [memberUsername, setMemberUsername] = useState('');
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
+  const [activeClanTab, setActiveClanTab] = useState('overview');
   const [loading, setLoading] = useState(true);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -77,43 +78,102 @@ export function ClansPanel() {
   if (loading) return <div className="p-6 text-white/60">Loading VEXRA Clans…</div>;
   if (!data) return <div className="p-6 text-rose-300">{notice || 'Clans are unavailable.'}</div>;
 
-  if (details) return <div className="space-y-5 p-4 sm:p-6">
-    <button type="button" onClick={() => setDetails(null)} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-4 py-2.5 text-sm font-semibold text-white/75 transition hover:bg-white/[.08]"><ArrowLeft size={16}/> Back to clans</button>
-    {notice && <div className="rounded-xl border border-white/10 bg-white/[.04] p-3 text-sm text-white/75">{notice}</div>}
-    <div className="rounded-3xl border border-violet-400/30 bg-gradient-to-br from-violet-500/15 via-[#111118] to-[#0b0b0d] p-5 sm:p-7">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div><span className="inline-flex rounded-xl border border-violet-400/40 bg-violet-500/10 px-4 py-2 text-xl font-black tracking-widest text-violet-300">{details.clan.tag}</span><h3 className="mt-5 text-3xl font-bold text-white">{details.clan.name}</h3><p className="mt-2 text-sm text-white/50">{details.clan.description || 'No clan description yet.'}</p></div>
-        <div className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white/70">{details.clan.memberCount}/50 members</div>
+  if (details) {
+    const clanColor = /^#[0-9a-fA-F]{6}$/.test(details.clan.color || '') ? details.clan.color : '#8b5cf6';
+    const rankCounts = RANKS.map(rank => ({ ...rank, count: details.members.filter(member => member.rank === rank.rank).length }));
+    const tabs = ['overview', 'members', 'rules', 'roles', 'applications', 'targets'];
+    const tabLabels: Record<string, string> = { overview: 'Overview', members: 'Members', rules: 'Rules', roles: 'Roles', applications: 'Applications', targets: 'Targets' };
+    const permissions = [
+      ['View applications', [6, 5, 4, 3]],
+      ['Accept / reject applications', [6, 5, 4]],
+      ['Kick lower members', [6, 5, 4]],
+      ['Change member roles', [6, 5]],
+      ['Edit application form', [6, 5]],
+      ['Edit role names and colors', [6, 5]],
+      ['Edit clan details', [6, 5]],
+      ['Edit clan rules', [6, 5]],
+      ['Manage clan targets', [6, 5]],
+      ['Spend clan tokens', [6, 5]],
+      ['Create and revoke invite links', [6, 5]],
+      ['View activity logs', [6, 5]],
+      ['Rename clan and change tag', [6]],
+      ['Transfer / delete clan', [6]],
+    ];
+    return <div className="space-y-5 p-4 sm:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <button type="button" onClick={() => { setDetails(null); setActiveClanTab('overview'); }} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-4 py-2.5 text-sm font-semibold text-white/75 transition hover:bg-white/[.08]"><ArrowLeft size={16}/> All clans</button>
+        <button type="button" onClick={() => void run('refresh', async () => {})} className="rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-white/60"><RefreshCw size={17}/></button>
       </div>
-      <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-white/60">
-        <span className="rounded-full border border-white/10 bg-white/[.05] px-3 py-2">👁 {details.clan.memberCount} members</span>
-        {details.myRank > 0 && <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-amber-300"><Crown size={13} className="mr-1 inline"/> You: {RANKS.find(r => r.rank === details.myRank)?.name || 'Member'}</span>}
-      </div>
-    </div>
-    <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6">
-      <div className="mb-4 flex items-center justify-between gap-3"><div><h3 className="text-xl font-bold text-white">Members</h3><p className="mt-1 text-sm text-white/45">Manage your clan roster and ranks.</p></div><button type="button" onClick={() => void run('refresh', async () => {})} className="rounded-xl border border-white/10 p-2 text-white/60"><RefreshCw size={17}/></button></div>
-      {details.canManage && <form onSubmit={e => { e.preventDefault(); void run('add', async () => { const result = await api.addClanMember(details.clan.id, memberUsername); setMemberUsername(''); setNotice(result.username + ' added to the clan.'); }); }} className="mb-5 flex flex-col gap-2 sm:flex-row">
-        <input required minLength={2} maxLength={32} value={memberUsername} onChange={e => setMemberUsername(e.target.value)} placeholder="Enter VEXRA username" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none focus:border-violet-400"/>
-        <button disabled={!!busy} className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><UserPlus size={16}/> Add member</button>
-      </form>}
-      <div className="space-y-3">
-        {details.members.map(member => {
-          const rank = RANKS.find(r => r.rank === member.rank) || RANKS[4];
-          return <article key={member.userId} className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/[.08] bg-[#151517] p-3 sm:p-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-sm font-black" style={{ color: rank.color, borderColor: rank.color + '55', backgroundColor: rank.color + '18' }}>{member.rank}</div>
-            <div className="min-w-0 flex-1"><p className="truncate font-semibold text-white">{member.username}</p><p className="mt-0.5 text-xs" style={{ color: rank.color }}>{rank.name}</p></div>
-            {details.canManage && member.rank !== 6 && <div className="flex items-center gap-2">
-              <select aria-label={'Rank for ' + member.username} value={member.rank} onChange={e => void run('rank:' + member.userId, async () => { await api.setClanMemberRank(details.clan.id, member.userId, Number(e.target.value)); })} className="max-w-[135px] rounded-lg border border-white/10 bg-[#09090b] px-2 py-2 text-xs text-white">
-                {RANKS.filter(r => r.rank < 6).map(r => <option key={r.rank} value={r.rank}>{r.rank}. {r.name}</option>)}
-              </select>
-              <button type="button" title={'Remove ' + member.username} onClick={() => { if (window.confirm('Remove ' + member.username + ' from this clan?')) void run('remove:' + member.userId, async () => { await api.removeClanMember(details.clan.id, member.userId); }); }} className="rounded-lg border border-rose-400/20 p-2 text-rose-300 hover:bg-rose-400/10"><Trash2 size={15}/></button>
-            </div>}
-          </article>;
-        })}
-      </div>
-    </section>
-    <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6"><h3 className="text-xl font-bold text-white">Ranks</h3><div className="mt-4 space-y-2">{RANKS.map(r => <div key={r.rank} className="flex items-center gap-3 rounded-xl border border-white/[.07] bg-[#151517] p-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl border text-sm font-bold" style={{ color: r.color, borderColor: r.color + '55', backgroundColor: r.color + '18' }}>{r.rank}</span><strong style={{ color: r.color }}>{r.name}</strong><span className="ml-auto text-sm text-white/40">{details.members.filter(m => m.rank === r.rank).length}</span></div>)}</div></section>
-  </div>;
+      {notice && <div className="rounded-xl border border-white/10 bg-white/[.04] p-3 text-sm text-white/75">{notice}</div>}
+
+      <section className="relative isolate overflow-hidden rounded-[2rem] border p-5 sm:p-8" style={{ borderColor: clanColor + '70', background: details.clan.bannerUrl ? `linear-gradient(90deg, rgba(0,0,0,.82), rgba(0,0,0,.46)), url("${details.clan.bannerUrl}") center/cover` : `radial-gradient(ellipse at top left, ${clanColor}30, transparent 55%), linear-gradient(135deg, #171719, #09090b)`, boxShadow: `0 16px 55px ${clanColor}12` }}>
+        <div className="relative flex min-h-48 flex-col justify-end">
+          <div className="mb-5 flex items-start justify-between gap-4">
+            <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border-2 bg-black/40 text-xl font-black text-white" style={{ borderColor: clanColor }}>
+              {details.clan.iconUrl ? <img src={details.clan.iconUrl} alt="" className="h-full w-full object-cover"/> : <ShieldCheck size={34} style={{ color: clanColor }}/>}
+            </div>
+            {details.myRank > 0 && <span className="rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-300"><Crown size={13} className="mr-1 inline"/> You: {RANKS.find(r => r.rank === details.myRank)?.name || 'Member'}</span>}
+          </div>
+          <p className="text-sm font-bold tracking-[.22em]" style={{ color: clanColor }}>{details.clan.tag}</p>
+          <h1 className="mt-1 break-words text-4xl font-black tracking-tight text-white sm:text-5xl">{details.clan.name}</h1>
+          <p className="mt-2 max-w-2xl text-sm text-white/65">{details.clan.description || 'No clan description yet.'}</p>
+          <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-white/75">
+            <span className="rounded-full border border-white/20 bg-black/35 px-3 py-2">{details.clan.memberCount}/50 members</span>
+            <span className="rounded-full border border-white/20 bg-black/35 px-3 py-2">{details.members.length} members listed</span>
+            <span className="rounded-full border border-white/20 bg-black/35 px-3 py-2">{details.clan.createdAt ? new Date(details.clan.createdAt).toLocaleDateString() : 'Clan'}</span>
+          </div>
+        </div>
+      </section>
+
+      <nav className="flex gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[#111113] p-2" aria-label="Clan sections">
+        {tabs.map(tab => <button key={tab} type="button" onClick={() => setActiveClanTab(tab)} className="shrink-0 rounded-xl px-4 py-3 text-sm font-bold transition" style={activeClanTab === tab ? { color: clanColor, backgroundColor: clanColor + '20', boxShadow: `inset 0 0 0 1px ${clanColor}55` } : { color: 'rgba(255,255,255,.55)' }}>
+          {tabLabels[tab]}{tab === 'members' && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-xs">{details.members.length}</span>}
+        </button>)}
+      </nav>
+
+      {activeClanTab === 'overview' && <div className="space-y-5">
+        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6">
+          <h2 className="text-xl font-bold text-white">Info</h2>
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl border p-5 text-center" style={{ borderColor: clanColor + '40', backgroundColor: clanColor + '10' }}><strong className="block text-3xl text-white">{details.clan.memberCount}<span className="text-base text-white/40">/50</span></strong><span className="mt-1 block text-sm text-white/55">Members</span></div>
+            <div className="rounded-2xl border p-5 text-center" style={{ borderColor: clanColor + '40', backgroundColor: clanColor + '10' }}><strong className="block text-3xl text-white">{rankCounts.filter(r => r.count > 0).length}</strong><span className="mt-1 block text-sm text-white/55">Ranks in use</span></div>
+            <div className="rounded-2xl border p-5 text-center" style={{ borderColor: clanColor + '40', backgroundColor: clanColor + '10' }}><strong className="block text-3xl text-white">{details.members.filter(m => m.rank >= 4).length}</strong><span className="mt-1 block text-sm text-white/55">Leadership</span></div>
+            <div className="rounded-2xl border p-5 text-center" style={{ borderColor: clanColor + '40', backgroundColor: clanColor + '10' }}><strong className="block text-3xl text-white">{details.clan.tag}</strong><span className="mt-1 block text-sm text-white/55">Clan tag</span></div>
+          </div>
+          <div className="mt-6 divide-y divide-white/10 text-sm">
+            <div className="flex justify-between gap-4 py-4"><span className="text-white/45">Created</span><strong className="text-right text-white">{details.clan.createdAt ? new Date(details.clan.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</strong></div>
+            <div className="flex justify-between gap-4 py-4"><span className="text-white/45">Name</span><strong className="text-right text-white">{details.clan.name}</strong></div>
+            <div className="flex justify-between gap-4 py-4"><span className="text-white/45">Tag</span><strong className="rounded-lg border px-3 py-1 font-mono" style={{ color: clanColor, borderColor: clanColor + '66', backgroundColor: clanColor + '14' }}>{details.clan.tag}</strong></div>
+            <div className="flex justify-between gap-4 py-4"><span className="text-white/45">Members</span><strong className="text-white">{details.members.length}</strong></div>
+          </div>
+        </section>
+        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6"><h2 className="text-xl font-bold text-white">Ranks</h2><div className="mt-4 space-y-2">{rankCounts.map(r => <div key={r.rank} className="flex items-center gap-3 rounded-2xl border border-white/[.07] bg-[#151517] p-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl border text-base font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.rank}</span><strong style={{ color: r.color }}>{r.name}</strong><span className="ml-auto text-sm text-white/40">{r.count}</span></div>)}</div></section>
+      </div>}
+
+      {activeClanTab === 'members' && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold text-white">Members</h2><p className="mt-1 text-sm text-white/45">Manage your clan roster and ranks.</p></div><span className="text-sm text-white/45">{details.members.length}/50</span></div>
+        {details.canManage && <form onSubmit={e => { e.preventDefault(); void run('add', async () => { const result = await api.addClanMember(details.clan.id, memberUsername); setMemberUsername(''); setNotice(result.username + ' added to the clan.'); }); }} className="mb-5 flex flex-col gap-2 sm:flex-row">
+          <input required minLength={2} maxLength={32} value={memberUsername} onChange={e => setMemberUsername(e.target.value)} placeholder="Enter VEXRA username" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none focus:border-white/30"/>
+          <button disabled={!!busy} className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white disabled:opacity-50" style={{ backgroundColor: clanColor }}><UserPlus size={16}/> Add member</button>
+        </form>}
+        <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b border-white/10 text-white/40"><th className="px-3 py-4">Name</th><th className="px-3 py-4">Role</th><th className="px-3 py-4">Rank</th><th className="px-3 py-4">Joined</th><th className="px-3 py-4 text-right">Actions</th></tr></thead><tbody>
+          {details.members.map(member => { const rank = RANKS.find(r => r.rank === member.rank) || RANKS[5]; return <tr key={member.userId} className="border-b border-white/[.08] last:border-0"><td className="px-3 py-4"><span className="font-bold text-white">{member.username}</span><span className="mt-1 block text-xs text-white/35">{member.rank === 6 ? 'Clan owner' : 'Clan member'}</span></td><td className="px-3 py-4"><span className="inline-flex rounded-full border px-3 py-1.5 text-xs font-bold" style={{ color: rank.color, borderColor: rank.color + '66', backgroundColor: rank.color + '18' }}><Users size={13} className="mr-1 inline"/> {rank.name}</span></td><td className="px-3 py-4 font-bold text-white">{member.rank}</td><td className="px-3 py-4 text-white/45">{member.joinedAt ? new Date(member.joinedAt).toLocaleDateString() : '—'}</td><td className="px-3 py-4"><div className="flex justify-end gap-2">{details.canManage && member.rank !== 6 && <>
+            <select aria-label={'Rank for ' + member.username} value={member.rank} onChange={e => void run('rank:' + member.userId, async () => { await api.setClanMemberRank(details.clan.id, member.userId, Number(e.target.value)); })} className="max-w-[145px] rounded-lg border border-white/10 bg-[#09090b] px-2 py-2 text-xs text-white">{RANKS.filter(r => r.rank < 6).map(r => <option key={r.rank} value={r.rank}>{r.rank}. {r.name}</option>)}</select>
+            <button type="button" title={'Remove ' + member.username} onClick={() => { if (window.confirm('Remove ' + member.username + ' from this clan?')) void run('remove:' + member.userId, async () => { await api.removeClanMember(details.clan.id, member.userId); }); }} className="rounded-lg border border-rose-400/20 p-2 text-rose-300 hover:bg-rose-400/10"><Trash2 size={15}/></button>
+          </>}</div></td></tr>; })}
+        </tbody></table></div>
+      </section>}
+
+      {activeClanTab === 'rules' && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6"><h2 className="text-xl font-bold text-white">Clan rules</h2><p className="mt-3 text-sm text-white/45">This clan has no rules yet.</p></section>}
+
+      {activeClanTab === 'roles' && <div className="space-y-5">
+        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6"><h2 className="text-xl font-bold text-white">Roles</h2><p className="mt-3 text-sm leading-7 text-white/50">Role 6 is always the owner. Role 5 is Co-Leader. Roles 3 to 1 are member ranks.</p><div className="mt-5 space-y-2">{RANKS.map(r => <div key={r.rank} className="flex items-center gap-3 rounded-2xl border border-white/[.07] bg-[#151517] p-4"><span className="flex h-11 w-11 items-center justify-center rounded-xl border font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.rank}</span><span className="rounded-full border px-4 py-2 text-sm font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.name}</span></div>)}</div></section>
+        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6"><h2 className="text-xl font-bold text-white">What each role can do</h2><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b border-white/10 text-center">{[6,5,4,3].map(rank => <th key={rank} className="px-3 py-3" style={{ color: RANKS.find(r => r.rank === rank)?.color }}>{rank}</th>)}</tr></thead><tbody>{permissions.map(([label, allowed]) => <tr key={String(label)} className="border-b border-white/[.08]"><td className="px-3 py-3 text-white/55">{label}</td>{[6,5,4,3].map(rank => <td key={rank} className="px-3 py-3 text-center font-bold">{(allowed as number[]).includes(rank) ? <span className="text-emerald-400">✓</span> : <span className="text-white/20">–</span>}</td>)}</tr>)}</tbody></table></div></section>
+      </div>}
+
+      {(activeClanTab === 'applications' || activeClanTab === 'targets') && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6"><h2 className="text-xl font-bold text-white">{tabLabels[activeClanTab]}</h2><p className="mt-3 text-sm text-white/45">{activeClanTab === 'applications' ? 'Clan applications are not enabled yet.' : 'No clan targets have been created yet.'}</p></section>}
+    </div>;
+  }
 
   return <div className="space-y-5 p-4 sm:p-6">
     <h2 className="text-2xl font-bold text-white">Clans</h2>
