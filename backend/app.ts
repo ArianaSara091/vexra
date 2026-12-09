@@ -432,7 +432,7 @@ function hasConfiguredOwnerBadge(userId: string | undefined): boolean {
 
 function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): void {
   requireAuth(req, res, () => {
-    if (!req.authUser?.id || req.authUser.id !== config.ownerUserId) {
+    if (!hasConfiguredOwnerBadge(req.authUser?.id)) {
       res.status(403).json({ error: 'Configured Owner ID required.' });
       return;
     }
@@ -442,7 +442,7 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): vo
 
 function requireOwner(req: AuthedRequest, res: Response, next: NextFunction): void {
   requireAuth(req, res, () => {
-    if (!req.authUser?.id || req.authUser.id !== config.ownerUserId) {
+    if (!hasConfiguredOwnerBadge(req.authUser?.id)) {
       res.status(403).json({ error: 'Configured Owner ID required.' });
       return;
     }
