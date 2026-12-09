@@ -1,4 +1,5 @@
 import React from 'react';
+import { Crown, Lock } from 'lucide-react';
 import { ProfileConfig } from '../../types/vexra';
 
 const CARD_LAYOUT_MARKERS = {
@@ -39,7 +40,9 @@ const layouts: { id: CardLayout; title: string; description: string }[] = [
   { id: 'luxury', title: 'Luxury', description: 'An elegant dark layout with refined gold accents.' },
 ];
 
-export function CardsPanel({ profile, onChange }: { profile: ProfileConfig; onChange: (patch: Partial<ProfileConfig>) => void }) {
+const PREMIUM_LAYOUTS = new Set<CardLayout>(['neon', 'glass', 'luxury']);
+
+export function CardsPanel({ profile, onChange, hasPremium }: { profile: ProfileConfig; onChange: (patch: Partial<ProfileConfig>) => void; hasPremium: boolean }) {
   const activeLayout = selectedCardLayout(profile.customCss);
 
   return (
@@ -51,8 +54,10 @@ export function CardsPanel({ profile, onChange }: { profile: ProfileConfig; onCh
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {layouts.map(({ id, title, description }) => {
           const active = activeLayout === id;
+          const premiumOnly = PREMIUM_LAYOUTS.has(id);
+          const locked = premiumOnly && !hasPremium;
           return (
-            <button key={id} type="button" onClick={() => onChange({ customCss: updateCardLayout(profile.customCss, id) })} aria-pressed={active} className={'rounded-2xl border p-4 text-left transition ' + (active ? 'border-emerald-300/60 bg-emerald-400/[0.08] shadow-[0_0_24px_rgba(52,211,153,0.07)]' : 'border-white/10 bg-[#0F1116] hover:border-white/25')}>
+            <button key={id} type="button" onClick={() => { if (!locked) onChange({ customCss: updateCardLayout(profile.customCss, id) }); }} aria-pressed={active} aria-disabled={locked} className={'rounded-2xl border p-4 text-left transition ' + (active ? 'border-emerald-300/60 bg-emerald-400/[0.08] shadow-[0_0_24px_rgba(52,211,153,0.07)]' : locked ? 'border-amber-300/20 bg-[#0F1116]/70 opacity-75 cursor-not-allowed' : 'border-white/10 bg-[#0F1116] hover:border-white/25')}>
               <div className={'mb-4 flex h-28 items-center gap-3 overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-[#252a33] to-[#090b10] p-4 ' + (id === 'centered' || id === 'focus' ? 'flex-col justify-center' : '') + (id === 'neon' ? ' shadow-[inset_0_0_18px_rgba(59,130,246,.35)] border-blue-400/50' : '') + (id === 'glass' ? ' bg-white/[0.08] backdrop-blur-xl' : '') + (id === 'luxury' ? ' border-amber-300/40' : '')}>
                 {id === 'split' ? (
                   <><div className="h-full w-1/3 shrink-0 rounded-lg bg-slate-400/50" /><div className="min-w-0 flex-1 space-y-3"><div className="h-2.5 w-3/4 rounded-full bg-white/70" /><div className="h-2 w-full rounded-full bg-white/20" /><div className="h-2 w-2/3 rounded-full bg-white/20" /></div></>
@@ -70,9 +75,13 @@ export function CardsPanel({ profile, onChange }: { profile: ProfileConfig; onCh
               </div>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm font-semibold text-white">{title}</span>
-                {active && <span className="rounded-full bg-emerald-400/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-200">Selected</span>}
+                <span className="flex items-center gap-1.5">
+                  {premiumOnly && <span className="inline-flex items-center gap-1 rounded-full bg-amber-300/10 px-2 py-1 text-[10px] font-semibold text-amber-200"><Crown className="h-3 w-3" /> PREMIUM</span>}
+                  {locked && <Lock className="h-3.5 w-3.5 text-amber-200" />}
+                  {active && <span className="rounded-full bg-emerald-400/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-200">Selected</span>}
+                </span>
               </div>
-              <p className="mt-1.5 text-xs leading-5 text-[#9EA6B5]">{description}</p>
+              <p className="mt-1.5 text-xs leading-5 text-[#9EA6B5]">{locked ? 'Unlock this exclusive layout with VEXRA Premium.' : description}</p>
             </button>
           );
         })}
