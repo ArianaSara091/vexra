@@ -3290,6 +3290,79 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     }
   });
 
+  app.get('/api/clans/:id', requireAuth, (req: AuthedRequest, res) => {
+    const clan = db.prepare(
+      `SELECT c.id, c.name, c.tag, c.description, c.icon_url AS iconUrl, c.banner_url AS bannerUrl,
+              c.color, c.owner_user_id AS ownerUserId, c.created_at AS createdAt,
+              COUNT(m.user_id) AS memberCount
+       FROM clans c LEFT JOIN clan_members m ON m.clan_id = c.id
+       WHERE c.id = ? GROUP BY c.id`
+    ).get(req.params.id) as Record<string, unknown> | undefined;
+    if (!clan) { res.status(404).json({ error: 'Clan not found.' }); return; }
+    const members = db.prepare(
+      `SELECT u.id AS userId, u.username, u.created_at AS joinedAt, cm.rank,
+              CASE cm.rank WHEN 6 THEN 'Owner' WHEN 5 THEN 'Co-Leader' WHEN 4 THEN 'Officer'
+                WHEN 3 THEN 'Veteran' WHEN 2 THEN 'Member' ELSE 'Recruit' END AS rankName
+       FROM clan_members cm JOIN users u ON u.id = cm.user_id
+       WHERE cm.clan_id = ?
+       ORDER BY cm.rank DESC, cm.joined_at ASC`
+    ).all(req.params.id);
+    const myMembership = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
+      .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
+    res.json({ clan, members, myRank: Number(myMembership?.rank || 0), canManage: Boolean(myMembership?.rank === 6) });
+  });
+
+  app.post('/api/clans/:id/members', requireAuth, (req: AuthedRequest, res) => {
+    const actor = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
+      .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
+    if (!actor || actor.rank !== 6) { res.status(403).json({ error: 'Only the clan Owner can add members.' }); return; }
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    if (!/^[a-zA-Z0-9_.-]{2,32}$/.test(username)) { res.status(400).json({ error: 'Enter a valid username.' }); return; }
+    const target = db.prepare("SELECT id, username FROM users WHERE username = ? COLLATE NOCASE AND account_status = 'active'")
+      .get(username) as { id: string; username: string } | undefined;
+    if (!target) { res.status(404).json({ error: 'User not found.' }); return; }
+    if (target.id === req.authUser!.id) { res.status(400).json({ error: 'You are already the clan Owner.' }); return; }
+    const count = db.prepare('SELECT COUNT(*) AS count FROM clan_members WHERE clan_id = ?')
+      .get(req.params.id) as { count: number };
+    if (Number(count.count) >= 50) { res.status(409).json({ error: 'This clan has reached its 50-member limit.' }); return; }
+    try {
+      db.prepare("INSERT INTO clan_members (clan_id, user_id, role, rank, joined_at) VALUES (?, ?, 'member', 2, ?)")
+        .run(req.params.id, target.id, new Date().toISOString());
+      res.status(201).json({ success: true, username: target.username });
+    } catch (error) {
+      if (String(error).toLowerCase().includes('unique')) { res.status(409).json({ error: 'This user already belongs to a clan.' }); return; }
+      res.status(500).json({ error: 'Could not add this member.' });
+    }
+  });
+
+  app.patch('/api/clans/:id/members/:userId', requireAuth, (req: AuthedRequest, res) => {
+    const actor = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
+      .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
+    if (!actor || actor.rank !== 6) { res.status(403).json({ error: 'Only the clan Owner can change ranks.' }); return; }
+    const rank = Number(req.body?.rank);
+    if (!Number.isInteger(rank) || rank < 1 || rank > 5) { res.status(400).json({ error: 'Choose a valid rank.' }); return; }
+    const target = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
+      .get(req.params.id, req.params.userId) as { rank: number } | undefined;
+    if (!target) { res.status(404).json({ error: 'Clan member not found.' }); return; }
+    if (target.rank === 6) { res.status(403).json({ error: 'The Owner rank cannot be changed.' }); return; }
+    db.prepare('UPDATE clan_members SET rank = ?, role = ? WHERE clan_id = ? AND user_id = ?')
+      .run(rank, rank === 5 ? 'co_leader' : 'member', req.params.id, req.params.userId);
+    res.json({ success: true });
+  });
+
+  app.delete('/api/clans/:id/members/:userId', requireAuth, (req: AuthedRequest, res) => {
+    const actor = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
+      .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
+    if (!actor || actor.rank !== 6) { res.status(403).json({ error: 'Only the clan Owner can remove members.' }); return; }
+    if (req.params.userId === req.authUser!.id) { res.status(400).json({ error: 'The Owner cannot remove themselves.' }); return; }
+    const target = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
+      .get(req.params.id, req.params.userId) as { rank: number } | undefined;
+    if (!target) { res.status(404).json({ error: 'Clan member not found.' }); return; }
+    if (target.rank === 6) { res.status(403).json({ error: 'The Owner cannot be removed.' }); return; }
+    db.prepare('DELETE FROM clan_members WHERE clan_id = ? AND user_id = ?').run(req.params.id, req.params.userId);
+    res.json({ success: true });
+  });
+
   // Authenticated User: Trigger badge action (Join Discord / Unlock / Donate / Gift)
   app.post('/api/badges/:id/action', authLimiter, requireAuth, async (req: AuthedRequest, res) => {
     const idCheck = validateBadgeId(req.params.id);
