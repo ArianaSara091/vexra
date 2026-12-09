@@ -86,14 +86,14 @@ export function AppearancePanel({ profile, onChange, hasPremium }: Props) {
         <div><h2 className="text-sm font-semibold text-white">Profile Themes</h2><p className="mt-1 text-xs text-[#9EA6B5]">Color themes for your public profile card. Choose the card layout separately below.</p></div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {([
-            { id: 'original', title: 'Original', desc: 'Keep your current profile colors.', swatch: 'from-[#171b22] to-[#08090d]' },
-            { id: 'winter', title: 'Winter Wonderland', desc: 'Icy blue glass and frosted highlights.', swatch: 'from-[#071522] via-[#17415b] to-[#8bdcff]' },
-            { id: 'aurora', title: 'Aurora Gradient', desc: 'Teal and violet atmospheric colors.', swatch: 'from-teal-500/60 via-cyan-500/40 to-violet-600/70' },
-            { id: 'sunset', title: 'Sunset Gradient', desc: 'Warm coral, rose and amber colors.', swatch: 'from-rose-500/70 via-orange-400/60 to-amber-300/70', premium: true },
-            { id: 'midnight', title: 'Midnight', desc: 'Deep navy with cool blue highlights.', swatch: 'from-[#071426] to-[#183c68]' },
-            { id: 'carbon', title: 'Carbon', desc: 'Graphite surfaces and monochrome details.', swatch: 'from-[#111318] to-[#555b66]' },
-            { id: 'holographic', title: 'Holographic', desc: 'Iridescent violet, cyan and gold.', swatch: 'from-fuchsia-500/70 via-cyan-400/60 to-amber-300/70', premium: true },
-            { id: 'ruby', title: 'Ruby', desc: 'Deep crimson with polished red highlights.', swatch: 'from-red-800/80 via-rose-600/50 to-black', premium: true },
+            { id: 'original', title: 'Original', desc: 'Keep your current profile colors.', swatch: 'from-[#171b22] to-[#08090d]', colors: ['#171B22', '#08090D'] },
+            { id: 'winter', title: 'Winter Wonderland', desc: 'Icy blue glass and frosted highlights.', swatch: 'from-[#071522] via-[#17415b] to-[#8bdcff]', colors: ['#071522', '#17415B', '#8BDCFF'] },
+            { id: 'aurora', title: 'Aurora Gradient', desc: 'Teal and violet atmospheric colors.', swatch: 'from-teal-500/60 via-cyan-500/40 to-violet-600/70', colors: ['#14B8A6', '#06B6D4', '#7C3AED'] },
+            { id: 'sunset', title: 'Sunset Gradient', desc: 'Warm coral, rose and amber colors.', swatch: 'from-rose-500/70 via-orange-400/60 to-amber-300/70', colors: ['#F43F5E', '#FB923C', '#FCD34D'], premium: true },
+            { id: 'midnight', title: 'Midnight', desc: 'Deep navy with cool blue highlights.', swatch: 'from-[#071426] to-[#183c68]', colors: ['#071426', '#183C68'] },
+            { id: 'carbon', title: 'Carbon', desc: 'Graphite surfaces and monochrome details.', swatch: 'from-[#111318] to-[#555b66]', colors: ['#111318', '#555B66'] },
+            { id: 'holographic', title: 'Holographic', desc: 'Iridescent violet, cyan and gold.', swatch: 'from-fuchsia-500/70 via-cyan-400/60 to-amber-300/70', colors: ['#D946EF', '#22D3EE', '#FCD34D'], premium: true },
+            { id: 'ruby', title: 'Ruby', desc: 'Deep crimson with polished red highlights.', swatch: 'from-red-800/80 via-rose-600/50 to-black', colors: ['#991B1B', '#E11D48', '#000000'], premium: true },
           ] as const).map((theme) => {
             const marker = theme.id === 'winter' ? WINTER_THEME_MARKER : theme.id === 'original' ? '' : `/* VEXRA_PROFILE_THEME_${theme.id.toUpperCase()} */`;
             const active = marker ? profile.customCss?.includes(marker) : !profile.customCss?.includes(WINTER_THEME_MARKER) && !/VEXRA_PROFILE_THEME_(AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY)/.test(profile.customCss || '');
@@ -101,11 +101,19 @@ export function AppearancePanel({ profile, onChange, hasPremium }: Props) {
             return <button key={theme.id} type="button" disabled={locked} onClick={() => { const clean = (profile.customCss || '').replace(/\/\* VEXRA_PROFILE_THEME_(?:AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY) \*\//g, '').split(WINTER_THEME_MARKER).join('').trim(); onChange({ customCss: [marker, clean].filter(Boolean).join('\n') }); }} aria-pressed={active} className={'rounded-xl border p-4 text-left transition ' + (active ? 'border-[#8bdcff] bg-[#8bdcff]/10' : locked ? 'border-amber-300/20 bg-[#080808] opacity-70 cursor-not-allowed' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
               <div
                 aria-hidden="true"
-                className={'mb-3 h-28 w-full rounded-xl border border-white/15 bg-gradient-to-br ' + theme.swatch}
+                className={'mb-3 h-12 w-full rounded-lg border border-white/15 bg-gradient-to-r ' + theme.swatch}
                 style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,.12)' }}
               />
               <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium text-white">{theme.title}</span>{'premium' in theme && theme.premium && <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">{locked ? <Lock size={10} /> : <Crown size={10} />} PREMIUM</span>}</div>
               <div className="mt-1 text-xs text-[#9EA6B5]">{theme.desc}</div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {theme.colors.map((color) => (
+                  <span key={color} className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-1">
+                    <span className="h-3 w-3 rounded-full border border-white/20" style={{ backgroundColor: color }} />
+                    <span className="font-mono text-[10px] text-[#AEB7C5]">{color}</span>
+                  </span>
+                ))}
+              </div>
             </button>;
           })}
         </div>
