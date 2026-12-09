@@ -32,6 +32,8 @@ jobs:
       - name: TypeScript validation
         run: npm run lint
       - name: Build frontend
+        if: always()
         run: npm run build
       - name: Build backend
+        if: always()
         run: npm run build:backend
