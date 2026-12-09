@@ -62,9 +62,9 @@ const NAV_GROUPS: readonly NavGroup[] = [
   { label: 'Shop', items: [], dropdown: { label: 'Shop', items: [
     { id: 'shop', label: 'Shop & Tokens', icon: Coins, preview: false },
   ]}},
-  { label: 'Clans', items: [
+  { label: 'Clans', items: [], dropdown: { label: 'Clans', items: [
     { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
-  ]},
+  ]}},
   { label: 'Customize', items: [], dropdown: { label: 'Personalizează', items: [
     { id: 'editor', label: 'Profile', icon: UserCog, preview: true },
     { id: 'look', label: 'Look', icon: Palette, preview: true },
@@ -337,7 +337,9 @@ export function DashboardPage({ onNavigate }: Props) {
           {filteredNavGroups.map((group) => {
             return (
               <section key={group.label} className="min-w-0">
-                <h2 className="px-3 pb-2 text-[10px] font-semibold tracking-[0.18em] text-[#788397]">{group.label}</h2>
+                {(!group.dropdown || group.dropdown.label !== group.label) && (
+                  <h2 className="px-3 pb-2 text-[10px] font-semibold tracking-[0.18em] text-[#788397]">{group.label}</h2>
+                )}
                 <div className="flex w-full flex-col items-stretch gap-1.5">
                   {group.items.map((tab) => {
                     const Icon = tab.icon;
