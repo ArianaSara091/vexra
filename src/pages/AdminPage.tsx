@@ -29,6 +29,7 @@ import { PremiumInvestigationSection } from '../components/admin/PremiumInvestig
 import { OwnerBadgeManagementSection } from '../components/admin/OwnerBadgeManagementSection';
 import { OwnerRewardsManagementSection } from '../components/admin/OwnerRewardsManagementSection';
 import { OwnerShopManagementSection } from '../components/admin/OwnerShopManagementSection';
+import { OwnerTokenManagementSection } from '../components/admin/OwnerTokenManagementSection';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/authContext';
 import {
@@ -74,6 +75,7 @@ const OWNER_BADGE_TAB = {
 const OWNER_AI_TAB = { id: 'ai-studio', label: 'AI Studio', icon: Sparkles } as const;
 const OWNER_REWARDS_TAB = { id: 'reward-management', label: 'Rewards Management', icon: Gift } as const;
 const OWNER_SHOP_TAB = { id: 'shop-management', label: 'Shop Management', icon: Gift } as const;
+const OWNER_TOKENS_TAB = { id: 'token-management', label: 'Token Management', icon: Sparkles } as const;
 
 const OWNER_DIAGNOSTIC_TAB = {
   id: 'investigation',
@@ -81,7 +83,7 @@ const OWNER_DIAGNOSTIC_TAB = {
   icon: ShieldAlert,
 } as const;
 
-type AdminTabId = (typeof ADMIN_TABS)[number]['id'] | typeof OWNER_DIAGNOSTIC_TAB.id | typeof OWNER_BADGE_TAB.id | typeof OWNER_AI_TAB.id | typeof OWNER_REWARDS_TAB.id | typeof OWNER_SHOP_TAB.id;
+type AdminTabId = (typeof ADMIN_TABS)[number]['id'] | typeof OWNER_DIAGNOSTIC_TAB.id | typeof OWNER_BADGE_TAB.id | typeof OWNER_AI_TAB.id | typeof OWNER_REWARDS_TAB.id | typeof OWNER_SHOP_TAB.id | typeof OWNER_TOKENS_TAB.id;
 
 interface ConfirmModalState {
   title: string;
@@ -251,7 +253,7 @@ export function AdminPage({ onNavigate }: Props) {
   }, [authLoading, hasAdminAccess, onNavigate, user]);
 
   useEffect(() => {
-    if (!authLoading && user && !isOwner && (activeTab === 'investigation' || activeTab === 'badge-management' || activeTab === 'ai-studio' || activeTab === 'reward-management' || activeTab === 'shop-management')) {
+    if (!authLoading && user && !isOwner && (activeTab === 'investigation' || activeTab === 'badge-management' || activeTab === 'ai-studio' || activeTab === 'reward-management' || activeTab === 'shop-management' || activeTab === 'token-management')) {
       setActiveTab('overview');
     }
   }, [activeTab, authLoading, isOwner, user]);
@@ -747,7 +749,7 @@ export function AdminPage({ onNavigate }: Props) {
     );
   }
 
-  const visibleTabs = isOwner ? [...ADMIN_TABS, OWNER_AI_TAB, OWNER_BADGE_TAB, OWNER_REWARDS_TAB, OWNER_SHOP_TAB, OWNER_DIAGNOSTIC_TAB] : [...ADMIN_TABS];
+  const visibleTabs = isOwner ? [...ADMIN_TABS, OWNER_AI_TAB, OWNER_BADGE_TAB, OWNER_REWARDS_TAB, OWNER_SHOP_TAB, OWNER_TOKENS_TAB, OWNER_DIAGNOSTIC_TAB] : [...ADMIN_TABS];
   const currentTabMeta = visibleTabs.find((t) => t.id === activeTab) || ADMIN_TABS[0];
 
   return (
@@ -2154,6 +2156,7 @@ export function AdminPage({ onNavigate }: Props) {
             {activeTab === 'badge-management' && isOwner && <OwnerBadgeManagementSection />}
             {activeTab === 'reward-management' && isOwner && <OwnerRewardsManagementSection />}
             {activeTab === 'shop-management' && isOwner && <OwnerShopManagementSection />}
+            {activeTab === 'token-management' && isOwner && <OwnerTokenManagementSection />}
             {activeTab === 'investigation' && isOwner && <PremiumInvestigationSection />}
           </div>
         </main>
