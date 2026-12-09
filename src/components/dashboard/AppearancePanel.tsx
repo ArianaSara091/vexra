@@ -3,6 +3,9 @@ import { Crown, Lock } from 'lucide-react';
 import { ACCENT_SWATCHES, PROFILE_EFFECTS, PROFILE_FONTS, ProfileConfig } from '../../types/vexra';
 
 const WINTER_THEME_MARKER = '/* VEXRA_WINTER_WONDERLAND */';
+const LOOK_MARKERS = { rain: '/* VEXRA_LOOK_RAIN */', badges: '/* VEXRA_LOOK_BADGES */', music: '/* VEXRA_LOOK_MUSIC */', crimson: '/* VEXRA_LOOK_CRIMSON */' } as const;
+function toggleLookMarker(css: string | undefined, marker: string, enabled: boolean): string { const clean = (css || '').split(marker).join('').trim(); return enabled ? [clean, marker].filter(Boolean).join('\\n') : clean; }
+
 const INTRO_WARNING_MARKER = '/* VEXRA_INTRO_WARNING */';
 const CARD_LAYOUT_MARKERS = {
   poster: '/* VEXRA_CARD_LAYOUT_POSTER */',
@@ -81,6 +84,12 @@ interface Props {
 export function AppearancePanel({ profile, onChange, hasPremium }: Props) {
   return (
     <div className="space-y-6">
+      {/* Profile Experience */}
+      <section className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-4">
+        <div><h2 className="text-sm font-semibold text-white">Profile Experience</h2><p className="mt-1 text-xs text-[#9EA6B5]">Choose which visual elements appear on your public profile.</p></div>
+        {([{ key: 'rain', title: 'Rain Effect', desc: 'Animated rain overlay across your profile.' }, { key: 'badges', title: 'Badge Showcase', desc: 'Display earned badges beside your profile name.' }, { key: 'music', title: 'Premium Music Player Style', desc: 'Enhanced music player layout and controls.' }] as const).map((item) => { const marker = LOOK_MARKERS[item.key]; const enabled = profile.customCss?.includes(marker) ?? true; return <label key={item.key} className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-white/[0.06] bg-black/20 p-3"><span><span className="block text-sm font-medium text-white">{item.title}</span><span className="mt-1 block text-xs text-[#9EA6B5]">{item.desc}</span></span><input type="checkbox" checked={enabled} onChange={(e) => onChange({ customCss: toggleLookMarker(profile.customCss, marker, e.target.checked) })} className="h-4 w-4 accent-[#168BFF]" /></label>; })}
+        <div className="rounded-lg border border-rose-400/20 bg-rose-500/[0.04] p-3"><label className="flex items-center justify-between gap-4"><span><span className="flex items-center gap-2 text-sm font-semibold text-white">Crimson Glow <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[10px] font-bold text-amber-200"><Crown size={10}/> PREMIUM</span></span><span className="mt-1 block text-xs text-[#9EA6B5]">Animated crimson lighting and glass styling.</span></span><input type="checkbox" checked={profile.customCss?.includes(LOOK_MARKERS.crimson) ?? false} disabled={!hasPremium} onChange={(e) => onChange({ customCss: toggleLookMarker(profile.customCss, LOOK_MARKERS.crimson, e.target.checked) })} className="h-4 w-4 accent-rose-500 disabled:opacity-40" /></label>{!hasPremium && <p className="mt-2 text-[11px] text-amber-200/80">Premium subscription required to enable Crimson Glow.</p>}</div>
+      </section>
       {/* Profile Themes */}
       <section className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-4">
         <div><h2 className="text-sm font-semibold text-white">Profile Themes</h2><p className="mt-1 text-xs text-[#9EA6B5]">Color themes for your public profile card. Choose the card layout separately below.</p></div>
