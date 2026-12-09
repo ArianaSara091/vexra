@@ -47983,6 +47983,19 @@ var SCHEMA_SQL = `
     UNIQUE(user_id)
   );
   CREATE INDEX IF NOT EXISTS idx_clan_members_user ON clan_members(user_id);
+  CREATE TABLE IF NOT EXISTS clan_applications (
+    id TEXT PRIMARY KEY,
+    clan_id TEXT NOT NULL REFERENCES clans(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    message TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected')),
+    reviewed_by TEXT NOT NULL DEFAULT '',
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE(clan_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_clan_applications_clan_status ON clan_applications(clan_id, status, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_clan_applications_user ON clan_applications(user_id, created_at DESC);
 
   CREATE TABLE IF NOT EXISTS shop_products (
     id TEXT PRIMARY KEY,
