@@ -626,6 +626,12 @@ const SCHEMA_SQL = `
     FOREIGN KEY(profile_user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+  CREATE TABLE IF NOT EXISTS profile_dislikes (
+    profile_user_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at TEXT NOT NULL,
+    PRIMARY KEY(profile_user_id, user_id),
+    FOREIGN KEY(profile_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
   CREATE TABLE IF NOT EXISTS user_blocks (
     blocker_user_id TEXT NOT NULL, blocked_user_id TEXT NOT NULL, created_at TEXT NOT NULL,
     PRIMARY KEY(blocker_user_id, blocked_user_id),
