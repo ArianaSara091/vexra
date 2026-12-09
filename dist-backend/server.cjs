@@ -48118,6 +48118,20 @@ var SCHEMA_SQL = `
 `;
 var OFFICIAL_BADGES_SEED = [
   {
+    id: "owner",
+    name: "VEXRA Owner",
+    description: "The official founder and owner of VEXRA.",
+    requirement: "Reserved exclusively for the account configured as OWNER_USER_ID.",
+    action_label: "",
+    action_url: "",
+    award_rule: "manual",
+    award_text: "Automatically assigned to the configured VEXRA Owner account.",
+    category: "staff",
+    color: "#D8B46A",
+    sort_order: 0,
+    svg_icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M12 2.2 14.8 5l4 .6.6 4L22.2 12l-2.8 2.8-.6 4-4 .6-2.8 2.8-2.8-2.8-4-.6-.6-4L1.8 12l2.8-2.8.6-4 4-.6L12 2.2Z" fill="#D8B46A" fill-opacity=".2" stroke="#F4D58D" stroke-width="1.25"/><path d="m12 5.3 1.8 4 4.3.5-3.2 3 .9 4.3-3.8-2.2-3.8 2.2.9-4.3-3.2-3 4.3-.5 1.8-4Z" fill="#F4D58D"/><circle cx="12" cy="12" r="1.4" fill="#FFF7DF"/></svg>'
+  },
+  {
     id: "staff",
     name: "Staff",
     description: "Be a part of the Vexra staff team.",
@@ -48397,6 +48411,26 @@ function initDatabase() {
       }
     } finally {
       seedStmt.free();
+    }
+    if (config.ownerUserId) {
+      const ownerUser = rawDb.prepare("SELECT id FROM users WHERE id = ? AND account_status = 'active'");
+      try {
+        ownerUser.bind([config.ownerUserId]);
+        if (ownerUser.step()) {
+          const awardOwner = rawDb.prepare(
+            "INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) VALUES (?, ?, 'owner', 'system', ?)"
+          );
+          try {
+            awardOwner.bind([crypto.randomUUID(), config.ownerUserId, now]);
+            awardOwner.step();
+            if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
+          } finally {
+            awardOwner.free();
+          }
+        }
+      } finally {
+        ownerUser.free();
+      }
     }
     const settingsStmt = rawDb.prepare(
       `INSERT OR IGNORE INTO admin_settings
@@ -49224,10 +49258,16 @@ function requireAuth(req, res, next) {
   req.authUser = user;
   next();
 }
+function hasConfiguredOwnerBadge(userId) {
+  if (!userId || !config.ownerUserId || userId !== config.ownerUserId) return false;
+  return Boolean(
+    db.prepare("SELECT id FROM user_badges WHERE user_id = ? AND badge_id = 'owner'").get(userId)
+  );
+}
 function requireAdmin(req, res, next) {
   requireAuth(req, res, () => {
-    if (!config.ownerUserId || req.authUser?.id !== config.ownerUserId) {
-      res.status(403).json({ error: "Configured Owner ID required." });
+    if (!hasConfiguredOwnerBadge(req.authUser?.id)) {
+      res.status(403).json({ error: "The exclusive VEXRA Owner badge is required." });
       return;
     }
     next();
@@ -49235,8 +49275,8 @@ function requireAdmin(req, res, next) {
 }
 function requireOwner(req, res, next) {
   requireAuth(req, res, () => {
-    if (!config.ownerUserId || req.authUser?.id !== config.ownerUserId) {
-      res.status(403).json({ error: "Configured Owner ID required." });
+    if (!hasConfiguredOwnerBadge(req.authUser?.id)) {
+      res.status(403).json({ error: "The exclusive VEXRA Owner badge is required." });
       return;
     }
     next();
