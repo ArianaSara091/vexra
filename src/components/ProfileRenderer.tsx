@@ -203,16 +203,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       {useCrimsonGlass && <style>{CRIMSON_GLASS_PROFILE_CSS}</style>}
       {lookMusic && <style>{LOOK_MUSIC_PROFILE_CSS}</style>}
       {lookRain && !isPreview && <div className="vexra-rain-layer" aria-hidden="true" />}
-      <style>{".vexra-profile-root, .vexra-profile-root * { box-sizing: border-box; }\n.vexra-profile-root { width: 100%; min-width: 0; overflow-x: clip; }\n.vexra-profile-viewport { width: 100%; min-width: 0; }\n.vexra-profile-card { min-width: 0; }\n.vexra-profile-card img, .vexra-profile-card video { max-width: 100%; }\n.vexra-profile-card a, .vexra-profile-card p { overflow-wrap: anywhere; }\n@media (min-width: 1024px) { .vexra-profile-card { width: min(100%, 760px); } .vexra-profile-card[data-card-layout=wide] { width: min(100%, 1040px); } }\n@media (max-width: 640px) {
-  .vexra-profile-viewport { align-items: flex-start; }
-  .vexra-profile-card { width: 100%; }
-  .vexra-profile-card .vexra-card-identity { flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
-  .vexra-profile-card .vexra-card-details { width: 100%; flex: none; text-align: center; }
-  .vexra-profile-card .vexra-card-details > div:first-child { width: 100%; }
-  .vexra-profile-card .vexra-card-details h1 { overflow-wrap: anywhere; }
-  .vexra-profile-card .vexra-card-details > div:first-child > div:first-child { justify-content: center; }
-  .vexra-profile-card .vexra-badge-showcase { justify-content: center; gap: 3px; padding: 2px 4px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-}"}</style>\n
+      <style>{".vexra-profile-root, .vexra-profile-root * { box-sizing: border-box; }\n.vexra-profile-root { width: 100%; min-width: 0; overflow-x: clip; }\n.vexra-profile-viewport { width: 100%; min-width: 0; }\n.vexra-profile-card { min-width: 0; }\n.vexra-profile-card img, .vexra-profile-card video { max-width: 100%; }\n.vexra-profile-card a, .vexra-profile-card p { overflow-wrap: anywhere; }\n@media (min-width: 1024px) { .vexra-profile-card { width: min(100%, 760px); } .vexra-profile-card[data-card-layout=wide] { width: min(100%, 1040px); } }\n@media (max-width: 640px) {\n  .vexra-profile-viewport { align-items: flex-start; }\n  .vexra-profile-card { width: 100%; }\n  .vexra-profile-card .vexra-card-identity { flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }\n  .vexra-profile-card .vexra-card-details { width: 100%; flex: none; text-align: center; }\n  .vexra-profile-card .vexra-card-details > div:first-child { width: 100%; }\n  .vexra-profile-card .vexra-card-details h1 { overflow-wrap: anywhere; }\n  .vexra-profile-card .vexra-card-details > div:first-child > div:first-child { justify-content: center; }\n  .vexra-profile-card .vexra-badge-showcase { justify-content: center; gap: 3px; padding: 2px 4px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }\n}"}</style>\n
       {showIntroWarning && (
         <div
           aria-hidden="true"
