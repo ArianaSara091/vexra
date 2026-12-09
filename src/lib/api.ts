@@ -87,6 +87,15 @@ export const api = {
   buyTokenPack(packId: string) {
     return request<{ url: string }>('/api/shop/tokens/checkout', { method: 'POST', body: JSON.stringify({ packId }) });
   },
+  getChristmasTree() {
+    return request<{ ornaments: Array<{ id: string; username: string; color: string; createdAt: string }>; decoratedToday: boolean; balance: number; totalOrnaments: number; roleEarned: boolean }>('/api/christmas-tree');
+  },
+  addChristmasOrnament(color: string) {
+    return request<{ success: boolean; ornament: { id: string; username: string; color: string; createdAt: string }; balance: number; awardedTokens: number; roleEarned: boolean; firstTime: boolean }>('/api/christmas-tree/ornaments', {
+      method: 'POST',
+      body: JSON.stringify({ color }),
+    });
+  },
   getClans() {
     return request<{ clans: Array<{ id: string; name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; color: string; ownerUserId: string; createdAt: string; memberCount: number }>; membership: { clanId: string; role: string } | null; balance: number; createCost: number }>('/api/clans');
   },
