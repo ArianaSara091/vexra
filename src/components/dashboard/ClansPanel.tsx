@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldCheck, Users, UserPlus, Crown, Trash2, RefreshCw, Coins } from 'lucide-react';
+import { ShieldCheck, Users, UserPlus, Crown, Trash2, RefreshCw, Coins, Eye, ArrowLeft } from 'lucide-react';
 import { api } from '../../lib/api';
 
 type ClanList = Awaited<ReturnType<typeof api.getClans>>;
@@ -17,6 +17,7 @@ const RANKS = [
 export function ClansPanel() {
   const [data, setData] = useState<ClanList | null>(null);
   const [details, setDetails] = useState<ClanDetails | null>(null);
+  const [isViewingClan, setIsViewingClan] = useState(false);
   const [name, setName] = useState('');
   const [tag, setTag] = useState('');
   const [description, setDescription] = useState('');
@@ -72,6 +73,15 @@ export function ClansPanel() {
     {notice && <div className="rounded-xl border border-white/10 bg-white/[.04] p-3 text-sm text-white/75">{notice}</div>}
 
     {details ? <section className="space-y-5">
+      {isViewingClan && (
+        <button
+          type="button"
+          onClick={() => { setIsViewingClan(false); setDetails(null); void refresh(); }}
+          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 py-2 text-sm text-white/75 transition hover:bg-white/[.08]"
+        >
+          <ArrowLeft size={16}/> Back to clans
+        </button>
+      )}
       <div className="rounded-3xl border border-violet-400/30 bg-gradient-to-br from-violet-500/15 via-[#111118] to-[#0b0b0d] p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div><span className="inline-flex rounded-xl border border-violet-400/40 bg-violet-500/10 px-4 py-2 text-xl font-black tracking-widest text-violet-300">{details.clan.tag}</span><h3 className="mt-5 text-3xl font-bold text-white">{details.clan.name}</h3><p className="mt-2 text-sm text-white/50">{details.clan.description || 'No clan description yet.'}</p></div>
@@ -79,7 +89,7 @@ export function ClansPanel() {
         </div>
         <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-white/60">
           <span className="rounded-full border border-white/10 bg-white/[.05] px-3 py-2">👁 {details.clan.memberCount} members</span>
-          <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-amber-300"><Crown size={13} className="mr-1 inline"/> You: {RANKS.find(r => r.rank === details.myRank)?.name || 'Member'}</span>
+          {!isViewingClan && details.myRank > 0 && <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-amber-300"><Crown size={13} className="mr-1 inline"/> You: {RANKS.find(r => r.rank === details.myRank)?.name || 'Member'}</span>}
         </div>
       </div>
 
@@ -116,7 +126,7 @@ export function ClansPanel() {
           <button disabled={!!busy || !!data.membership || data.balance < data.createCost} className="w-full rounded-xl bg-sky-500 px-4 py-3 text-sm font-bold text-slate-950 disabled:opacity-40">{busy === 'create' ? 'Creating…' : data.membership ? 'Already in a clan' : 'Create clan · 2,000 Tokens'}</button>
           {data.balance < data.createCost && <p className="text-xs text-amber-300">You need {(data.createCost - data.balance).toLocaleString()} more Tokens. Visit Shop to top up.</p>}
         </form>
-        <section className="rounded-2xl border border-white/10 bg-[#111318] p-5"><h3 className="flex items-center gap-2 font-semibold text-white"><Users size={18}/> Community clans</h3><div className="mt-4 space-y-3">{data.clans.length ? data.clans.map(clan => <article key={clan.id} className="rounded-xl border border-white/[.08] bg-black/15 p-4"><div className="flex items-center justify-between gap-3"><div><h4 className="font-semibold text-white">{clan.name}</h4><p className="mt-1 text-xs text-sky-200">[{clan.tag}] · {clan.memberCount} members</p></div><span className="rounded-lg border border-white/10 px-2 py-1 text-xs text-white/50">VEXRA Clan</span></div>{clan.description && <p className="mt-2 text-sm text-white/50">{clan.description}</p>}</article>) : <p className="text-sm text-white/40">No clans have been created yet. Be the first.</p>}</div></section>
+        <section className="rounded-2xl border border-white/10 bg-[#111318] p-5"><h3 className="flex items-center gap-2 font-semibold text-white"><Users size={18}/> Community clans</h3><div className="mt-4 space-y-3">{data.clans.length ? data.clans.map(clan => <article key={clan.id} className="rounded-xl border border-white/[.08] bg-black/15 p-4"><div className="flex items-center justify-between gap-3"><div><h4 className="font-semibold text-white">{clan.name}</h4><p className="mt-1 text-xs text-sky-200">[{clan.tag}] · {clan.memberCount} members</p></div><span className="rounded-lg border border-white/10 px-2 py-1 text-xs text-white/50">VEXRA Clan</span></div>{clan.description && <p className="mt-2 text-sm text-white/50">{clan.description}</p>}<button type="button" disabled={!!busy} onClick={() => void (async () => { setBusy('view:' + clan.id); setNotice(''); try { const info = await api.getClanDetails(clan.id); setDetails(info); setIsViewingClan(true); } catch (e) { setNotice(e instanceof Error ? e.message : 'Could not load clan.'); } finally { setBusy(''); } })()} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-sky-400/25 bg-sky-400/10 px-3 py-2.5 text-sm font-semibold text-sky-200 transition hover:bg-sky-400/15 disabled:opacity-50"><Eye size={15}/>{busy === 'view:' + clan.id ? 'Loading…' : 'View Clan'}</button></article>) : <p className="text-sm text-white/40">No clans have been created yet. Be the first.</p>}</div></section>
       </div>
     </>}
   </div>;
