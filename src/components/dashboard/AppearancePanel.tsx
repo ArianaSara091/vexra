@@ -3,8 +3,8 @@ import { Crown, Lock } from 'lucide-react';
 import { ACCENT_SWATCHES, PROFILE_EFFECTS, PROFILE_FONTS, ProfileConfig } from '../../types/vexra';
 
 const WINTER_THEME_MARKER = '/* VEXRA_WINTER_WONDERLAND */';
-const LOOK_MARKERS = { rain: '/* VEXRA_LOOK_RAIN */', badges: '/* VEXRA_LOOK_BADGES */', music: '/* VEXRA_LOOK_MUSIC */', crimson: '/* VEXRA_LOOK_CRIMSON */' } as const;
-function toggleLookMarker(css: string | undefined, marker: string, enabled: boolean): string { const clean = (css || '').split(marker).join('').trim(); return enabled ? [clean, marker].filter(Boolean).join('\\n') : clean; }
+const LOOK_MARKERS = { rain: '/* VEXRA_LOOK_RAIN_OFF */', badges: '/* VEXRA_LOOK_BADGES_OFF */', music: '/* VEXRA_LOOK_MUSIC_OFF */', crimson: '/* VEXRA_LOOK_CRIMSON */' } as const;
+function toggleLookMarker(css: string | undefined, marker: string, enabled: boolean): string { const clean = (css || '').split(marker).join('').trim(); return enabled ? clean : [clean, marker].filter(Boolean).join('\\n'); }
 
 const INTRO_WARNING_MARKER = '/* VEXRA_INTRO_WARNING */';
 const CARD_LAYOUT_MARKERS = {
