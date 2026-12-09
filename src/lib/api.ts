@@ -405,7 +405,7 @@ export const api = {
   },
 
   getProfileCommunity(username: string) {
-    return request<{comments:Array<{id:string;body:string;createdAt:string;username:string}>;likeCount:number;liked:boolean;blocked:boolean;blockedByProfile:boolean;canInteract:boolean;showcase:Array<{id:string;title:string;description:string;createdAt:string;snapshot:Record<string,unknown>}>}>(`/api/profiles/${encodeURIComponent(username)}/community`);
+    return request<{comments:Array<{id:string;body:string;createdAt:string;username:string}>;likeCount:number;liked:boolean;dislikeCount:number;disliked:boolean;blocked:boolean;blockedByProfile:boolean;canInteract:boolean;showcase:Array<{id:string;title:string;description:string;createdAt:string;snapshot:Record<string,unknown>}>}>(`/api/profiles/${encodeURIComponent(username)}/community`);
   },
   addProfileComment(username: string, body: string) {
     return request<{comment:{id:string;body:string;createdAt:string;username:string}}>(`/api/profiles/${encodeURIComponent(username)}/comments`,{method:'POST',body:JSON.stringify({body})});
@@ -415,6 +415,9 @@ export const api = {
   },
   toggleProfileLike(username: string) {
     return request<{liked:boolean;likeCount:number}>(`/api/profiles/${encodeURIComponent(username)}/like`,{method:'POST'});
+  },
+  toggleProfileDislike(username: string) {
+    return request<{disliked:boolean;dislikeCount:number;likeCount:number;liked:boolean}>(`/api/profiles/${encodeURIComponent(username)}/dislike`,{method:'POST'});
   },
   blockUser(username: string) {
     return request<{success:boolean;blocked:boolean}>(`/api/users/${encodeURIComponent(username)}/block`,{method:'POST'});
