@@ -157,7 +157,7 @@ function serializeAuthUser(row: {
     role,
     accountStatus: (row.account_status === 'suspended' ? 'suspended' : 'active') as AccountStatus,
     createdAt: row.created_at,
-    hasOwnerBadge: Boolean(db.prepare("SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = 'owner' LIMIT 1").get(row.id)),
+    hasOwnerBadge: hasConfiguredOwnerBadge(row.id),
   };
 }
 
