@@ -116,8 +116,15 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
     );
   }
 
+  const isWinterProfile = Boolean(profile.customCss?.includes('/* VEXRA_WINTER_WONDERLAND */'));
+
   return (
-    <div className="relative min-h-screen bg-[#080808]">
+    <div
+      className="relative min-h-screen"
+      style={isWinterProfile ? {
+        background: 'radial-gradient(ellipse at 18% 12%, rgba(114,204,244,.24), transparent 38%), radial-gradient(ellipse at 82% 78%, rgba(181,226,255,.16), transparent 42%), linear-gradient(145deg,#071522 0%,#102d43 48%,#07121e 100%)',
+      } : { backgroundColor: '#080808' }}
+    >
       {isOwnerPreview && (
         <div className="fixed left-4 top-4 z-50 flex items-center gap-3 rounded-lg border border-amber-500/40 bg-[#0F1116]/95 px-3.5 py-2 text-xs text-amber-300 backdrop-blur-md">
           <span>Private Draft (Owner Preview)</span>
