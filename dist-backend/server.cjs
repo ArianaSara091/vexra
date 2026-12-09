@@ -49304,7 +49304,7 @@ function requireAdmin(req, res, next) {
 function requireOwner(req, res, next) {
   requireAuth(req, res, () => {
     if (!hasConfiguredOwnerBadge(req.authUser?.id)) {
-      res.status(403).json({ error: "Configured Owner ID required." });
+      res.status(403).json({ error: "VEXRA Owner badge required." });
       return;
     }
     next();
