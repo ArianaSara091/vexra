@@ -747,11 +747,13 @@ function fulfillShopOrder(orderId: string, userId: string, now: string): 'comple
     if (durationDays === 0) {
       db.prepare('UPDATE users SET has_premium = 1, premium_expires_at = NULL, updated_at = ? WHERE id = ?').run(now, userId);
     } else {
-      const current = db.prepare('SELECT premium_expires_at FROM users WHERE id = ?').get(userId) as { premium_expires_at: string | null } | undefined;
-      const currentExpiry = current?.premium_expires_at ? new Date(current.premium_expires_at).getTime() : 0;
-      const start = Math.max(Date.now(), Number.isFinite(currentExpiry) ? currentExpiry : 0);
-      const expiresAt = new Date(start + durationDays * 86400000).toISOString();
-      db.prepare('UPDATE users SET has_premium = 1, premium_expires_at = ?, updated_at = ? WHERE id = ?').run(expiresAt, now, userId);
+      const current = db.prepare('SELECT has_premium, premium_expires_at FROM users WHERE id = ?').get(userId) as { has_premium: number; premium_expires_at: string | null } | undefined;
+      if (!(Number(current?.has_premium || 0) === 1 && !current?.premium_expires_at)) {
+        const currentExpiry = current?.premium_expires_at ? new Date(current.premium_expires_at).getTime() : 0;
+        const start = Math.max(Date.now(), Number.isFinite(currentExpiry) ? currentExpiry : 0);
+        const expiresAt = new Date(start + durationDays * 86400000).toISOString();
+        db.prepare('UPDATE users SET has_premium = 1, premium_expires_at = ?, updated_at = ? WHERE id = ?').run(expiresAt, now, userId);
+      }
     }
   } else if (order.reward_type === 'tokens') {
     const tokens = Number(reward.tokens);
@@ -761,7 +763,7 @@ function fulfillShopOrder(orderId: string, userId: string, now: string): 'comple
     const balance = Number(wallet.balance) + tokens;
     db.prepare('UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?').run(balance, now, userId);
     db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)")
-      .run(crypto.randomUUID(), userId, tokens, balance, `Shop reward: ${tokens} VEXRA Tokens`, `shop-reward:${order.id}`, now);
+      .run(crypto.randomUUID(), userId, tokens, balance, `shop-reward:${order.id}`, `Shop reward: ${tokens} VEXRA Tokens`, now);
   } else if (order.reward_type === 'image-host') {
     db.prepare('UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?').run(now, userId);
   } else if (order.reward_type === 'badge') {
@@ -774,6 +776,7 @@ function fulfillShopOrder(orderId: string, userId: string, now: string): 'comple
   }
 
   db.prepare('UPDATE shop_orders SET status = ?, updated_at = ? WHERE id = ?').run(status, now, order.id);
+  syncAutomaticBadgesForUser(userId, 'shop_order');
   return status;
 }
 
