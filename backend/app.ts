@@ -2459,9 +2459,9 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       '/* VEXRA_CARD_LAYOUT_NEON */',
       '/* VEXRA_CARD_LAYOUT_GLASS */',
       '/* VEXRA_CARD_LAYOUT_LUXURY */',
-      '/* VEXRA_CARD_LAYOUT_SUNSET */',
-      '/* VEXRA_CARD_LAYOUT_HOLOGRAPHIC */',
-      '/* VEXRA_CARD_LAYOUT_RUBY */',
+      '/* VEXRA_PROFILE_THEME_SUNSET */',
+      '/* VEXRA_PROFILE_THEME_HOLOGRAPHIC */',
+      '/* VEXRA_PROFILE_THEME_RUBY */',
     ];
     const requestsPremiumCard = premiumCardMarkers.some((marker) => customCss?.includes(marker));
     if (requestsPremiumCard) {
