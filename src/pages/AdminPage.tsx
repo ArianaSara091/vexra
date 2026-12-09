@@ -755,7 +755,7 @@ export function AdminPage({ onNavigate }: Props) {
   return (
     <div className="flex min-h-screen flex-col bg-[#080808] text-[#F8FAFC] lg:flex-row">
       {/* Admin Sidebar */}
-      <aside className="w-full min-w-0 shrink-0 border-b border-white/[0.06] bg-[#0B0C10] lg:flex lg:w-64 lg:flex-col lg:border-b-0 lg:border-r">
+      <aside className="w-full min-w-0 shrink-0 border-b border-white/[0.06] bg-[#0B0C10] lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:flex-col lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
           <button
             type="button"
@@ -763,10 +763,10 @@ export function AdminPage({ onNavigate }: Props) {
             className="flex items-center gap-2 font-display text-base font-bold tracking-tight text-white cursor-pointer"
           >
             <Shield className="h-4 w-4 text-[#168BFF]" />
-            <span>Vexra Admin</span>
+            <span>VEXRA <span className="text-[#168BFF]">CONTROL</span></span>
           </button>
           <span className="font-mono-tabular text-[11px] font-medium text-[#168BFF]">
-            {formatRoleLabel(actorRole)}
+            OWNER ACCESS
           </span>
         </div>
 
@@ -978,7 +978,7 @@ export function AdminPage({ onNavigate }: Props) {
                       Administrative Overview
                     </h1>
                     <p className="mt-1 text-sm text-[#9EA6B5]">
-                      Live platform totals, active Premium accounts, staff roster, and recent audit activity.
+                      Platform totals, Premium memberships, staff activity and recent audit events.
                     </p>
                   </div>
                   <button
@@ -990,6 +990,42 @@ export function AdminPage({ onNavigate }: Props) {
                     Refresh
                   </button>
                 </div>
+
+                <section className="relative overflow-hidden rounded-2xl border border-[#168BFF]/20 bg-[radial-gradient(ellipse_at_top_right,rgba(22,139,255,0.18),transparent_42%),linear-gradient(135deg,#111827_0%,#0B0D13_55%,#11101B_100%)] p-5 sm:p-7">
+                  <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full border border-white/[0.06]" />
+                  <div className="pointer-events-none absolute -right-2 -top-6 h-36 w-36 rounded-full border border-white/[0.06]" />
+                  <div className="relative flex flex-wrap items-start justify-between gap-4">
+                    <div className="max-w-2xl">
+                      <div className="inline-flex items-center gap-2 rounded-full border border-[#168BFF]/25 bg-[#168BFF]/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7DBBFF]">
+                        <ShieldCheck className="h-3.5 w-3.5" /> Owner Control Center
+                      </div>
+                      <h2 className="mt-3 font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">Command your VEXRA platform.</h2>
+                      <p className="mt-2 max-w-xl text-xs leading-5 text-[#A7B2C4] sm:text-sm">Manage your community, memberships, rewards and platform configuration from one secure workspace.</p>
+                    </div>
+                    <div className="flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)]" />
+                      <span className="text-[11px] font-medium text-emerald-200">Owner session verified</span>
+                    </div>
+                  </div>
+                  <div className="relative mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+                    {[
+                      { id: 'users', label: 'Users', detail: 'Accounts & access', icon: Users, tint: 'text-sky-300' },
+                      { id: 'premium', label: 'Premium', detail: 'Memberships', icon: Crown, tint: 'text-amber-300' },
+                      { id: 'shop-management', label: 'Shop', detail: 'Products & orders', icon: Gift, tint: 'text-fuchsia-300' },
+                      { id: 'token-management', label: 'Tokens', detail: 'Balances & packs', icon: Sparkles, tint: 'text-violet-300' },
+                      { id: 'badge-management', label: 'Badges', detail: 'Catalog & awards', icon: ShieldCheck, tint: 'text-emerald-300' },
+                      { id: 'settings', label: 'Settings', detail: 'Platform controls', icon: Settings, tint: 'text-[#9EA6B5]' },
+                    ].map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button key={item.id} type="button" onClick={() => handleTabSelect(item.id as AdminTabId)} className="group flex min-w-0 items-center gap-2.5 rounded-xl border border-white/[0.08] bg-black/20 px-3 py-3 text-left transition hover:-translate-y-0.5 hover:border-[#168BFF]/40 hover:bg-[#168BFF]/[0.08]">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.05]"><Icon className={`h-4 w-4 ${item.tint}`} /></span>
+                          <span className="min-w-0"><span className="block truncate text-xs font-semibold text-white">{item.label}</span><span className="mt-0.5 block truncate text-[10px] text-[#778296]">{item.detail}</span></span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
 
                 {overviewLoading && !overview ? (
                   <div className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-8 text-center text-sm text-[#9EA6B5]">
