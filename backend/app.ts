@@ -1937,6 +1937,106 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     res.json({ success: true });
   });
 
+  // Owner-managed VEXRA Shop catalog. Product configuration is stored in the database.
+  app.get('/api/shop/products', requireAuth, (_req: AuthedRequest, res) => {
+    const products = db.prepare(
+      `SELECT id, name, description, image_url AS imageUrl, category, reward_type AS rewardType,
+              stripe_enabled AS stripeEnabled, stripe_price_cents AS stripePriceCents,
+              token_enabled AS tokenEnabled, token_price AS tokenPrice
+       FROM shop_products WHERE active = 1 ORDER BY created_at DESC`
+    ).all();
+    res.json({ products });
+  });
+
+  app.get('/api/admin/shop/products', requireOwner, (_req: AuthedRequest, res) => {
+    const products = db.prepare(
+      `SELECT id, name, description, image_url AS imageUrl, category, reward_type AS rewardType,
+              reward_config_json AS rewardConfigJson, stripe_enabled AS stripeEnabled,
+              stripe_price_cents AS stripePriceCents, token_enabled AS tokenEnabled,
+              token_price AS tokenPrice, active, created_at AS createdAt, updated_at AS updatedAt
+       FROM shop_products ORDER BY created_at DESC`
+    ).all();
+    res.json({ products });
+  });
+
+  const validateShopProduct = (body: any): { value?: any; error?: string } => {
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const description = typeof body?.description === 'string' ? body.description.trim() : '';
+    const imageUrl = typeof body?.imageUrl === 'string' ? body.imageUrl.trim() : '';
+    const category = typeof body?.category === 'string' ? body.category.trim().toLowerCase() : 'general';
+    const rewardType = body?.rewardType;
+    const stripeEnabled = body?.stripeEnabled === true;
+    const tokenEnabled = body?.tokenEnabled === true;
+    const stripePriceCents = Number(body?.stripePriceCents);
+    const tokenPrice = Number(body?.tokenPrice);
+    const active = body?.active !== false;
+    const rewardConfig = body?.rewardConfig && typeof body.rewardConfig === 'object' && !Array.isArray(body.rewardConfig)
+      ? body.rewardConfig : {};
+    if (!name || name.length > 80 || description.length > 1000 || imageUrl.length > 2048 ||
+        (imageUrl && !/^https:\/\//i.test(imageUrl)) || !/^[a-z0-9_-]{1,40}$/.test(category)) {
+      return { error: 'Enter a valid product name, description, image URL and category.' };
+    }
+    if (!['premium', 'tokens', 'image-host', 'badge', 'custom', 'manual'].includes(rewardType)) {
+      return { error: 'Select a supported reward type.' };
+    }
+    if ((!stripeEnabled && !tokenEnabled) ||
+        (stripeEnabled && (!Number.isSafeInteger(stripePriceCents) || stripePriceCents < 1 || stripePriceCents > 100000000)) ||
+        (tokenEnabled && (!Number.isSafeInteger(tokenPrice) || tokenPrice < 1 || tokenPrice > 100000000))) {
+      return { error: 'Enable at least one payment method and enter a valid price for each enabled method.' };
+    }
+    if (JSON.stringify(rewardConfig).length > 4000) return { error: 'Reward configuration is too large.' };
+    if (rewardType === 'tokens' && (!Number.isSafeInteger(Number(rewardConfig.tokens)) || Number(rewardConfig.tokens) < 1 || Number(rewardConfig.tokens) > 1000000)) {
+      return { error: 'Token rewards require a whole-number tokens amount between 1 and 1,000,000.' };
+    }
+    if (rewardType === 'premium' && (!Number.isSafeInteger(Number(rewardConfig.durationDays ?? 0)) || Number(rewardConfig.durationDays ?? 0) < 0 || Number(rewardConfig.durationDays ?? 0) > 3650)) {
+      return { error: 'Premium duration must be 0 (permanent) or between 1 and 3,650 days.' };
+    }
+    if (rewardType === 'badge') {
+      const badgeId = typeof rewardConfig.badgeId === 'string' ? rewardConfig.badgeId.trim() : '';
+      if (!badgeId || !db.prepare('SELECT id FROM badges WHERE id = ?').get(badgeId)) return { error: 'Choose an existing VEXRA badge.' };
+    }
+    return { value: { name, description, imageUrl, category, rewardType, rewardConfigJson: JSON.stringify(rewardConfig),
+      stripeEnabled, stripePriceCents: stripeEnabled ? stripePriceCents : 0,
+      tokenEnabled, tokenPrice: tokenEnabled ? tokenPrice : 0, active } };
+  };
+
+  app.post('/api/admin/shop/products', requireOwner, (req: AuthedRequest, res) => {
+    const parsed = validateShopProduct(req.body);
+    if (!parsed.value) { res.status(400).json({ error: parsed.error }); return; }
+    const p = parsed.value;
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    db.prepare(
+      `INSERT INTO shop_products
+       (id, name, description, image_url, category, reward_type, reward_config_json,
+        stripe_enabled, stripe_price_cents, token_enabled, token_price, active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(id, p.name, p.description, p.imageUrl, p.category, p.rewardType, p.rewardConfigJson,
+      p.stripeEnabled ? 1 : 0, p.stripePriceCents, p.tokenEnabled ? 1 : 0, p.tokenPrice, p.active ? 1 : 0, now, now);
+    res.status(201).json({ success: true, id });
+  });
+
+  app.put('/api/admin/shop/products/:productId', requireOwner, (req: AuthedRequest, res) => {
+    const parsed = validateShopProduct(req.body);
+    if (!parsed.value) { res.status(400).json({ error: parsed.error }); return; }
+    const p = parsed.value;
+    const result = db.prepare(
+      `UPDATE shop_products SET name = ?, description = ?, image_url = ?, category = ?, reward_type = ?,
+       reward_config_json = ?, stripe_enabled = ?, stripe_price_cents = ?, token_enabled = ?, token_price = ?,
+       active = ?, updated_at = ? WHERE id = ?`
+    ).run(p.name, p.description, p.imageUrl, p.category, p.rewardType, p.rewardConfigJson,
+      p.stripeEnabled ? 1 : 0, p.stripePriceCents, p.tokenEnabled ? 1 : 0, p.tokenPrice,
+      p.active ? 1 : 0, new Date().toISOString(), req.params.productId);
+    if (!result.changes) { res.status(404).json({ error: 'Shop product not found.' }); return; }
+    res.json({ success: true });
+  });
+
+  app.delete('/api/admin/shop/products/:productId', requireOwner, (req: AuthedRequest, res) => {
+    const result = db.prepare('DELETE FROM shop_products WHERE id = ?').run(req.params.productId);
+    if (!result.changes) { res.status(404).json({ error: 'Shop product not found.' }); return; }
+    res.json({ success: true });
+  });
+
   app.patch('/api/admin/reward-claims/:claimId/status', requireOwner, (req: AuthedRequest, res) => {
     const status = req.body?.status;
     if (!['Pending', 'Pending Delivery', 'Completed'].includes(status)) {
