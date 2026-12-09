@@ -51084,8 +51084,11 @@ function createBackendApp(options) {
     const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId);
     const ornaments = db.prepare(
-      "SELECT id, username, color, created_at AS createdAt FROM christmas_tree_ornaments ORDER BY created_at ASC"
+      "SELECT id, username, color, created_at AS createdAt FROM christmas_tree_ornaments WHERE id IN (SELECT id FROM christmas_tree_ornaments ORDER BY created_at DESC LIMIT 42) ORDER BY created_at ASC"
     ).all();
+    const ornamentCount = db.prepare(
+      "SELECT COUNT(*) AS total FROM christmas_tree_ornaments"
+    ).get();
     const decoratedToday = Boolean(db.prepare(
       "SELECT id FROM christmas_tree_ornaments WHERE user_id = ? AND event_day = ?"
     ).get(userId, today));
@@ -51096,7 +51099,7 @@ function createBackendApp(options) {
       ornaments,
       decoratedToday,
       balance: Number(wallet?.balance || 0),
-      totalOrnaments: ornaments.length,
+      totalOrnaments: Number(ornamentCount?.total || 0),
       roleEarned
     });
   });
