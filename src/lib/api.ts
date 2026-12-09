@@ -414,7 +414,7 @@ export const api = {
     return request<{success:boolean}>(`/api/profiles/${encodeURIComponent(username)}/comments/${encodeURIComponent(commentId)}`,{method:'DELETE'});
   },
   toggleProfileLike(username: string) {
-    return request<{liked:boolean;likeCount:number}>(`/api/profiles/${encodeURIComponent(username)}/like`,{method:'POST'});
+    return request<{liked:boolean;disliked:boolean;likeCount:number;dislikeCount:number}>(`/api/profiles/${encodeURIComponent(username)}/like`,{method:'POST'});
   },
   toggleProfileDislike(username: string) {
     return request<{disliked:boolean;dislikeCount:number;likeCount:number;liked:boolean}>(`/api/profiles/${encodeURIComponent(username)}/dislike`,{method:'POST'});
