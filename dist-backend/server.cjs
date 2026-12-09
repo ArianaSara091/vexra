@@ -47419,6 +47419,7 @@ var REQUIRED_ENV_VARS = [
   "DISCORD_URL",
   "FRONTEND_URL",
   "JWT_SECRET",
+  "OWNER_USER_ID",
   "DB_PATH",
   "UPLOAD_DIR"
 ];
@@ -47463,6 +47464,7 @@ var config = {
   get smtp() {
     return getSmtpConfig();
   },
+  ownerUserId: cleanEnv(process.env.OWNER_USER_ID),
   adminEmails: (process.env.ADMIN_EMAILS || "").split(",").map((e2) => e2.trim().toLowerCase()).filter(Boolean),
   discordUrl: sanitizeDiscordUrl(process.env.DISCORD_URL),
   discordClientId: cleanEnv(process.env.DISCORD_CLIENT_ID),
@@ -48963,6 +48965,7 @@ var ALLOWED_PLATFORMS = /* @__PURE__ */ new Set([
   "website"
 ]);
 function resolveUserRole(row) {
+  if (row.id && config.ownerUserId && row.id === config.ownerUserId) return "owner";
   const emailLower = (row.email || "").toLowerCase();
   const adminIdx = config.adminEmails.indexOf(emailLower);
   if (adminIdx === 0) return "owner";
@@ -49223,9 +49226,8 @@ function requireAuth(req, res, next) {
 }
 function requireAdmin(req, res, next) {
   requireAuth(req, res, () => {
-    const role = req.authUser?.role;
-    if (role !== "owner" && role !== "admin") {
-      res.status(403).json({ error: "Owner or Admin permissions required." });
+    if (!config.ownerUserId || req.authUser?.id !== config.ownerUserId) {
+      res.status(403).json({ error: "Configured Owner ID required." });
       return;
     }
     next();
@@ -49233,8 +49235,8 @@ function requireAdmin(req, res, next) {
 }
 function requireOwner(req, res, next) {
   requireAuth(req, res, () => {
-    if (req.authUser?.role !== "owner") {
-      res.status(403).json({ error: "Owner permissions required." });
+    if (!config.ownerUserId || req.authUser?.id !== config.ownerUserId) {
+      res.status(403).json({ error: "Configured Owner ID required." });
       return;
     }
     next();
