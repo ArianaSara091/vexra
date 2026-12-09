@@ -153,8 +153,8 @@ function formatRoleLabel(role: UserRole | string): string {
 
 export function AdminPage({ onNavigate }: Props) {
   const { user, loading: authLoading, logout } = useAuth();
-  const actorRole: UserRole = user?.id === '20e89cb3' ? 'owner' : (user?.role || (user?.isAdmin ? 'admin' : 'user'));
-  const hasAdminAccess = Boolean(user && (user.role === 'owner' || user.id === '20e89cb3'));
+  const actorRole: UserRole = user?.role || (user?.isAdmin ? 'admin' : 'user');
+  const hasAdminAccess = Boolean(user && (user.role === 'owner' || user.isAdmin));
   const isOwner = hasAdminAccess;
 
   const [activeTab, setActiveTab] = useState<AdminTabId>(() => {
