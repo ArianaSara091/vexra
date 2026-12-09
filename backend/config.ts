@@ -1,10 +1,8 @@
-import crypto from 'crypto';
 import path from 'path';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-const fallbackJwtSecret = crypto.randomBytes(32).toString('hex');
 
 export interface SmtpRuntimeConfig {
   host: string;
@@ -88,6 +86,9 @@ export function validateEnvironment(): { valid: boolean; missing: string[] } {
       missing.push(key);
     }
   }
+  if (cleanEnv(process.env.JWT_SECRET).length < 32 && !missing.includes('JWT_SECRET')) {
+    missing.push('JWT_SECRET (minimum 32 characters)');
+  }
   return {
     valid: missing.length === 0,
     missing,
@@ -119,10 +120,7 @@ export const config = {
   frontendUrl: cleanEnv(process.env.FRONTEND_URL).replace(/\/+$/, ''),
   dbPath: path.resolve(process.cwd(), cleanEnv(process.env.DB_PATH) || './data/vexra.db'),
   uploadDir: path.resolve(process.cwd(), cleanEnv(process.env.UPLOAD_DIR) || './uploads'),
-  jwtSecret:
-    cleanEnv(process.env.JWT_SECRET).length >= 16
-      ? cleanEnv(process.env.JWT_SECRET)
-      : fallbackJwtSecret,
+  jwtSecret: cleanEnv(process.env.JWT_SECRET),
   get smtp(): SmtpRuntimeConfig {
     return getSmtpConfig();
   },
