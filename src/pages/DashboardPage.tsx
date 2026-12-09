@@ -59,9 +59,9 @@ const NAV_GROUPS: readonly NavGroup[] = [
   { label: 'Workspace', items: [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
   ]},
-  { label: 'Shop', items: [
+  { label: 'Shop', items: [], dropdown: { label: 'Shop', items: [
     { id: 'shop', label: 'Shop & Tokens', icon: Coins, preview: false },
-  ]},
+  ]}},
   { label: 'Clans', items: [
     { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
   ]},
@@ -74,13 +74,13 @@ const NAV_GROUPS: readonly NavGroup[] = [
     { id: 'links', label: 'Links', icon: Link2, preview: true },
     { id: 'badges', label: 'Badges', icon: Award, preview: false },
   ]}},
-  { label: 'Community', items: [
+  { label: 'Community', items: [], dropdown: { label: 'Community', items: [
     { id: 'christmas-tree', label: 'Christmas Tree', icon: TreePine, preview: false },
-  ]},
-  { label: 'Account', items: [
+  ]}},
+  { label: 'Account', items: [], dropdown: { label: 'Profile', items: [
     { id: 'settings', label: 'Settings', icon: Settings, preview: false },
     { id: 'custom-domains', label: 'Custom Domains', icon: Globe, preview: false },
-  ]},
+  ]}},
 ] as const;
 
 const TABS = NAV_GROUPS.flatMap((group) => [...group.items, ...(group.dropdown?.items ?? [])]);
@@ -113,7 +113,7 @@ export function DashboardPage({ onNavigate }: Props) {
   const [dirty, setDirty] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [personalizeOpen, setPersonalizeOpen] = useState(true);
+  const [openNavGroups, setOpenNavGroups] = useState<Record<string, boolean>>({ Customize: true });
   const [navSearchOpen, setNavSearchOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
   const [discordConnection, setDiscordConnection] = useState<{ connected: boolean; username: string }>({ connected: false, username: '' });
@@ -355,18 +355,18 @@ export function DashboardPage({ onNavigate }: Props) {
                   })}
                   {group.dropdown && (
                     <div className="mt-1 rounded-xl border border-white/[0.06] bg-white/[0.025] p-1.5">
-                      <button type="button" onClick={() => setPersonalizeOpen((open) => !open)}
-                        aria-expanded={personalizeOpen}
+                      <button type="button" onClick={() => setOpenNavGroups((open) => ({ ...open, [group.label]: !(open[group.label] ?? group.label === 'Customize') }))}
+                        aria-expanded={openNavGroups[group.label] ?? group.label === 'Customize'}
                         className="flex w-full items-center justify-between rounded-lg px-3 py-3 text-left text-xs font-semibold text-white transition hover:bg-white/[0.05]">
                         <span>{group.dropdown.label}</span>
-                        <ChevronDown className={`h-4 w-4 text-[#8993A5] transition-transform ${personalizeOpen ? 'rotate-180' : ''}`} />
+                        <ChevronDown className={`h-4 w-4 text-[#8993A5] transition-transform ${(openNavGroups[group.label] ?? group.label === 'Customize') ? 'rotate-180' : ''}`} />
                       </button>
-                      {(personalizeOpen || navSearch.trim()) && group.dropdown.items.map((tab) => {
+                      {((openNavGroups[group.label] ?? group.label === 'Customize') || navSearch.trim()) && group.dropdown.items.map((tab) => {
                         const Icon = tab.icon;
                         const active = activeTab === tab.id;
                         return (
-                          <button key={`personalize-${tab.id}`} type="button" data-tab-id={tab.id}
-                            onClick={() => { setActiveTab(tab.id as TabId); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); setPersonalizeOpen(true); }}
+                          <button key={`${group.label}-${tab.id}`} type="button" data-tab-id={tab.id}
+                            onClick={() => { setActiveTab(tab.id as TabId); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); setOpenNavGroups((open) => ({ ...open, [group.label]: true })); }}
                             aria-current={active ? 'page' : undefined}
                             className={`group flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${active ? 'bg-emerald-400/[0.10] text-emerald-200' : 'text-[#929BAD] hover:bg-white/[0.045] hover:text-white'}`}>
                             <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
@@ -383,18 +383,26 @@ export function DashboardPage({ onNavigate }: Props) {
           })}
           {(user.role === 'owner' || user.role === 'admin' || user.isAdmin) && (
             <section className="min-w-0 border-t border-white/[0.06] pt-3 lg:mt-1 lg:w-full">
-              <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397]">
-                Administration
-              </h2>
               <button
                 type="button"
-                data-nav-admin="true"
-                onClick={() => { setMobileNavOpen(false); onNavigate('/admin'); }}
-                className="flex shrink-0 items-center gap-2.5 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2.5 text-xs font-medium text-emerald-200 whitespace-nowrap transition-colors hover:bg-emerald-600/[0.14] hover:text-white cursor-pointer lg:w-full lg:gap-3"
+                onClick={() => setOpenNavGroups((open) => ({ ...open, Administration: !(open.Administration ?? false) }))}
+                aria-expanded={openNavGroups.Administration ?? false}
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397] transition hover:bg-white/[0.04]"
               >
-                <Shield className="h-4 w-4 shrink-0 text-[#F0ABFC]" />
-                <span>Admin Panel</span>
+                <span>Administration</span>
+                <ChevronDown className={`h-4 w-4 transition-transform ${openNavGroups.Administration ? 'rotate-180' : ''}`} />
               </button>
+              {(openNavGroups.Administration ?? false) && (
+                <button
+                  type="button"
+                  data-nav-admin="true"
+                  onClick={() => { setMobileNavOpen(false); onNavigate('/admin'); }}
+                  className="flex w-full shrink-0 items-center gap-2.5 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2.5 text-xs font-medium text-emerald-200 whitespace-nowrap transition-colors hover:bg-emerald-600/[0.14] hover:text-white cursor-pointer lg:gap-3"
+                >
+                  <Shield className="h-4 w-4 shrink-0 text-[#F0ABFC]" />
+                  <span>Admin Panel</span>
+                </button>
+              )}
             </section>
           )}
         </nav>
