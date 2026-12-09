@@ -138,6 +138,14 @@ export function AppearancePanel({ profile, onChange, hasPremium }: Props) {
             { id: 'mountains', title: 'Mountain Haze', desc: 'Soft scenic landscape', url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1400&q=85' },
             { id: 'minimal', title: 'Minimal Beige', desc: 'Minimal beige paper texture', url: 'https://images.unsplash.com/photo-1757358678423-32b41ada97ad?auto=format&fit=crop&w=1400&q=85' },
             { id: 'winter-night', title: 'Winter Night', desc: 'Snowy blue atmosphere', url: 'https://images.unsplash.com/photo-1418985991508-e47386d96a71?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'editorial-portrait', title: 'Editorial Portrait', desc: 'Modern portrait aesthetic', url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'street-style', title: 'Street Style', desc: 'Urban fashion mood', url: 'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'luxury-auto', title: 'Luxury Auto', desc: 'Clean automotive aesthetic', url: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'night-drive', title: 'Night Drive', desc: 'Cinematic car photography', url: 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'fashion-muse', title: 'Fashion Muse', desc: 'Contemporary fashion portrait', url: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'city-lifestyle', title: 'City Lifestyle', desc: 'Modern downtown atmosphere', url: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'gold-luxe', title: 'Gold Luxe', desc: 'Gold and dark luxury mood', url: 'https://images.unsplash.com/photo-1610375461246-83df859d849d?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'urban-noir', title: 'Urban Noir', desc: 'Dark cinematic city aesthetic', url: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1400&q=85' },
           ] as const).map((background) => {
             const active = background.id === 'none'
               ? profile.backgroundType === 'none' || !profile.backgroundUrl
