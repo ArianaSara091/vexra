@@ -61,7 +61,7 @@ const NAV_GROUPS = [
   { label: 'Clans', items: [
     { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
   ]},
-  { label: 'Customize', items: [
+  { label: 'Personalizează', items: [
     { id: 'editor', label: 'Profile', icon: UserCog, preview: true },
     { id: 'look', label: 'Look', icon: Palette, preview: true },
     { id: 'backgrounds', label: 'Background', icon: ImageIcon, preview: true },
