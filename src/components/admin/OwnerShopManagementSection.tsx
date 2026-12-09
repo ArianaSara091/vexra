@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 
 type Product = Awaited<ReturnType<typeof api.getAdminShopProducts>>['products'][number];
+type Order = Awaited<ReturnType<typeof api.getAdminShopOrders>>['orders'][number];
 const empty = {
   name: '', description: '', imageUrl: '', category: 'general',
   rewardType: 'manual', rewardConfig: '{}',
@@ -11,6 +12,7 @@ const empty = {
 
 export function OwnerShopManagementSection() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -19,7 +21,7 @@ export function OwnerShopManagementSection() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { const result = await api.getAdminShopProducts(); setProducts(result.products); }
+    try { const [result, orderResult] = await Promise.all([api.getAdminShopProducts(), api.getAdminShopOrders()]); setProducts(result.products); setOrders(orderResult.orders); }
     catch (e) { setError(e instanceof Error ? e.message : 'Unable to load the shop catalog.'); }
     finally { setLoading(false); }
   }, []);
@@ -60,6 +62,11 @@ export function OwnerShopManagementSection() {
       tokenEnabled: Boolean(p.tokenEnabled), tokenPrice: String(p.tokenPrice), active: Boolean(p.active),
     });
     setError('');
+  };
+
+  const updateOrder = async (id: string, status: 'pending_delivery' | 'completed' | 'failed') => {
+    try { await api.updateAdminShopOrderStatus(id, status); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Unable to update order status.'); }
   };
 
   const remove = async (id: string) => {
@@ -125,6 +132,14 @@ export function OwnerShopManagementSection() {
             <p className="mt-1 text-xs text-white/50">{p.stripeEnabled ? `Stripe €${(p.stripePriceCents/100).toFixed(2)}` : ''}{p.stripeEnabled && p.tokenEnabled ? ' · ' : ''}{p.tokenEnabled ? `${p.tokenPrice} Tokens` : ''}</p>
             <p className="mt-1 text-[11px] text-white/35">{p.active ? 'Active' : 'Inactive'}</p></div>
           <div className="flex gap-2"><button type="button" onClick={()=>edit(p)} className="rounded-lg border border-white/10 px-3 py-2 text-sm text-white">Edit</button><button type="button" onClick={()=>void remove(p.id)} className="rounded-lg border border-rose-400/20 px-3 py-2 text-sm text-rose-300">Delete</button></div>
+        </div>)}</div>}
+    </section>
+    <section>
+      <div className="mb-3 flex items-center justify-between"><h2 className="text-xl font-bold text-white">Shop orders & delivery</h2><span className="text-xs text-white/40">{orders.length} recent orders</span></div>
+      {orders.length === 0 ? <p className="rounded-xl border border-white/10 p-6 text-sm text-white/45">No shop orders yet.</p> :
+        <div className="space-y-2">{orders.map(order => <div key={order.id} className="grid gap-3 rounded-xl border border-white/10 bg-white/[.025] p-4 md:grid-cols-[1fr_auto] md:items-center">
+          <div><p className="font-semibold text-white">{order.productName} · @{order.username}</p><p className="mt-1 text-xs text-white/45">{order.paymentMethod === 'stripe' ? 'Stripe' : 'VEXRA Tokens'} · {order.currency === 'eur' ? '€'+(order.amountPaid/100).toFixed(2) : order.amountPaid.toLocaleString()+' Tokens'} · {new Date(order.createdAt).toLocaleString()}</p><p className="mt-1 text-[11px] text-white/35">{order.rewardType} · Order {order.id}</p></div>
+          <select value={order.status} onChange={e=>void updateOrder(order.id,e.target.value as 'pending_delivery'|'completed'|'failed')} className="rounded-lg border border-white/10 bg-[#15171d] px-3 py-2 text-sm text-white"><option value="pending">Pending</option><option value="paid">Paid</option><option value="pending_delivery">Pending delivery</option><option value="completed">Completed</option><option value="failed">Failed</option></select>
         </div>)}</div>}
     </section>
   </div>;
