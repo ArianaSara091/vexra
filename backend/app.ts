@@ -507,6 +507,12 @@ function sanitizeProfileCss(input: unknown): string | null {
     '/* VEXRA_CARD_LAYOUT_SPLIT */',
     '/* VEXRA_CARD_LAYOUT_CENTERED */',
     '/* VEXRA_CARD_LAYOUT_ADDRESS */',
+    '/* VEXRA_CARD_LAYOUT_MINIMAL */',
+    '/* VEXRA_CARD_LAYOUT_NEON */',
+    '/* VEXRA_CARD_LAYOUT_GLASS */',
+    '/* VEXRA_CARD_LAYOUT_WIDE */',
+    '/* VEXRA_CARD_LAYOUT_FOCUS */',
+    '/* VEXRA_CARD_LAYOUT_LUXURY */',
   ];
   let css = input.trim();
   const enabledMarkers = markers.filter((marker) => css.includes(marker));
