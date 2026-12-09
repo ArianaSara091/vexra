@@ -873,6 +873,7 @@ export function initDatabase(): Promise<void> {
     };
 
     ensureColumns('profiles', [['custom_css', "TEXT NOT NULL DEFAULT ''"]]);
+    ensureColumns('clan_members', [['rank', 'INTEGER NOT NULL DEFAULT 2']]);
 
     ensureColumns('users', [
       ['is_admin', 'INTEGER NOT NULL DEFAULT 0'],
