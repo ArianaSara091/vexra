@@ -975,16 +975,20 @@ export function initDatabase(): Promise<void> {
 
     // The configured Owner receives the exclusive Owner badge; no role or email can substitute for it.
     if (config.ownerUserId) {
-      const ownerExists = rawDb.prepare('SELECT id FROM users WHERE id = ? AND account_status = ?').getAsObject
-        ? null
-        : null;
-      const ownerUser = rawDb.prepare('SELECT id FROM users WHERE id = ? AND account_status = ?');
+      const ownerUser = rawDb.prepare("SELECT id FROM users WHERE id = ? AND account_status = 'active'");
       try {
-        ownerUser.bind([config.ownerUserId, 'active']);
+        ownerUser.bind([config.ownerUserId]);
         if (ownerUser.step()) {
-          rawDb.exec('INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) VALUES (' +
-            "'" + crypto.randomUUID() + "', '" + config.ownerUserId.replace(/'/g, "''") + "', 'owner', 'system', '" + now + "');");
-          if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
+          const awardOwner = rawDb.prepare(
+            "INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) VALUES (?, ?, 'owner', 'system', ?)"
+          );
+          try {
+            awardOwner.bind([crypto.randomUUID(), config.ownerUserId, now]);
+            awardOwner.step();
+            if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
+          } finally {
+            awardOwner.free();
+          }
         }
       } finally {
         ownerUser.free();
