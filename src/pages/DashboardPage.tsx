@@ -62,7 +62,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
   ]},
   { label: 'Shop', items: [], dropdown: { id: 'shop', label: 'Shop', items: [
-    { id: 'shop', label: 'Shop & Tokens', icon: Coins, preview: false },
+    { id: 'shop', label: 'Shop', icon: Coins, preview: false },
   ]}},
   { label: 'Clans', items: [], dropdown: { id: 'clans', label: 'Clans', items: [
     { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
