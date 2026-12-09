@@ -291,7 +291,9 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
             backgroundColor: `rgba(12, 14, 19, ${cardBgAlpha})`,
             backdropFilter: `blur(${profile.cardBlur}px)`,
             WebkitBackdropFilter: `blur(${profile.cardBlur}px)`,
-            borderRadius: `${Math.max(profile.cardRadius || 0, 30)}px`,
+            borderRadius: `${Math.max(profile.cardRadius || 0, 36)}px`,
+            overflow: 'hidden',
+            clipPath: `inset(0 round ${Math.max(profile.cardRadius || 0, 36)}px)`,
             ...(cardLayout === 'neon' ? { border: '1px solid rgba(59,130,246,.62)', boxShadow: '0 24px 60px rgba(0,0,0,.65), 0 0 24px rgba(37,99,235,.28), 0 0 42px rgba(220,38,38,.16)' } : {}),
             ...(cardLayout === 'glass' ? { backgroundColor: 'rgba(255,255,255,.075)', border: '1px solid rgba(255,255,255,.2)', boxShadow: '0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12)' } : {}),
             ...(cardLayout === 'luxury' ? { border: '1px solid rgba(214,176,92,.42)', boxShadow: '0 24px 60px rgba(0,0,0,.65), 0 0 28px rgba(214,176,92,.10)' } : {}),
@@ -354,7 +356,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
               <div className={`vexra-card-details min-w-0 ${cardLayout === 'centered' ? 'w-full flex-none space-y-2' : 'flex-1 space-y-2'}`}>
               <div className="min-w-0 max-w-full">
-                <div className={`flex min-w-0 flex-col gap-1.5 ${isCentered ? 'items-center' : 'items-start'}`}>
+                <div className={`flex min-w-0 flex-row flex-wrap items-center gap-2 ${isCentered ? 'justify-center' : 'justify-start'}`}>
                   <h1 className="max-w-full truncate text-2xl sm:text-3xl font-semibold tracking-tight" style={{ color: accent }}>
                     {profile.displayName || profile.username}
                   </h1>
@@ -416,7 +418,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
             {/* Social Media Links */}
             {enabledSocials.length > 0 && (
-              <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="mx-auto flex w-full flex-wrap items-center justify-center gap-2 self-center text-center">
                 {enabledSocials.map((link) => (
                   <a
                     key={link.id}
