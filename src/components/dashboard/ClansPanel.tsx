@@ -205,12 +205,12 @@ export function ClansPanel() {
       <div><h3 className="text-xl font-bold text-white">Browse clans</h3><p className="mt-1 text-sm text-white/45">Find a community by its name or tag.</p></div>
       <div className="relative"><Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"/><input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or tag" className="w-full rounded-2xl border border-white/10 bg-[#171719] py-3.5 pl-11 pr-4 text-sm text-white outline-none transition focus:border-sky-400/50"/></div>
       <div className="space-y-3">
-        {filteredClans.length ? filteredClans.map(clan => <article key={clan.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-white/[.08] bg-[#151517] p-4 sm:gap-5 sm:p-5">
-          {clan.iconUrl ? <img src={clan.iconUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover"/> : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-sky-400/20 bg-sky-400/[.08] text-sky-200"><ShieldCheck size={22}/></div>}
-          <span className="rounded-xl border border-sky-400/30 bg-sky-400/[.08] px-3 py-2 text-sm font-bold tracking-wide text-sky-200">{clan.tag}</span>
-          <div className="min-w-0 flex-1"><h4 className="truncate font-semibold text-white">{clan.name}</h4>{clan.description && <p className="mt-0.5 truncate text-xs text-white/40">{clan.description}</p>}</div>
-          <span className="whitespace-nowrap text-sm font-semibold text-white/45">{clan.memberCount}/50</span>
-          <button type="button" disabled={!!busy} onClick={() => void openClan(clan.id)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"><Eye size={15}/>{busy === 'view:' + clan.id ? 'Loading…' : 'View clan'}</button>
+        {filteredClans.length ? filteredClans.map(clan => <article key={clan.id} className="grid grid-cols-[40px_auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 rounded-2xl border border-white/[.08] bg-[#151517] p-3 sm:grid-cols-[48px_auto_minmax(0,1fr)_auto_auto] sm:gap-4 sm:p-4">
+          {clan.iconUrl ? <img src={clan.iconUrl} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover sm:h-12 sm:w-12"/> : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/20 bg-sky-400/[.08] text-sky-200 sm:h-12 sm:w-12"><ShieldCheck size={21}/></div>}
+          <span className="whitespace-nowrap rounded-xl border border-sky-400/30 bg-sky-400/[.08] px-2.5 py-2 text-xs font-bold tracking-wide text-sky-200 sm:px-3 sm:text-sm">{clan.tag}</span>
+          <div className="min-w-0"><h4 className="truncate text-sm font-semibold text-white sm:text-base">{clan.name}</h4>{clan.description && <p className="mt-0.5 truncate text-xs text-white/40">{clan.description}</p>}</div>
+          <span className="whitespace-nowrap text-xs font-semibold text-white/45 sm:text-sm">{clan.memberCount}/50</span>
+          <button type="button" disabled={!!busy} onClick={() => void openClan(clan.id)} className="col-span-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-3 py-2.5 text-sm font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50 sm:col-span-1 sm:w-auto sm:px-4"><Eye size={15}/>{busy === 'view:' + clan.id ? 'Loading…' : 'View clan'}</button>
         </article>) : <div className="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-white/40">{search ? 'No clans match your search.' : 'No clans have been created yet. Be the first.'}</div>}
       </div>
     </section>
