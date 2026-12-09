@@ -169,7 +169,7 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
         onButtonClick={handleButtonClick}
       />
       {!isOwnerPreview && <section className="relative z-20 mx-auto w-full max-w-[1040px] px-3 pb-12 sm:px-6 lg:px-10">
-        <div className="flex justify-center py-5 text-white">
+        <div className="flex justify-center pt-2 pb-3 text-white">
           <div className="flex items-center justify-center gap-3">
             <button
               type="button"
