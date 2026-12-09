@@ -49335,6 +49335,12 @@ function sanitizeProfileCss(input) {
   if (typeof input !== "string" || input.length > 12e3) return null;
   const markers = [
     "/* VEXRA_WINTER_WONDERLAND */",
+    "/* VEXRA_PROFILE_THEME_AURORA */",
+    "/* VEXRA_PROFILE_THEME_SUNSET */",
+    "/* VEXRA_PROFILE_THEME_MIDNIGHT */",
+    "/* VEXRA_PROFILE_THEME_CARBON */",
+    "/* VEXRA_PROFILE_THEME_HOLOGRAPHIC */",
+    "/* VEXRA_PROFILE_THEME_RUBY */",
     "/* VEXRA_INTRO_WARNING */",
     "/* VEXRA_CARD_LAYOUT_POSTER */",
     "/* VEXRA_CARD_LAYOUT_SPLIT */",
@@ -51040,9 +51046,9 @@ function createBackendApp(options) {
       "/* VEXRA_CARD_LAYOUT_NEON */",
       "/* VEXRA_CARD_LAYOUT_GLASS */",
       "/* VEXRA_CARD_LAYOUT_LUXURY */",
-      "/* VEXRA_CARD_LAYOUT_SUNSET */",
-      "/* VEXRA_CARD_LAYOUT_HOLOGRAPHIC */",
-      "/* VEXRA_CARD_LAYOUT_RUBY */"
+      "/* VEXRA_PROFILE_THEME_SUNSET */",
+      "/* VEXRA_PROFILE_THEME_HOLOGRAPHIC */",
+      "/* VEXRA_PROFILE_THEME_RUBY */"
     ];
     const requestsPremiumCard = premiumCardMarkers.some((marker) => customCss?.includes(marker));
     if (requestsPremiumCard) {
