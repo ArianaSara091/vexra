@@ -512,6 +512,42 @@ const SCHEMA_SQL = `
   );
   CREATE INDEX IF NOT EXISTS idx_clan_members_user ON clan_members(user_id);
 
+  CREATE TABLE IF NOT EXISTS shop_products (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    image_url TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'general',
+    reward_type TEXT NOT NULL CHECK (reward_type IN ('premium', 'tokens', 'image-host', 'badge', 'custom', 'manual')),
+    reward_config_json TEXT NOT NULL DEFAULT '{}',
+    stripe_enabled INTEGER NOT NULL DEFAULT 0,
+    stripe_price_cents INTEGER NOT NULL DEFAULT 0,
+    token_enabled INTEGER NOT NULL DEFAULT 0,
+    token_price INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_shop_products_active ON shop_products(active, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS shop_orders (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    product_id TEXT REFERENCES shop_products(id) ON DELETE SET NULL,
+    product_name TEXT NOT NULL,
+    reward_type TEXT NOT NULL,
+    reward_config_json TEXT NOT NULL DEFAULT '{}',
+    payment_method TEXT NOT NULL CHECK (payment_method IN ('stripe', 'tokens')),
+    amount_paid INTEGER NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT 'eur',
+    stripe_session_id TEXT UNIQUE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'pending_delivery', 'completed', 'failed')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_shop_orders_user ON shop_orders(user_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_shop_orders_status ON shop_orders(status, created_at DESC);
+
   CREATE TABLE IF NOT EXISTS site_contents (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL CHECK (kind IN ('announcement', 'banner', 'notification')),
