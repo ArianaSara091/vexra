@@ -57,6 +57,10 @@ const CRIMSON_GLASS_PROFILE_CSS = `.vexra-profile-root .vexra-profile-card { bor
 @media (prefers-reduced-motion: reduce) { .vexra-profile-root .vexra-rain-layer { animation:none; } }
 `;
 
+const LOOK_MUSIC_PROFILE_CSS = `.vexra-profile-root .vexra-music-player { padding:13px !important; border-radius:18px !important; }
+.vexra-profile-root .vexra-music-player .vexra-music-cover { width:52px !important; height:52px !important; border-radius:12px !important; }
+.vexra-profile-root .vexra-music-player .vexra-music-play { width:34px !important; height:34px !important; border-radius:999px !important; }`;
+
 const WINTER_WONDERLAND_PROFILE_CSS = `.vexra-profile-root { background: radial-gradient(ellipse at 18% 12%, rgba(114,204,244,.24), transparent 38%), radial-gradient(ellipse at 82% 78%, rgba(181,226,255,.16), transparent 42%), linear-gradient(145deg,#071522 0%,#102d43 48%,#07121e 100%) !important; }
 .vexra-profile-root::after { content: ""; position: absolute; inset: 0; z-index: 15; pointer-events: none; opacity: .46; background-image: radial-gradient(2px 2px at 12% 18%,rgba(255,255,255,.95) 50%,transparent 100%), radial-gradient(3px 3px at 34% 72%,rgba(211,241,255,.85) 50%,transparent 100%), radial-gradient(2px 2px at 68% 28%,rgba(255,255,255,.9) 50%,transparent 100%), radial-gradient(2px 2px at 88% 62%,rgba(211,241,255,.8) 50%,transparent 100%), radial-gradient(1.5px 1.5px at 52% 46%,rgba(255,255,255,.8) 50%,transparent 100%); background-size: 260px 260px; }
 .vexra-profile-root .relative.z-20 > div > div { border-color: rgba(180,229,255,.38) !important; background: linear-gradient(145deg,rgba(12,35,52,.88),rgba(7,23,36,.90)) !important; box-shadow: 0 24px 70px rgba(0,0,0,.48),0 0 38px rgba(104,194,238,.16),inset 0 1px 0 rgba(255,255,255,.12) !important; }
@@ -197,6 +201,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       {showWinterTheme && <style>{WINTER_WONDERLAND_PROFILE_CSS}</style>}
       {profileThemeStyle && <style>{profileThemeStyle}</style>}
       {useCrimsonGlass && <style>{CRIMSON_GLASS_PROFILE_CSS}</style>}
+      {lookMusic && <style>{LOOK_MUSIC_PROFILE_CSS}</style>}
       {lookRain && !isPreview && <div className="vexra-rain-layer" aria-hidden="true" />}
       <style>{".vexra-profile-root, .vexra-profile-root * { box-sizing: border-box; }\n.vexra-profile-root { width: 100%; min-width: 0; overflow-x: clip; }\n.vexra-profile-viewport { width: 100%; min-width: 0; }\n.vexra-profile-card { min-width: 0; }\n.vexra-profile-card img, .vexra-profile-card video { max-width: 100%; }\n.vexra-profile-card a, .vexra-profile-card p { overflow-wrap: anywhere; }\n@media (min-width: 1024px) { .vexra-profile-card { width: min(100%, 760px); } .vexra-profile-card[data-card-layout=wide] { width: min(100%, 1040px); } }\n@media (max-width: 640px) { .vexra-profile-viewport { align-items: flex-start; } .vexra-profile-card { width: 100%; } .vexra-profile-card .vexra-card-identity { gap: 12px; } .vexra-profile-card h1 { overflow-wrap: anywhere; } }"}</style>\n
       {showIntroWarning && (
