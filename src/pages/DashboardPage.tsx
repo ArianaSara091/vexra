@@ -531,7 +531,7 @@ export function DashboardPage({ onNavigate }: Props) {
                   onUploadComplete={handleUploadComplete}
                 />
               )}
-              {activeTab === 'look' && <div className="space-y-6"><AppearancePanel profile={profile} onChange={handleProfilePatch} /><CardsPanel profile={profile} onChange={handleProfilePatch} /></div>}
+              {activeTab === 'look' && <div className="space-y-6"><AppearancePanel profile={profile} onChange={handleProfilePatch} /><CardsPanel profile={profile} onChange={handleProfilePatch} hasPremium={hasPremium} /></div>}
               {activeTab === 'music' && (
                 <MusicPanel
                   profile={profile}
