@@ -165,7 +165,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
     <div
       ref={containerRef}
       className={`vexra-profile-root relative w-full overflow-visible bg-transparent text-[#F8FAFC] ${
-        isPreview ? 'min-h-[640px] h-full' : 'min-h-screen'
+        isPreview ? 'min-h-[640px] h-full' : 'min-h-0'
       } ${profile.cursorPreset !== 'default' ? 'cursor-none' : ''}`}
       style={{ fontFamily: `'${profile.fontFamily || 'Outfit'}', 'Plus Jakarta Sans', sans-serif` }}
     >
@@ -298,9 +298,9 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       {/* Main Centered Profile Viewport */}
       <div
         className={`vexra-profile-viewport relative z-20 mx-auto flex w-full items-center justify-center ${
-          mobileFrame ? 'min-h-[100dvh] px-3 py-6' : 'min-h-[100dvh] px-3 py-8 sm:px-6 sm:py-10 lg:px-10 lg:py-14'
+          mobileFrame ? 'px-3 py-4' : 'px-3 py-5 sm:px-6 sm:py-7 lg:px-10 lg:py-8'
         }`}
-        style={{ minHeight: '100dvh' }}
+        style={{ minHeight: 'auto' }}
       >
         <div
           data-card-layout={cardLayout}
@@ -308,7 +308,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
             mobileFrame ? 'max-w-[340px]' : cardLayout === 'wide' ? 'max-w-[1040px]' : 'max-w-[760px]'
           }`}
           style={{
-            transform: mobileFrame ? 'none' : 'translateY(-1dvh)',
+            transform: 'none',
             backgroundColor: `rgba(12, 14, 19, ${cardBgAlpha})`,
             backdropFilter: `blur(${profile.cardBlur}px)`,
             WebkitBackdropFilter: `blur(${profile.cardBlur}px)`,
