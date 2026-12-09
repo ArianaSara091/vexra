@@ -2102,6 +2102,98 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     res.json({ success: true });
   });
 
+  app.post('/api/shop/products/:productId/checkout', checkoutLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    const product = db.prepare(
+      'SELECT * FROM shop_products WHERE id = ? AND active = 1 AND stripe_enabled = 1'
+    ).get(req.params.productId) as any;
+    if (!product) { res.status(404).json({ error: 'This product is unavailable for Stripe checkout.' }); return; }
+    if (!config.stripeSecretKey || !config.frontendUrl) { res.status(503).json({ error: 'Stripe is not configured.' }); return; }
+    const now = new Date().toISOString();
+    const orderId = crypto.randomUUID();
+    try {
+      db.prepare(
+        `INSERT INTO shop_orders
+         (id, user_id, product_id, product_name, reward_type, reward_config_json, payment_method, amount_paid, currency, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'stripe', ?, 'eur', 'pending', ?, ?)`
+      ).run(orderId, req.authUser!.id, product.id, product.name, product.reward_type, product.reward_config_json, product.stripe_price_cents, now, now);
+      const session = await getStripeClient()!.checkout.sessions.create({
+        mode: 'payment',
+        client_reference_id: req.authUser!.id,
+        customer_email: req.authUser!.email,
+        line_items: [{
+          price_data: {
+            currency: 'eur',
+            unit_amount: Number(product.stripe_price_cents),
+            product_data: { name: product.name, description: String(product.description || '').slice(0, 500) || 'VEXRA digital product' },
+          },
+          quantity: 1,
+        }],
+        success_url: `${config.frontendUrl}/dashboard?tab=shop&checkout=success`,
+        cancel_url: `${config.frontendUrl}/dashboard?tab=shop&checkout=cancelled`,
+        metadata: { product: 'shop-product', shopOrderId: orderId, vexraUserId: req.authUser!.id, userId: req.authUser!.id },
+      });
+      if (!session.url) throw new Error('Stripe did not return a checkout URL.');
+      db.prepare('UPDATE shop_orders SET stripe_session_id = ?, updated_at = ? WHERE id = ?').run(session.id, new Date().toISOString(), orderId);
+      res.status(201).json({ url: session.url });
+    } catch (error) {
+      db.prepare("UPDATE shop_orders SET status = 'failed', updated_at = ? WHERE id = ?").run(new Date().toISOString(), orderId);
+      res.status(502).json({ error: error instanceof Error ? error.message : 'Unable to create Stripe checkout.' });
+    }
+  });
+
+  app.post('/api/shop/products/:productId/purchase', checkoutLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const product = db.prepare(
+      'SELECT * FROM shop_products WHERE id = ? AND active = 1 AND token_enabled = 1'
+    ).get(req.params.productId) as any;
+    if (!product) { res.status(404).json({ error: 'This product is unavailable for Tokens payment.' }); return; }
+    const userId = req.authUser!.id;
+    const now = new Date().toISOString();
+    const orderId = crypto.randomUUID();
+    try {
+      const result = db.transaction(() => {
+        db.prepare('INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)').run(userId, now);
+        const wallet = db.prepare('SELECT balance FROM token_wallets WHERE user_id = ?').get(userId) as { balance: number };
+        const cost = Number(product.token_price);
+        if (!Number.isSafeInteger(cost) || cost < 1 || Number(wallet.balance) < cost) throw new Error('You do not have enough VEXRA Tokens.');
+        db.prepare(
+          `INSERT INTO shop_orders
+           (id, user_id, product_id, product_name, reward_type, reward_config_json, payment_method, amount_paid, currency, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'tokens', ?, 'tokens', 'pending', ?, ?)`
+        ).run(orderId, userId, product.id, product.name, product.reward_type, product.reward_config_json, cost, now, now);
+        const balance = Number(wallet.balance) - cost;
+        db.prepare('UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?').run(balance, now, userId);
+        db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)")
+          .run(crypto.randomUUID(), userId, -cost, balance, `shop-purchase:${orderId}`, `Purchased ${product.name}`, now);
+        const fulfillmentStatus = fulfillShopOrder(orderId, userId, now);
+        return { balance: Number((db.prepare('SELECT balance FROM token_wallets WHERE user_id = ?').get(userId) as { balance: number }).balance), fulfillmentStatus };
+      })();
+      res.json({ success: true, orderId, balance: result.balance, status: result.fulfillmentStatus });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Unable to complete Tokens purchase.' });
+    }
+  });
+
+  app.get('/api/admin/shop/orders', requireOwner, (_req: AuthedRequest, res) => {
+    const orders = db.prepare(
+      `SELECT o.id, o.user_id AS userId, u.username, u.email, o.product_name AS productName,
+              o.reward_type AS rewardType, o.payment_method AS paymentMethod, o.amount_paid AS amountPaid,
+              o.currency, o.status, o.created_at AS createdAt, o.updated_at AS updatedAt
+       FROM shop_orders o JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC LIMIT 500`
+    ).all();
+    res.json({ orders });
+  });
+
+  app.patch('/api/admin/shop/orders/:orderId/status', requireOwner, (req: AuthedRequest, res) => {
+    const status = req.body?.status;
+    if (!['pending_delivery', 'completed', 'failed'].includes(status)) {
+      res.status(400).json({ error: 'Choose a valid order status.' }); return;
+    }
+    const result = db.prepare('UPDATE shop_orders SET status = ?, updated_at = ? WHERE id = ? AND status IN (\'pending_delivery\', \'paid\', \'pending\')')
+      .run(status, new Date().toISOString(), req.params.orderId);
+    if (!result.changes) { res.status(404).json({ error: 'Pending shop order not found.' }); return; }
+    res.json({ success: true });
+  });
+
   app.patch('/api/admin/reward-claims/:claimId/status', requireOwner, (req: AuthedRequest, res) => {
     const status = req.body?.status;
     if (!['Pending', 'Pending Delivery', 'Completed'].includes(status)) {
