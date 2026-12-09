@@ -37,6 +37,15 @@ const PROFILE_THEME_STYLES: Record<string, string> = {
   RUBY: '.vexra-profile-root .relative.z-20 > div > div { background: linear-gradient(145deg,rgba(75,12,25,.97),rgba(48,13,26,.96),rgba(22,10,15,.97)) !important; border-color: rgba(248,113,113,.48) !important; box-shadow: 0 24px 70px rgba(0,0,0,.52),0 0 38px rgba(220,38,38,.2) !important; } .vexra-profile-root a.rounded-full { background: rgba(220,38,38,.13) !important; border-color: rgba(248,113,113,.45) !important; }',
 };
 
+const CRIMSON_GLASS_PROFILE_CSS = `.vexra-profile-root .vexra-profile-card { border: 1px solid rgba(239, 35, 55, .72) !important; background: linear-gradient(145deg, rgba(28, 8, 12, .88), rgba(8, 8, 11, .91)) !important; box-shadow: 0 24px 70px rgba(0,0,0,.58), 0 0 28px rgba(239,35,55,.24), inset 0 1px 0 rgba(255,255,255,.09) !important; }
+.vexra-profile-root .vexra-card-avatar { border-color: rgba(239,35,55,.78) !important; box-shadow: 0 0 22px rgba(239,35,55,.22); }
+.vexra-profile-root .vexra-card-details h1 { text-shadow: 0 0 20px rgba(239,35,55,.28); }
+.vexra-profile-root .vexra-card-socials a { border-color: rgba(239,35,55,.34) !important; background: rgba(35,8,13,.46) !important; }
+.vexra-profile-root .vexra-card-socials a:hover { border-color: rgba(255,65,80,.8) !important; box-shadow: 0 0 18px rgba(239,35,55,.2); }
+.vexra-profile-root .vexra-music-player { border-color: rgba(239,35,55,.34) !important; background: linear-gradient(120deg,rgba(45,8,15,.55),rgba(8,8,11,.72)) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+.vexra-profile-root .vexra-music-player .vexra-slider { accent-color: #ef2337; }
+@media (prefers-reduced-motion: no-preference) { .vexra-profile-root .vexra-profile-card { animation: vexra-crimson-glow 5s ease-in-out infinite alternate; } @keyframes vexra-crimson-glow { from { box-shadow: 0 24px 70px rgba(0,0,0,.58), 0 0 20px rgba(239,35,55,.16), inset 0 1px 0 rgba(255,255,255,.09); } to { box-shadow: 0 24px 70px rgba(0,0,0,.58), 0 0 34px rgba(239,35,55,.29), inset 0 1px 0 rgba(255,255,255,.09); } } }`;
+
 const WINTER_WONDERLAND_PROFILE_CSS = `.vexra-profile-root { background: radial-gradient(ellipse at 18% 12%, rgba(114,204,244,.24), transparent 38%), radial-gradient(ellipse at 82% 78%, rgba(181,226,255,.16), transparent 42%), linear-gradient(145deg,#071522 0%,#102d43 48%,#07121e 100%) !important; }
 .vexra-profile-root::after { content: ""; position: absolute; inset: 0; z-index: 15; pointer-events: none; opacity: .46; background-image: radial-gradient(2px 2px at 12% 18%,rgba(255,255,255,.95) 50%,transparent 100%), radial-gradient(3px 3px at 34% 72%,rgba(211,241,255,.85) 50%,transparent 100%), radial-gradient(2px 2px at 68% 28%,rgba(255,255,255,.9) 50%,transparent 100%), radial-gradient(2px 2px at 88% 62%,rgba(211,241,255,.8) 50%,transparent 100%), radial-gradient(1.5px 1.5px at 52% 46%,rgba(255,255,255,.8) 50%,transparent 100%); background-size: 260px 260px; }
 .vexra-profile-root .relative.z-20 > div > div { border-color: rgba(180,229,255,.38) !important; background: linear-gradient(145deg,rgba(12,35,52,.88),rgba(7,23,36,.90)) !important; box-shadow: 0 24px 70px rgba(0,0,0,.48),0 0 38px rgba(104,194,238,.16),inset 0 1px 0 rgba(255,255,255,.12) !important; }
@@ -155,6 +164,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
   const showWinterTheme = Boolean(profile.customCss?.includes('/* VEXRA_WINTER_WONDERLAND */'));
   const profileThemeMatch = (profile.customCss || '').match(/\/\* VEXRA_PROFILE_THEME_(AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY) \*\//);
   const profileThemeStyle = profileThemeMatch ? PROFILE_THEME_STYLES[profileThemeMatch[1]] : '';
+  const useCrimsonGlass = !profileThemeMatch && !showWinterTheme;
   const safeCustomCss = (profile.customCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING|PROFILE_THEME_(?:AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY)|CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY|AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY)) \*\//g, '').trim();
 
   const initials = (profile.displayName || profile.username || 'V')
@@ -172,6 +182,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       {safeCustomCss && <style>{safeCustomCss}</style>}
       {showWinterTheme && <style>{WINTER_WONDERLAND_PROFILE_CSS}</style>}
       {profileThemeStyle && <style>{profileThemeStyle}</style>}
+      {useCrimsonGlass && <style>{CRIMSON_GLASS_PROFILE_CSS}</style>}
       <style>{".vexra-profile-root, .vexra-profile-root * { box-sizing: border-box; }\n.vexra-profile-root { width: 100%; min-width: 0; overflow-x: clip; }\n.vexra-profile-viewport { width: 100%; min-width: 0; }\n.vexra-profile-card { min-width: 0; }\n.vexra-profile-card img, .vexra-profile-card video { max-width: 100%; }\n.vexra-profile-card a, .vexra-profile-card p { overflow-wrap: anywhere; }\n@media (min-width: 1024px) { .vexra-profile-card { width: min(100%, 760px); } .vexra-profile-card[data-card-layout=wide] { width: min(100%, 1040px); } }\n@media (max-width: 640px) { .vexra-profile-viewport { align-items: flex-start; } .vexra-profile-card { width: 100%; } .vexra-profile-card .vexra-card-identity { gap: 12px; } .vexra-profile-card h1 { overflow-wrap: anywhere; } }"}</style>\n
       {showIntroWarning && (
         <div
@@ -439,7 +450,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
             {/* Social Media Links */}
             {enabledSocials.length > 0 && (
-              <div className="mx-auto flex w-full flex-wrap items-center justify-center gap-2 self-center text-center">
+              <div className="vexra-card-socials mx-auto flex w-full flex-wrap items-center justify-center gap-2 self-center text-center">
                 {enabledSocials.map((link) => (
                   <a
                     key={link.id}
@@ -529,7 +540,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
             {/* Embedded Music Player */}
             {profile.musicVisible && safeMusicUrl && (
-              <div className="rounded-xl border border-white/10 bg-black/35 px-3 py-2.5">
+              <div className="vexra-music-player rounded-xl border border-white/10 bg-black/35 px-3 py-2.5">
                 <div className="flex items-center gap-3">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#141720]">
                     {safeCoverUrl ? (
