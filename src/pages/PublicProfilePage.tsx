@@ -145,7 +145,7 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
         onSocialClick={handleSocialClick}
         onButtonClick={handleButtonClick}
       />
-      {!isOwnerPreview && <section className="relative z-20 mx-auto max-w-[760px] px-4 pb-12">
+      {!isOwnerPreview && <section className="relative z-20 mx-auto w-full max-w-[1040px] px-3 pb-12 sm:px-6 lg:px-10">
         <div className="rounded-2xl border border-white/10 bg-[#0F1116] p-5 text-white">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-semibold">Community <span className="ml-1 text-xs font-normal text-slate-400">· {community?.comments?.length || 0} comments</span></h2>
