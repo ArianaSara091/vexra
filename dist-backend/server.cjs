@@ -49295,7 +49295,7 @@ function hasConfiguredOwnerBadge(userId) {
 function requireAdmin(req, res, next) {
   requireAuth(req, res, () => {
     if (!hasConfiguredOwnerBadge(req.authUser?.id)) {
-      res.status(403).json({ error: "Configured Owner ID required." });
+      res.status(403).json({ error: "VEXRA Owner badge required." });
       return;
     }
     next();
@@ -51767,7 +51767,7 @@ function createBackendApp(options) {
     const ownApplication = db.prepare(
       "SELECT id, message, status, created_at AS createdAt, reviewed_at AS reviewedAt FROM clan_applications WHERE clan_id = ? AND user_id = ?"
     ).get(req.params.id, req.authUser.id) || null;
-    res.json({ clan, members, myRank: Number(myMembership?.rank || 0), canManage: Boolean(myMembership && myMembership.rank >= 5), ownApplication });
+    res.json({ clan, members, myRank: Number(myMembership?.rank || 0), canManage: Boolean(myMembership && myMembership.rank >= 3), ownApplication });
   });
   app.patch("/api/clans/:id/settings", requireAuth, (req, res) => {
     const actor = db.prepare("SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?").get(req.params.id, req.authUser.id);
@@ -52219,12 +52219,11 @@ function createBackendApp(options) {
     }
   });
   app.get("/api/admin/status", requireAuth, (req, res) => {
-    const adminCountRow = db.prepare("SELECT COUNT(*) AS count FROM users WHERE is_admin = 1 OR role IN ('owner', 'admin')").get();
-    const canClaimFirstAdmin = !req.authUser.isAdmin && adminCountRow.count === 0 && config.adminEmails.length === 0;
+    const hasOwnerBadge = hasConfiguredOwnerBadge(req.authUser.id);
     res.json({
-      isAdmin: req.authUser.isAdmin,
-      role: req.authUser.role,
-      hasOwnerBadge: hasConfiguredOwnerBadge(req.authUser.id),
+      isAdmin: hasOwnerBadge,
+      role: hasOwnerBadge ? "owner" : "user",
+      hasOwnerBadge,
       canClaimFirstAdmin: false
     });
   });
