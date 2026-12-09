@@ -75,6 +75,7 @@ export const REQUIRED_ENV_VARS = [
   'DISCORD_URL',
   'FRONTEND_URL',
   'JWT_SECRET',
+  'OWNER_USER_ID',
   'DB_PATH',
   'UPLOAD_DIR',
 ] as const;
@@ -125,6 +126,7 @@ export const config = {
   get smtp(): SmtpRuntimeConfig {
     return getSmtpConfig();
   },
+  ownerUserId: cleanEnv(process.env.OWNER_USER_ID),
   adminEmails: (process.env.ADMIN_EMAILS || '')
     .split(',')
     .map((e) => e.trim().toLowerCase())
