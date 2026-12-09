@@ -50785,6 +50785,74 @@ function createBackendApp(options) {
       res.status(400).json({ error: error instanceof Error ? error.message : "Unable to complete Tokens purchase." });
     }
   });
+  app.get("/api/admin/tokens/user", requireOwner, (req, res) => {
+    const identifier = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 120) : "";
+    if (!identifier) {
+      res.status(400).json({ error: "Enter a username or email address." });
+      return;
+    }
+    const target = db.prepare(
+      "SELECT id, username, email FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) LIMIT 1"
+    ).get(identifier.replace(/^@/, ""), identifier);
+    if (!target) {
+      res.status(404).json({ error: "No user found with that username or email." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(target.id, now);
+    const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(target.id);
+    const transactions = db.prepare(
+      "SELECT id, amount, balance_after AS balanceAfter, type, description, created_at AS createdAt FROM token_transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 20"
+    ).all(target.id);
+    res.json({ user: { ...target, balance: Number(wallet.balance || 0) }, transactions });
+  });
+  app.post("/api/admin/tokens/users/:userId", requireOwner, (req, res) => {
+    const userId = String(req.params.userId || "").trim();
+    const amount = Number(req.body?.amount);
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 300) : "";
+    if (!userId || !Number.isSafeInteger(amount) || amount === 0 || Math.abs(amount) > 1e9) {
+      res.status(400).json({ error: "Enter a non-zero whole number of Tokens (maximum 1,000,000,000)." });
+      return;
+    }
+    if (!reason) {
+      res.status(400).json({ error: "A reason is required for every token adjustment." });
+      return;
+    }
+    const target = db.prepare("SELECT id, username FROM users WHERE id = ?").get(userId);
+    if (!target) {
+      res.status(404).json({ error: "User not found." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    try {
+      const balance = db.transaction(() => {
+        db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(userId, now);
+        const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId);
+        const nextBalance = Number(wallet.balance || 0) + amount;
+        if (nextBalance < 0) throw new Error("INSUFFICIENT_TOKENS");
+        db.prepare("UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?").run(nextBalance, now, userId);
+        db.prepare(
+          "INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'admin_adjustment', ?, ?, ?)"
+        ).run(import_crypto4.default.randomUUID(), userId, amount, nextBalance, `admin-token-adjustment:${import_crypto4.default.randomUUID()}`, reason, now);
+        recordAuditLog({
+          action: "tokens_adjusted",
+          actor: { id: req.authUser.id, username: req.authUser.username, role: req.authUser.role },
+          targetUserId: target.id,
+          targetUsername: target.username,
+          reason,
+          metadata: { amount, balanceAfter: nextBalance }
+        });
+        return nextBalance;
+      })();
+      res.json({ success: true, balance, message: `${amount > 0 ? "Added" : "Removed"} ${Math.abs(amount).toLocaleString()} Tokens for @${target.username}.` });
+    } catch (error) {
+      if (error instanceof Error && error.message === "INSUFFICIENT_TOKENS") {
+        res.status(400).json({ error: "The user does not have enough Tokens for this deduction." });
+        return;
+      }
+      res.status(500).json({ error: "Unable to adjust this user's Token balance." });
+    }
+  });
   app.get("/api/admin/shop/orders", requireOwner, (_req, res) => {
     const orders = db.prepare(
       `SELECT o.id, o.user_id AS userId, u.username, u.email, o.product_name AS productName,
