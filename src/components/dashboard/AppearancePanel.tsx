@@ -24,7 +24,7 @@ const CARD_LAYOUT_MARKERS = {
 } as const;
 type CardLayout = keyof typeof CARD_LAYOUT_MARKERS;
 const PREMIUM_LAYOUTS = new Set<CardLayout>(['neon', 'glass', 'luxury', 'sunset', 'holographic', 'ruby']);
-const CARD_LAYOUT_PATTERN = /\\/\\* VEXRA_CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY|AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY) \\*\\//g;
+const CARD_LAYOUT_PATTERN = /\/\* VEXRA_CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY|AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY) \*\//g;
 const layouts: { id: CardLayout; title: string; description: string }[] = [
   { id: 'poster', title: 'Poster', description: 'Classic card with avatar and profile details side by side.' },
   { id: 'split', title: 'Split', description: 'A larger image beside your profile information.' },
@@ -48,11 +48,11 @@ function selectedCardLayout(css: string | undefined): CardLayout {
 }
 function selectCardLayout(css: string | undefined, layout: CardLayout): string {
   const withoutThemes = (css || '').replace(CARD_LAYOUT_PATTERN, '').split(WINTER_THEME_MARKER).join('').trim();
-  return [CARD_LAYOUT_MARKERS[layout], withoutThemes].filter(Boolean).join('\\n');
+  return [CARD_LAYOUT_MARKERS[layout], withoutThemes].filter(Boolean).join('\n');
 }
 function selectWinterTheme(css: string | undefined, winter: boolean): string {
   const withoutCard = (css || '').replace(CARD_LAYOUT_PATTERN, '').split(WINTER_THEME_MARKER).join('').trim();
-  return [winter ? WINTER_THEME_MARKER : '', withoutCard].filter(Boolean).join('\\n');
+  return [winter ? WINTER_THEME_MARKER : '', withoutCard].filter(Boolean).join('\n');
 }
 function updateAppearanceMarkers(
   customCss: string | undefined,
