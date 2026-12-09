@@ -8,8 +8,7 @@ type ClanDetails = Awaited<ReturnType<typeof api.getClanDetails>>;
 const RANKS = [
   { rank: 6, name: 'Owner', color: '#F5B942' },
   { rank: 5, name: 'Co-Leader', color: '#F87171' },
-  { rank: 4, name: 'Officer', color: '#C084FC' },
-  { rank: 3, name: 'Veteran', color: '#60A5FA' },
+  { rank: 3, name: 'First 10', color: '#60A5FA' },
   { rank: 2, name: 'Member', color: '#4ADE80' },
   { rank: 1, name: 'Recruit', color: '#94A3B8' },
 ];
@@ -108,9 +107,9 @@ export function ClansPanel() {
     const tabs = ['overview', 'members', 'rules', 'roles', 'applications', 'targets', ...(details.myRank === 6 ? ['settings'] : [])];
     const tabLabels: Record<string, string> = { overview: 'Overview', members: 'Members', rules: 'Rules', roles: 'Roles', applications: 'Applications', targets: 'Targets', settings: 'Clan Settings' };
     const permissions = [
-      ['View applications', [6, 5, 4, 3]],
-      ['Accept / reject applications', [6, 5, 4]],
-      ['Kick lower members', [6, 5, 4]],
+      ['View applications', [6, 5]],
+      ['Accept / reject applications', [6, 5]],
+      ['Kick lower members', [6, 5]],
       ['Change member roles', [6, 5]],
       ['Edit application form', [6, 5]],
       ['Edit role names and colors', [6, 5]],
@@ -218,8 +217,8 @@ export function ClansPanel() {
       {activeClanTab === 'rules' && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">Clan rules</h2><p className="mt-3 text-sm text-white/45">This clan has no rules yet.</p></section>}
 
       {activeClanTab === 'roles' && <div className="space-y-5">
-        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">Roles</h2><p className="mt-3 text-sm leading-7 text-white/50">Role 6 is always the owner. Role 5 is Co-Leader. Roles 3 to 1 are member ranks.</p><div className="mt-5 space-y-2">{RANKS.map(r => <div key={r.rank} className="flex items-center gap-3 rounded-2xl border border-white/[.07] bg-[#151517] p-4"><span className="flex h-11 w-11 items-center justify-center rounded-xl border font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.rank}</span><span className="rounded-full border px-4 py-2 text-sm font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.name}</span></div>)}</div></section>
-        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">What each role can do</h2><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b border-white/10 text-center">{[6,5,4,3].map(rank => <th key={rank} className="px-3 py-3" style={{ color: RANKS.find(r => r.rank === rank)?.color }}>{rank}</th>)}</tr></thead><tbody>{permissions.map(([label, allowed]) => <tr key={String(label)} className="border-b border-white/[.08]"><td className="px-3 py-3 text-white/55">{label}</td>{[6,5,4,3].map(rank => <td key={rank} className="px-3 py-3 text-center font-bold">{(allowed as number[]).includes(rank) ? <span className="text-emerald-400">✓</span> : <span className="text-white/20">–</span>}</td>)}</tr>)}</tbody></table></div></section>
+        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">Roles</h2><p className="mt-3 text-sm leading-7 text-white/50">Role 6 is Owner, role 5 is Co-Leader, role 3 is First 10, followed by Member and Recruit.</p><div className="mt-5 space-y-2">{RANKS.map(r => <div key={r.rank} className="flex items-center gap-3 rounded-2xl border border-white/[.07] bg-[#151517] p-4"><span className="flex h-11 w-11 items-center justify-center rounded-xl border font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.rank}</span><span className="rounded-full border px-4 py-2 text-sm font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.name}</span></div>)}</div></section>
+        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">What each role can do</h2><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b border-white/10 text-center">{[6,5,3].map(rank => <th key={rank} className="px-3 py-3" style={{ color: RANKS.find(r => r.rank === rank)?.color }}>{rank}</th>)}</tr></thead><tbody>{permissions.map(([label, allowed]) => <tr key={String(label)} className="border-b border-white/[.08]"><td className="px-3 py-3 text-white/55">{label}</td>{[6,5,4,3].map(rank => <td key={rank} className="px-3 py-3 text-center font-bold">{(allowed as number[]).includes(rank) ? <span className="text-emerald-400">✓</span> : <span className="text-white/20">–</span>}</td>)}</tr>)}</tbody></table></div></section>
       </div>}
 
       {activeClanTab === 'applications' && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8">
