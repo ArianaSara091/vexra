@@ -19,7 +19,7 @@ function AdminRouteGuard({
   loading: boolean;
   onNavigate: (path: string) => void;
 }) {
-  const isOwnerOrAdmin = Boolean(user && user.id === '20e89cb3');
+  const isOwnerOrAdmin = Boolean(user && user.role === 'owner');
 
   useEffect(() => {
     if (!loading && !isOwnerOrAdmin) {
