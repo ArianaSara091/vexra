@@ -103,10 +103,19 @@ export const api = {
     return request<{ success: boolean; clanId: string; message: string }>('/api/clans', { method: 'POST', body: JSON.stringify(payload) });
   },
   getClanDetails(clanId: string) {
-    return request<{ clan: { id: string; name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; color: string; guildTagIcon: string; ownerUserId: string; createdAt: string; memberCount: number }; members: Array<{ userId: string; username: string; joinedAt: string; rank: number; rankName: string }>; myRank: number; canManage: boolean }>(`/api/clans/${encodeURIComponent(clanId)}`);
+    return request<{ clan: { id: string; name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; color: string; guildTagIcon: string; ownerUserId: string; createdAt: string; memberCount: number }; members: Array<{ userId: string; username: string; joinedAt: string; rank: number; rankName: string }>; myRank: number; canManage: boolean; ownApplication: { id: string; message: string; status: 'pending' | 'accepted' | 'rejected'; createdAt: string; reviewedAt: string | null } | null }>(`/api/clans/${encodeURIComponent(clanId)}`);
   },
   updateClanSettings(clanId: string, payload: { name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; guildTagIcon: string }) {
     return request<{ success: boolean }>(`/api/clans/${encodeURIComponent(clanId)}/settings`, { method: 'PATCH', body: JSON.stringify(payload) });
+  },
+  applyToClan(clanId: string, message: string) {
+    return request<{ success: boolean; applicationId: string; status: 'pending'; message: string }>(`/api/clans/${encodeURIComponent(clanId)}/applications`, { method: 'POST', body: JSON.stringify({ message }) });
+  },
+  getClanApplications(clanId: string) {
+    return request<{ applications: Array<{ id: string; userId: string; username: string; message: string; status: 'pending'; createdAt: string; reviewedAt: string | null }> }>(`/api/clans/${encodeURIComponent(clanId)}/applications`);
+  },
+  reviewClanApplication(clanId: string, applicationId: string, decision: 'accepted' | 'rejected') {
+    return request<{ success: boolean; status: string }>(`/api/clans/${encodeURIComponent(clanId)}/applications/${encodeURIComponent(applicationId)}`, { method: 'PATCH', body: JSON.stringify({ decision }) });
   },
   addClanMember(clanId: string, username: string) {
     return request<{ success: boolean; username: string }>(`/api/clans/${encodeURIComponent(clanId)}/members`, { method: 'POST', body: JSON.stringify({ username }) });
