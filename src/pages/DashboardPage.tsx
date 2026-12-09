@@ -54,27 +54,26 @@ interface Props {
 const NAV_GROUPS = [
   { label: 'Workspace', items: [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3, preview: false },
-    { id: 'rewards', label: 'Referral & Rewards', icon: Gift, preview: false },
   ]},
-  { label: 'Personalizează', items: [
-    { id: 'editor', label: 'Profile', icon: UserCog, preview: true },
-    { id: 'look', label: 'Look', icon: Palette, preview: true },
+  { label: 'Shop', items: [
+    { id: 'shop', label: 'Shop', icon: Coins, preview: false },
+    { id: 'shop', label: 'Tokens', icon: Coins, preview: false },
+  ]},
+  { label: 'Clans', items: [
+    { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
+  ]},
+  { label: 'Customize', items: [
+    { id: 'look', label: 'Customize', icon: Palette, preview: true },
+    { id: 'templates', label: 'Templates', icon: LayoutTemplate, preview: false },
+    { id: 'christmas-tree', label: 'Christmas Tree', icon: TreePine, preview: false },
     { id: 'backgrounds', label: 'Background', icon: ImageIcon, preview: true },
     { id: 'effects', label: 'Effects', icon: MousePointer, preview: true },
     { id: 'music', label: 'Music', icon: Music, preview: true },
     { id: 'links', label: 'Links', icon: Link2, preview: true },
     { id: 'badges', label: 'Badges', icon: Award, preview: false },
   ]},
-  { label: 'Shop', items: [
-    { id: 'shop', label: 'Tokens', icon: Coins, preview: false },
-    { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
-  ]},
-  { label: 'Discover', items: [
-    { id: 'templates', label: 'Templates', icon: LayoutTemplate, preview: false },
-    { id: 'christmas-tree', label: 'Christmas Tree', icon: TreePine, preview: false },
-  ]},
   { label: 'Account', items: [
+    { id: 'editor', label: 'Profile', icon: UserCog, preview: true },
     { id: 'settings', label: 'Settings', icon: Settings, preview: false },
     { id: 'custom-domains', label: 'Custom Domains', icon: Globe, preview: false },
   ]},
@@ -110,7 +109,6 @@ export function DashboardPage({ onNavigate }: Props) {
   const [dirty, setDirty] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [personalizeOpen, setPersonalizeOpen] = useState(false);
   const [navSearchOpen, setNavSearchOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
   const [discordConnection, setDiscordConnection] = useState<{ connected: boolean; username: string }>({ connected: false, username: '' });
@@ -326,67 +324,25 @@ export function DashboardPage({ onNavigate }: Props) {
           className="flex w-full max-w-full flex-col items-stretch gap-4 overflow-visible p-3 lg:gap-5 lg:px-3 lg:py-5"
         >
           {filteredNavGroups.map((group) => {
-            const isPersonalize = group.label === 'Personalizează';
-            const groupActive = group.items.some((item) => item.id === activeTab);
             return (
               <section key={group.label} className="min-w-0">
-                {isPersonalize ? (
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setPersonalizeOpen((open) => !open)}
-                      aria-expanded={personalizeOpen}
-                      aria-haspopup="true"
-                      className={`flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-left text-sm font-semibold transition-all ${groupActive || personalizeOpen ? 'border-violet-500/60 bg-violet-600/20 text-violet-300 shadow-[0_8px_28px_rgba(124,58,237,0.12)]' : 'border-white/[0.06] bg-white/[0.025] text-white hover:bg-white/[0.05]'}`}
-                    >
-                      <span className="flex items-center gap-3"><Palette className="h-5 w-5" />Personalizează</span>
-                      <span className={`text-lg transition-transform duration-200 ${personalizeOpen ? 'rotate-180' : ''}`}>⌄</span>
-                    </button>
-                    {personalizeOpen && (
-                      <div role="menu" className="absolute left-0 top-full z-[60] mt-2 flex w-full flex-col gap-1 rounded-2xl border border-violet-400/25 bg-[#111018] p-2 shadow-[0_18px_50px_rgba(0,0,0,0.65),0_0_28px_rgba(124,58,237,0.12)] animate-in fade-in slide-in-from-top-2 duration-150">
-                        {group.items.map((tab) => {
-                          const Icon = tab.icon;
-                          const active = activeTab === tab.id;
-                          return (
-                            <button
-                              key={tab.id}
-                              type="button"
-                              role="menuitem"
-                              data-tab-id={tab.id}
-                              onClick={() => { setActiveTab(tab.id); setPersonalizeOpen(false); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
-                              aria-current={active ? 'page' : undefined}
-                              className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${active ? 'border-violet-500/40 bg-violet-500/[0.16] text-violet-200' : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.06] hover:text-white'}`}
-                            >
-                              <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-violet-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
-                              <span>{tab.label}</span>
-                              {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-violet-300" />}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <>
-                    <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397]">{group.label}</h2>
-                    <div className="flex w-full flex-col items-stretch gap-1.5">
-                      {group.items.map((tab) => {
-                        const Icon = tab.icon;
-                        const active = activeTab === tab.id;
-                        return (
-                          <button key={tab.id} type="button" data-tab-id={tab.id}
-                            onClick={() => { setActiveTab(tab.id); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
-                            aria-current={active ? 'page' : undefined}
-                            className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-3 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:gap-3 ${active ? 'border-emerald-400/25 bg-emerald-400/[0.10] text-emerald-200' : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'}`}>
-                            <Icon className={`h-4 w-4 shrink-0 transition-colors ${active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
-                            <span>{tab.label}</span>
-                            {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-300" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                )}
+                <h2 className="px-3 pb-2 text-[10px] font-semibold tracking-[0.18em] text-[#788397]">{group.label}</h2>
+                <div className="flex w-full flex-col items-stretch gap-1.5">
+                  {group.items.map((tab) => {
+                    const Icon = tab.icon;
+                    const active = activeTab === tab.id;
+                    return (
+                      <button key={`${group.label}-${tab.id}-${tab.label}`} type="button" data-tab-id={tab.id}
+                        onClick={() => { setActiveTab(tab.id); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
+                        aria-current={active ? 'page' : undefined}
+                        className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-3 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:gap-3 ${active ? 'border-emerald-400/25 bg-emerald-400/[0.10] text-emerald-200' : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'}`}>
+                        <Icon className={`h-4 w-4 shrink-0 transition-colors ${active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
+                        <span>{tab.label}</span>
+                        {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-300" />}
+                      </button>
+                    );
+                  })}
+                </div>
               </section>
             );
           })}
