@@ -20,6 +20,7 @@ on:
 permissions:
   contents: write
 
+# Serialize builds and retry pushes if another commit reaches main mid-build.
 concurrency:
   group: rebuild-frontend-dist
   cancel-in-progress: false
@@ -43,20 +44,37 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build frontend
-        run: npm run build
-
-      - name: Build backend
-        run: npm run build:backend
-
-      - name: Commit updated build artifacts
+      - name: Build and publish dist (with race-safe retry)
+        shell: bash
         run: |
-          if git diff --quiet -- dist dist-backend; then
-            echo "Build artifacts are already up to date"
-            exit 0
-          fi
+          set -Eeuo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist dist-backend
-          git commit -m "Build frontend and backend dist [skip ci]"
-          git push origin main
+
+          for attempt in 1 2 3 4 5; do
+            echo "Build/publish attempt ${attempt}/5"
+            git fetch origin main
+            git reset --hard origin/main
+
+            npm run build
+            npm run build:backend
+
+            if git diff --quiet -- dist dist-backend; then
+              echo "Build artifacts are already up to date"
+              exit 0
+            fi
+
+            git add dist dist-backend
+            git commit -m "Build frontend and backend dist [skip ci]"
+
+            if git push origin HEAD:main; then
+              echo "Build artifacts published successfully"
+              exit 0
+            fi
+
+            echo "main changed during publish; retrying from latest main..."
+            sleep $((attempt * 2))
+          done
+
+          echo "Could not publish build artifacts after 5 attempts"
+          exit 1
