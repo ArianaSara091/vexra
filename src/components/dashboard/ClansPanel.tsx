@@ -99,7 +99,7 @@ export function ClansPanel() {
       ['Rename clan and change tag', [6]],
       ['Transfer / delete clan', [6]],
     ];
-    return <div className="space-y-5 p-4 sm:p-6">
+    return <div className="w-full space-y-7 p-5 sm:space-y-8 sm:p-8">
       <div className="flex items-center justify-between gap-3">
         <button type="button" onClick={() => { setDetails(null); setActiveClanTab('overview'); }} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-4 py-2.5 text-sm font-semibold text-white/75 transition hover:bg-white/[.08]"><ArrowLeft size={16}/> All clans</button>
         <button type="button" onClick={() => void run('refresh', async () => {})} className="rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-white/60"><RefreshCw size={17}/></button>
@@ -125,14 +125,14 @@ export function ClansPanel() {
         </div>
       </section>
 
-      <nav className="flex gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[#111113] p-2" aria-label="Clan sections">
+      <nav className="flex gap-3 overflow-x-auto rounded-2xl border border-white/10 bg-[#111113] p-3" aria-label="Clan sections">
         {tabs.map(tab => <button key={tab} type="button" onClick={() => setActiveClanTab(tab)} className="shrink-0 rounded-xl px-4 py-3 text-sm font-bold transition" style={activeClanTab === tab ? { color: clanColor, backgroundColor: clanColor + '20', boxShadow: `inset 0 0 0 1px ${clanColor}55` } : { color: 'rgba(255,255,255,.55)' }}>
           {tabLabels[tab]}{tab === 'members' && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-xs">{details.members.length}</span>}
         </button>)}
       </nav>
 
       {activeClanTab === 'overview' && <div className="space-y-5">
-        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6">
+        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8">
           <h2 className="text-xl font-bold text-white">Info</h2>
           <div className="mt-5 grid grid-cols-2 gap-3">
             <div className="rounded-2xl border p-5 text-center" style={{ borderColor: clanColor + '40', backgroundColor: clanColor + '10' }}><strong className="block text-3xl text-white">{details.clan.memberCount}<span className="text-base text-white/40">/50</span></strong><span className="mt-1 block text-sm text-white/55">Members</span></div>
@@ -147,10 +147,10 @@ export function ClansPanel() {
             <div className="flex justify-between gap-4 py-4"><span className="text-white/45">Members</span><strong className="text-white">{details.members.length}</strong></div>
           </div>
         </section>
-        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6"><h2 className="text-xl font-bold text-white">Ranks</h2><div className="mt-4 space-y-2">{rankCounts.map(r => <div key={r.rank} className="flex items-center gap-3 rounded-2xl border border-white/[.07] bg-[#151517] p-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl border text-base font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.rank}</span><strong style={{ color: r.color }}>{r.name}</strong><span className="ml-auto text-sm text-white/40">{r.count}</span></div>)}</div></section>
+        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">Ranks</h2><div className="mt-4 space-y-2">{rankCounts.map(r => <div key={r.rank} className="flex items-center gap-3 rounded-2xl border border-white/[.07] bg-[#151517] p-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl border text-base font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.rank}</span><strong style={{ color: r.color }}>{r.name}</strong><span className="ml-auto text-sm text-white/40">{r.count}</span></div>)}</div></section>
       </div>}
 
-      {activeClanTab === 'members' && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6">
+      {activeClanTab === 'members' && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold text-white">Members</h2><p className="mt-1 text-sm text-white/45">Manage your clan roster and ranks.</p></div><span className="text-sm text-white/45">{details.members.length}/50</span></div>
         {details.canManage && <form onSubmit={e => { e.preventDefault(); void run('add', async () => { const result = await api.addClanMember(details.clan.id, memberUsername); setMemberUsername(''); setNotice(result.username + ' added to the clan.'); }); }} className="mb-5 flex flex-col gap-2 sm:flex-row">
           <input required minLength={2} maxLength={32} value={memberUsername} onChange={e => setMemberUsername(e.target.value)} placeholder="Enter VEXRA username" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none focus:border-white/30"/>
@@ -164,22 +164,22 @@ export function ClansPanel() {
         </tbody></table></div>
       </section>}
 
-      {activeClanTab === 'rules' && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6"><h2 className="text-xl font-bold text-white">Clan rules</h2><p className="mt-3 text-sm text-white/45">This clan has no rules yet.</p></section>}
+      {activeClanTab === 'rules' && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">Clan rules</h2><p className="mt-3 text-sm text-white/45">This clan has no rules yet.</p></section>}
 
       {activeClanTab === 'roles' && <div className="space-y-5">
-        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6"><h2 className="text-xl font-bold text-white">Roles</h2><p className="mt-3 text-sm leading-7 text-white/50">Role 6 is always the owner. Role 5 is Co-Leader. Roles 3 to 1 are member ranks.</p><div className="mt-5 space-y-2">{RANKS.map(r => <div key={r.rank} className="flex items-center gap-3 rounded-2xl border border-white/[.07] bg-[#151517] p-4"><span className="flex h-11 w-11 items-center justify-center rounded-xl border font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.rank}</span><span className="rounded-full border px-4 py-2 text-sm font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.name}</span></div>)}</div></section>
-        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6"><h2 className="text-xl font-bold text-white">What each role can do</h2><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b border-white/10 text-center">{[6,5,4,3].map(rank => <th key={rank} className="px-3 py-3" style={{ color: RANKS.find(r => r.rank === rank)?.color }}>{rank}</th>)}</tr></thead><tbody>{permissions.map(([label, allowed]) => <tr key={String(label)} className="border-b border-white/[.08]"><td className="px-3 py-3 text-white/55">{label}</td>{[6,5,4,3].map(rank => <td key={rank} className="px-3 py-3 text-center font-bold">{(allowed as number[]).includes(rank) ? <span className="text-emerald-400">✓</span> : <span className="text-white/20">–</span>}</td>)}</tr>)}</tbody></table></div></section>
+        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">Roles</h2><p className="mt-3 text-sm leading-7 text-white/50">Role 6 is always the owner. Role 5 is Co-Leader. Roles 3 to 1 are member ranks.</p><div className="mt-5 space-y-2">{RANKS.map(r => <div key={r.rank} className="flex items-center gap-3 rounded-2xl border border-white/[.07] bg-[#151517] p-4"><span className="flex h-11 w-11 items-center justify-center rounded-xl border font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.rank}</span><span className="rounded-full border px-4 py-2 text-sm font-bold" style={{ color: r.color, borderColor: r.color + '66', backgroundColor: r.color + '18' }}>{r.name}</span></div>)}</div></section>
+        <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">What each role can do</h2><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b border-white/10 text-center">{[6,5,4,3].map(rank => <th key={rank} className="px-3 py-3" style={{ color: RANKS.find(r => r.rank === rank)?.color }}>{rank}</th>)}</tr></thead><tbody>{permissions.map(([label, allowed]) => <tr key={String(label)} className="border-b border-white/[.08]"><td className="px-3 py-3 text-white/55">{label}</td>{[6,5,4,3].map(rank => <td key={rank} className="px-3 py-3 text-center font-bold">{(allowed as number[]).includes(rank) ? <span className="text-emerald-400">✓</span> : <span className="text-white/20">–</span>}</td>)}</tr>)}</tbody></table></div></section>
       </div>}
 
-      {(activeClanTab === 'applications' || activeClanTab === 'targets') && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6"><h2 className="text-xl font-bold text-white">{tabLabels[activeClanTab]}</h2><p className="mt-3 text-sm text-white/45">{activeClanTab === 'applications' ? 'Clan applications are not enabled yet.' : 'No clan targets have been created yet.'}</p></section>}
+      {(activeClanTab === 'applications' || activeClanTab === 'targets') && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">{tabLabels[activeClanTab]}</h2><p className="mt-3 text-sm text-white/45">{activeClanTab === 'applications' ? 'Clan applications are not enabled yet.' : 'No clan targets have been created yet.'}</p></section>}
     </div>;
   }
 
-  return <div className="space-y-5 p-4 sm:p-6">
-    <h2 className="text-2xl font-bold text-white">Clans</h2>
+  return <div className="w-full space-y-7 p-5 sm:space-y-8 sm:p-8">
+    <h2 className="text-3xl font-bold tracking-tight text-white">Clans</h2>
     {notice && <div className="rounded-xl border border-white/10 bg-white/[.04] p-3 text-sm text-white/75">{notice}</div>}
 
-    <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-white/10 bg-[#111318] p-5 sm:p-6">
+    <section className="flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-white/10 bg-[#111318] p-6 sm:gap-6 sm:p-8">
       <div className="flex min-w-0 items-center gap-4">
         <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-sky-400/25 bg-sky-400/[.08] text-sky-300"><ShieldCheck size={30}/></div>
         <div><h3 className="text-2xl font-bold text-white">Clans</h3><p className="mt-1 text-sm text-white/50">Build a crew, set targets, rep your tag.</p></div>
@@ -187,7 +187,7 @@ export function ClansPanel() {
       <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/25 bg-sky-400/[.08] px-4 py-3 font-bold text-sky-200"><Coins size={19}/>{data.balance.toLocaleString()}</div>
     </section>
 
-    <section className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-[#111318] p-3">
+    <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-[#111318] p-4 sm:p-5">
       <button type="button" onClick={() => searchRef.current?.focus()} className="inline-flex items-center gap-2 rounded-xl border border-sky-400/30 bg-sky-400/[.08] px-5 py-3 text-sm font-bold text-sky-200 transition hover:bg-sky-400/[.14]"><Search size={16}/> Search clan</button>
       <button type="button" onClick={() => setShowCreate(v => !v)} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-5 py-3 text-sm font-semibold text-white/75 transition hover:bg-white/[.08]"><Plus size={16}/>{showCreate ? 'Close' : 'Create clan'}</button>
     </section>
@@ -201,11 +201,11 @@ export function ClansPanel() {
       {data.balance < data.createCost && <p className="text-xs text-amber-300">You need {(data.createCost - data.balance).toLocaleString()} more Tokens. Visit Shop to top up.</p>}
     </form>}
 
-    <section className="space-y-4 rounded-3xl border border-white/10 bg-[#0e0e10] p-5 sm:p-6">
+    <section className="space-y-6 rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8">
       <div><h3 className="text-xl font-bold text-white">Browse clans</h3><p className="mt-1 text-sm text-white/45">Find a community by its name or tag.</p></div>
       <div className="relative"><Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"/><input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or tag" className="w-full rounded-2xl border border-white/10 bg-[#171719] py-3.5 pl-11 pr-4 text-sm text-white outline-none transition focus:border-sky-400/50"/></div>
       <div className="space-y-3">
-        {filteredClans.length ? filteredClans.map(clan => <article key={clan.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/[.08] bg-[#151517] p-3 sm:p-4">
+        {filteredClans.length ? filteredClans.map(clan => <article key={clan.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-white/[.08] bg-[#151517] p-4 sm:gap-5 sm:p-5">
           {clan.iconUrl ? <img src={clan.iconUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover"/> : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-sky-400/20 bg-sky-400/[.08] text-sky-200"><ShieldCheck size={22}/></div>}
           <span className="rounded-xl border border-sky-400/30 bg-sky-400/[.08] px-3 py-2 text-sm font-bold tracking-wide text-sky-200">{clan.tag}</span>
           <div className="min-w-0 flex-1"><h4 className="truncate font-semibold text-white">{clan.name}</h4>{clan.description && <p className="mt-0.5 truncate text-xs text-white/40">{clan.description}</p>}</div>
