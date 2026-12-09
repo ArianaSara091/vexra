@@ -3301,8 +3301,8 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     if (!clan) { res.status(404).json({ error: 'Clan not found.' }); return; }
     const members = db.prepare(
       `SELECT u.id AS userId, u.username, u.created_at AS joinedAt, cm.rank,
-              CASE cm.rank WHEN 6 THEN 'Owner' WHEN 5 THEN 'Co-Leader' WHEN 4 THEN 'Officer'
-                WHEN 3 THEN 'Veteran' WHEN 2 THEN 'Member' ELSE 'Recruit' END AS rankName
+              CASE cm.rank WHEN 6 THEN 'Owner' WHEN 5 THEN 'Co-Leader'
+                WHEN 3 THEN 'First 10' WHEN 2 THEN 'Member' ELSE 'Recruit' END AS rankName
        FROM clan_members cm JOIN users u ON u.id = cm.user_id
        WHERE cm.clan_id = ?
        ORDER BY cm.rank DESC, cm.joined_at ASC`
@@ -3389,7 +3389,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   app.patch('/api/clans/:id/applications/:applicationId', requireAuth, (req: AuthedRequest, res) => {
     const actor = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
       .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
-    if (!actor || actor.rank < 4) { res.status(403).json({ error: 'Only Owner, Co-Leader or Officer can review applications.' }); return; }
+    if (!actor || actor.rank < 5) { res.status(403).json({ error: 'Only the Owner or Co-Leader can review applications.' }); return; }
     const decision = req.body?.decision;
     if (decision !== 'accepted' && decision !== 'rejected') { res.status(400).json({ error: 'Choose accept or reject.' }); return; }
     const application = db.prepare('SELECT id, user_id AS userId, status FROM clan_applications WHERE id = ? AND clan_id = ?')
@@ -3442,7 +3442,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
     if (!actor || actor.rank !== 6) { res.status(403).json({ error: 'Only the clan Owner can change ranks.' }); return; }
     const rank = Number(req.body?.rank);
-    if (!Number.isInteger(rank) || rank < 1 || rank > 5) { res.status(400).json({ error: 'Choose a valid rank.' }); return; }
+    if (!Number.isInteger(rank) || ![1, 2, 3, 5].includes(rank)) { res.status(400).json({ error: 'Choose a valid rank.' }); return; }
     const target = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
       .get(req.params.id, req.params.userId) as { rank: number } | undefined;
     if (!target) { res.status(404).json({ error: 'Clan member not found.' }); return; }
