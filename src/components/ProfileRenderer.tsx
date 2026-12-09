@@ -323,17 +323,13 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
               <div className={`vexra-card-details min-w-0 ${cardLayout === 'centered' ? 'w-full flex-none space-y-2' : 'flex-1 space-y-2'}`}>
               <div className="min-w-0 max-w-full">
-                <div
-                  className={`flex items-center gap-1.5 ${
-                    isCentered ? 'justify-center' : 'justify-start'
-                  }`}
-                >
-                  <h1 className="min-w-0 truncate text-2xl sm:text-3xl font-semibold tracking-tight" style={{ color: accent }}>
+                <div className={`flex min-w-0 flex-col gap-1.5 ${isCentered ? 'items-center' : 'items-start'}`}>
+                  <h1 className="max-w-full truncate text-2xl sm:text-3xl font-semibold tracking-tight" style={{ color: accent }}>
                     {profile.displayName || profile.username}
                   </h1>
 
                   {badges.length > 0 && (
-                    <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-black/35 px-2 py-1 shadow-inner backdrop-blur-md">
+                    <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border border-white/15 bg-black/35 px-2 py-1 shadow-inner backdrop-blur-md">
                       {badges.map((badge) => {
                         const badgeColor = /^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent;
                         const isSelected = selectedBadge?.id === badge.id;
@@ -381,13 +377,6 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                 >
                   {profile.bio}
                 </p>
-              )}
-
-              {profile.createdAt && (
-                <div className={`mt-1 flex items-center gap-2 text-xs ${isCentered ? 'justify-center' : 'justify-start'}`} style={{ color: `${accent}CC` }}>
-                  <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ backgroundColor: accent, boxShadow: `0 0 10px ${accent}` }} />
-                  Joined {new Date(profile.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
-                </div>
               )}
 
               </div>
