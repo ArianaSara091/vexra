@@ -149,7 +149,7 @@ export function ClansPanel() {
       </section>
 
       <nav className="flex gap-3 overflow-x-auto rounded-2xl border border-white/10 bg-[#111113] p-3" aria-label="Clan sections">
-        {tabs.map(tab => <button key={tab} type="button" onClick={() => setActiveClanTab(tab)} className="shrink-0 rounded-xl px-4 py-3 text-sm font-bold transition" style={activeClanTab === tab ? { color: clanColor, backgroundColor: clanColor + '20', boxShadow: `inset 0 0 0 1px ${clanColor}55` } : { color: 'rgba(255,255,255,.55)' }}>
+        {tabs.map(tab => <button key={tab} type="button" onClick={() => { setActiveClanTab(tab); if (tab === 'applications' && details.myRank >= 3) void run('applications', async () => { await loadApplications(details.clan.id); }); }} className="shrink-0 rounded-xl px-4 py-3 text-sm font-bold transition" style={activeClanTab === tab ? { color: clanColor, backgroundColor: clanColor + '20', boxShadow: `inset 0 0 0 1px ${clanColor}55` } : { color: 'rgba(255,255,255,.55)' }}>
           {tabLabels[tab]}{tab === 'members' && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-xs">{details.members.length}</span>}
         </button>)}
       </nav>
