@@ -48341,6 +48341,8 @@ function initDatabase() {
     ensureColumns("clans", [["guild_tag_icon", "TEXT NOT NULL DEFAULT ''"]]);
     rawDb.exec("UPDATE clan_members SET rank = 6 WHERE role = 'owner' AND rank = 2;");
     if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
+    rawDb.exec("UPDATE clan_members SET rank = 2 WHERE rank = 4;");
+    if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
     rawDb.exec("UPDATE clan_members SET rank = 5 WHERE role = 'co_leader' AND rank = 2;");
     if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
     ensureColumns("users", [
@@ -51748,8 +51750,8 @@ function createBackendApp(options) {
     }
     const members = db.prepare(
       `SELECT u.id AS userId, u.username, u.created_at AS joinedAt, cm.rank,
-              CASE cm.rank WHEN 6 THEN 'Owner' WHEN 5 THEN 'Co-Leader' WHEN 4 THEN 'Officer'
-                WHEN 3 THEN 'Veteran' WHEN 2 THEN 'Member' ELSE 'Recruit' END AS rankName
+              CASE cm.rank WHEN 6 THEN 'Owner' WHEN 5 THEN 'Co-Leader'
+                WHEN 3 THEN 'First 10' WHEN 2 THEN 'Member' ELSE 'Recruit' END AS rankName
        FROM clan_members cm JOIN users u ON u.id = cm.user_id
        WHERE cm.clan_id = ?
        ORDER BY cm.rank DESC, cm.joined_at ASC`
@@ -51848,8 +51850,8 @@ function createBackendApp(options) {
   });
   app.patch("/api/clans/:id/applications/:applicationId", requireAuth, (req, res) => {
     const actor = db.prepare("SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?").get(req.params.id, req.authUser.id);
-    if (!actor || actor.rank < 4) {
-      res.status(403).json({ error: "Only Owner, Co-Leader or Officer can review applications." });
+    if (!actor || actor.rank < 5) {
+      res.status(403).json({ error: "Only the Owner or Co-Leader can review applications." });
       return;
     }
     const decision = req.body?.decision;
@@ -51926,7 +51928,7 @@ function createBackendApp(options) {
       return;
     }
     const rank = Number(req.body?.rank);
-    if (!Number.isInteger(rank) || rank < 1 || rank > 5) {
+    if (!Number.isInteger(rank) || ![1, 2, 3, 5].includes(rank)) {
       res.status(400).json({ error: "Choose a valid rank." });
       return;
     }
