@@ -163,8 +163,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
             12% { opacity: 1; }
             72% { opacity: 1; }
             100% { opacity: 0; visibility: hidden; }
-          }`}</style>
-          <div className="vexra-intro-flash pointer-events-none absolute inset-0" style={{ animation: 'vexra-police-flash 0.72s steps(1, end) 3' }} />\n          <div className="relative z-10 flex flex-col items-center">
+          }\n          @keyframes vexra-police-flash {\n            0%, 100% { background: rgba(5,5,8,.94); }\n            12%, 38% { background: rgba(180,12,30,.20); box-shadow: inset 42vw 0 90px rgba(239,35,55,.52); }\n            25%, 51% { background: rgba(12,45,160,.20); box-shadow: inset -42vw 0 90px rgba(35,105,255,.55); }\n          }\n          @media (prefers-reduced-motion: reduce) { .vexra-intro-flash { animation: none !important; } }`}</style>\n          <div className="vexra-intro-flash pointer-events-none absolute inset-0" style={{ animation: 'vexra-police-flash 0.72s steps(1, end) 3' }} />\n          <div className="relative z-10 flex flex-col items-center">
             <div
               className="font-black leading-none tracking-[0.28em] text-rose-400"
               style={{
