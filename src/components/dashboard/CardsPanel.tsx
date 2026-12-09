@@ -6,6 +6,12 @@ const CARD_LAYOUT_MARKERS = {
   split: '/* VEXRA_CARD_LAYOUT_SPLIT */',
   centered: '/* VEXRA_CARD_LAYOUT_CENTERED */',
   address: '/* VEXRA_CARD_LAYOUT_ADDRESS */',
+  minimal: '/* VEXRA_CARD_LAYOUT_MINIMAL */',
+  neon: '/* VEXRA_CARD_LAYOUT_NEON */',
+  glass: '/* VEXRA_CARD_LAYOUT_GLASS */',
+  wide: '/* VEXRA_CARD_LAYOUT_WIDE */',
+  focus: '/* VEXRA_CARD_LAYOUT_FOCUS */',
+  luxury: '/* VEXRA_CARD_LAYOUT_LUXURY */',
 } as const;
 
 type CardLayout = keyof typeof CARD_LAYOUT_MARKERS;
@@ -15,9 +21,9 @@ function selectedCardLayout(css: string | undefined): CardLayout {
 }
 
 function updateCardLayout(currentCss: string | undefined, layout: CardLayout): string {
-  const markerPattern = /\/\* VEXRA_CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS) \*\//g;
+  const markerPattern = /\/\* VEXRA_CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY) \*\//g;
   const otherCss = (currentCss || '').replace(markerPattern, '').trim();
-  return [CARD_LAYOUT_MARKERS[layout], otherCss].filter(Boolean).join('\n');
+  return [CARD_LAYOUT_MARKERS[layout], otherCss].filter(Boolean).join('\\n');
 }
 
 const layouts: { id: CardLayout; title: string; description: string }[] = [
@@ -25,6 +31,12 @@ const layouts: { id: CardLayout; title: string; description: string }[] = [
   { id: 'split', title: 'Split', description: 'A larger image beside your profile information.' },
   { id: 'centered', title: 'Centered', description: 'Avatar, name and details arranged in the center.' },
   { id: 'address', title: 'Address', description: 'A minimal card that emphasizes your profile address.' },
+  { id: 'minimal', title: 'Minimal', description: 'A clean, compact layout with only the essential profile details.' },
+  { id: 'neon', title: 'Neon', description: 'Glowing neon accents and a vivid illuminated border.' },
+  { id: 'glass', title: 'Glass', description: 'A translucent glass surface with a soft blurred finish.' },
+  { id: 'wide', title: 'Wide', description: 'A wider horizontal card with a strong banner-like presence.' },
+  { id: 'focus', title: 'Focus', description: 'A large avatar takes center stage above your profile details.' },
+  { id: 'luxury', title: 'Luxury', description: 'An elegant dark layout with refined gold accents.' },
 ];
 
 export function CardsPanel({ profile, onChange }: { profile: ProfileConfig; onChange: (patch: Partial<ProfileConfig>) => void }) {
@@ -41,13 +53,19 @@ export function CardsPanel({ profile, onChange }: { profile: ProfileConfig; onCh
           const active = activeLayout === id;
           return (
             <button key={id} type="button" onClick={() => onChange({ customCss: updateCardLayout(profile.customCss, id) })} aria-pressed={active} className={'rounded-2xl border p-4 text-left transition ' + (active ? 'border-emerald-300/60 bg-emerald-400/[0.08] shadow-[0_0_24px_rgba(52,211,153,0.07)]' : 'border-white/10 bg-[#0F1116] hover:border-white/25')}>
-              <div className={'mb-4 flex h-28 items-center gap-3 overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-[#252a33] to-[#090b10] p-4 ' + (id === 'centered' ? 'flex-col justify-center' : '')}>
+              <div className={'mb-4 flex h-28 items-center gap-3 overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-[#252a33] to-[#090b10] p-4 ' + (id === 'centered' || id === 'focus' ? 'flex-col justify-center' : '') + (id === 'neon' ? ' shadow-[inset_0_0_18px_rgba(59,130,246,.35)] border-blue-400/50' : '') + (id === 'glass' ? ' bg-white/[0.08] backdrop-blur-xl' : '') + (id === 'luxury' ? ' border-amber-300/40' : '')}>
                 {id === 'split' ? (
                   <><div className="h-full w-1/3 shrink-0 rounded-lg bg-slate-400/50" /><div className="min-w-0 flex-1 space-y-3"><div className="h-2.5 w-3/4 rounded-full bg-white/70" /><div className="h-2 w-full rounded-full bg-white/20" /><div className="h-2 w-2/3 rounded-full bg-white/20" /></div></>
                 ) : id === 'address' ? (
                   <div className="w-full space-y-3"><div className="h-3 w-2/3 rounded-full bg-white/70" /><div className="h-2.5 w-full rounded-full bg-sky-300/50" /></div>
+                ) : id === 'wide' ? (
+                  <div className="flex w-full items-center gap-3"><div className="h-14 w-14 shrink-0 rounded-xl bg-slate-300/60" /><div className="flex-1 space-y-3"><div className="h-2.5 w-3/4 rounded-full bg-white/70" /><div className="h-2 w-full rounded-full bg-white/20" /></div></div>
+                ) : id === 'focus' ? (
+                  <><div className="h-14 w-14 rounded-full border-2 border-white/40 bg-slate-300/60" /><div className="h-2.5 w-24 rounded-full bg-white/70" /><div className="h-2 w-32 rounded-full bg-white/20" /></>
+                ) : id === 'minimal' ? (
+                  <div className="flex w-full items-center gap-2"><div className="h-8 w-8 rounded-full bg-slate-300/60" /><div className="flex-1 space-y-2"><div className="h-2 w-20 rounded-full bg-white/70" /><div className="h-1.5 w-28 rounded-full bg-white/20" /></div></div>
                 ) : (
-                  <><div className="h-12 w-12 shrink-0 rounded-full bg-slate-300/60" /><div className="space-y-3"><div className="h-2.5 w-20 rounded-full bg-white/70" /><div className="h-2 w-28 rounded-full bg-white/20" /></div></>
+                  <><div className={'h-12 w-12 shrink-0 rounded-full bg-slate-300/60 ' + (id === 'luxury' ? 'ring-2 ring-amber-300/50' : '')} /><div className="space-y-3"><div className={'h-2.5 w-20 rounded-full ' + (id === 'luxury' ? 'bg-amber-200/80' : 'bg-white/70')} /><div className="h-2 w-28 rounded-full bg-white/20" /></div></>
                 )}
               </div>
               <div className="flex items-center justify-between gap-3">
