@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, MessageCircle, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ArrowLeft, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useAuth } from '../lib/authContext';
 import { api } from '../lib/api';
 import { AwardedBadge, CustomButton, ProfileData, SocialLink } from '../types';
@@ -23,6 +23,7 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
   const [communityLoading, setCommunityLoading] = useState(true);
   const [commentText, setCommentText] = useState('');
   const [communityError, setCommunityError] = useState('');
+  const [voteLoading, setVoteLoading] = useState(false);
   const viewRecordedRef = useRef<string>('');
 
   useEffect(() => {
@@ -75,6 +76,28 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
 
   const handleButtonClick = (btn: CustomButton) => {
     api.recordClick(username, 'button', btn.id).catch(() => {});
+  };
+
+  const handleProfileVote = async (vote: 'like' | 'dislike') => {
+    if (voteLoading || !community || !user || !community.canInteract || user.username.toLowerCase() === username.toLowerCase()) return;
+    setVoteLoading(true);
+    try {
+      const result = vote === 'like'
+        ? await api.toggleProfileLike(username)
+        : await api.toggleProfileDislike(username);
+      setCommunity((current: any) => current ? ({
+        ...current,
+        liked: result.liked,
+        disliked: result.disliked,
+        likeCount: result.likeCount,
+        dislikeCount: result.dislikeCount,
+      }) : current);
+      setCommunityError('');
+    } catch (error) {
+      setCommunityError(error instanceof Error ? error.message : 'Unable to update your reaction.');
+    } finally {
+      setVoteLoading(false);
+    }
   };
 
   if (loading) {
@@ -146,16 +169,29 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
         onButtonClick={handleButtonClick}
       />
       {!isOwnerPreview && <section className="relative z-20 mx-auto w-full max-w-[1040px] px-3 pb-12 sm:px-6 lg:px-10">
-        <div className="flex items-center justify-between gap-4 py-4 text-white">
-          <button type="button" onClick={()=>document.getElementById('profile-community-comments')?.scrollIntoView({behavior:'smooth',block:'center'})} className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#101116] text-white shadow-[0_8px_28px_rgba(0,0,0,.45)] hover:bg-white/10" aria-label="Open comments">
-            <MessageCircle className="h-7 w-7 fill-white"/>
-          </button>
-          <div className="flex items-center gap-2">
-            <button type="button" disabled={communityLoading || !community || !user || !community.canInteract || user.username.toLowerCase()===username.toLowerCase()} onClick={async()=>{try{const r=await api.toggleProfileLike(username);setCommunity((c:any)=>({...c,liked:r.liked,disliked:false,likeCount:r.likeCount,dislikeCount:r.dislikeCount ?? c.dislikeCount ?? 0}));setCommunityError('');}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to like profile.');}}} className={`flex min-w-[112px] items-center justify-center gap-3 rounded-full border px-5 py-4 text-lg transition disabled:cursor-not-allowed disabled:opacity-40 ${community?.liked?'border-white/20 bg-white/15 text-white':'border-white/10 bg-[#111114] text-white/55 hover:bg-white/10'}`} aria-label={community?.liked?'Unlike this profile':'Like this profile'}>
-              <ThumbsUp className="h-6 w-6 fill-current"/><span className="text-base font-semibold tabular-nums">{communityLoading?'…':community?.likeCount ?? 0}</span>
+        <div className="flex justify-center py-5 text-white">
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              disabled={communityLoading || voteLoading || !community || !user || !community.canInteract || user.username.toLowerCase() === username.toLowerCase()}
+              onClick={() => handleProfileVote('like')}
+              className={`flex min-w-[124px] items-center justify-center gap-3 rounded-full border px-6 py-3.5 text-lg transition disabled:cursor-not-allowed disabled:opacity-40 ${community?.liked ? 'border-blue-400/40 bg-blue-500/15 text-blue-200' : 'border-white/10 bg-[#111114] text-white/60 hover:border-white/20 hover:bg-white/10'}`}
+              aria-label={community?.liked ? 'Remove like' : 'Like this profile'}
+              aria-pressed={Boolean(community?.liked)}
+            >
+              <ThumbsUp className="h-5 w-5 fill-current"/>
+              <span className="text-base font-semibold tabular-nums">{communityLoading ? '…' : community?.likeCount ?? 0}</span>
             </button>
-            <button type="button" disabled={communityLoading || !community || !user || !community.canInteract || user.username.toLowerCase()===username.toLowerCase()} onClick={async()=>{try{const r=await api.toggleProfileDislike(username);setCommunity((c:any)=>({...c,disliked:r.disliked,liked:false,dislikeCount:r.dislikeCount,likeCount:r.likeCount}));setCommunityError('');}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to dislike profile.');}}} className={`flex min-w-[76px] items-center justify-center gap-3 rounded-full px-4 py-4 transition disabled:cursor-not-allowed disabled:opacity-40 ${community?.disliked?'bg-white/15 text-white':'text-white/45 hover:bg-white/10'}`} aria-label={community?.disliked?'Remove dislike':'Dislike this profile'}>
-              <ThumbsDown className="h-6 w-6 fill-current"/><span className="text-base font-semibold tabular-nums">{communityLoading?'…':community?.dislikeCount ?? 0}</span>
+            <button
+              type="button"
+              disabled={communityLoading || voteLoading || !community || !user || !community.canInteract || user.username.toLowerCase() === username.toLowerCase()}
+              onClick={() => handleProfileVote('dislike')}
+              className={`flex min-w-[124px] items-center justify-center gap-3 rounded-full border px-6 py-3.5 text-lg transition disabled:cursor-not-allowed disabled:opacity-40 ${community?.disliked ? 'border-rose-400/40 bg-rose-500/15 text-rose-200' : 'border-white/10 bg-[#111114] text-white/60 hover:border-white/20 hover:bg-white/10'}`}
+              aria-label={community?.disliked ? 'Remove dislike' : 'Dislike this profile'}
+              aria-pressed={Boolean(community?.disliked)}
+            >
+              <ThumbsDown className="h-5 w-5 fill-current"/>
+              <span className="text-base font-semibold tabular-nums">{communityLoading ? '…' : community?.dislikeCount ?? 0}</span>
             </button>
           </div>
         </div>
