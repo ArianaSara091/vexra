@@ -47981,6 +47981,42 @@ var SCHEMA_SQL = `
   );
   CREATE INDEX IF NOT EXISTS idx_clan_members_user ON clan_members(user_id);
 
+  CREATE TABLE IF NOT EXISTS shop_products (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    image_url TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'general',
+    reward_type TEXT NOT NULL CHECK (reward_type IN ('premium', 'tokens', 'image-host', 'badge', 'custom', 'manual')),
+    reward_config_json TEXT NOT NULL DEFAULT '{}',
+    stripe_enabled INTEGER NOT NULL DEFAULT 0,
+    stripe_price_cents INTEGER NOT NULL DEFAULT 0,
+    token_enabled INTEGER NOT NULL DEFAULT 0,
+    token_price INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_shop_products_active ON shop_products(active, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS shop_orders (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    product_id TEXT REFERENCES shop_products(id) ON DELETE SET NULL,
+    product_name TEXT NOT NULL,
+    reward_type TEXT NOT NULL,
+    reward_config_json TEXT NOT NULL DEFAULT '{}',
+    payment_method TEXT NOT NULL CHECK (payment_method IN ('stripe', 'tokens')),
+    amount_paid INTEGER NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT 'eur',
+    stripe_session_id TEXT UNIQUE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'pending_delivery', 'completed', 'failed')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_shop_orders_user ON shop_orders(user_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_shop_orders_status ON shop_orders(status, created_at DESC);
+
   CREATE TABLE IF NOT EXISTS site_contents (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL CHECK (kind IN ('announcement', 'banner', 'notification')),
@@ -49449,6 +49485,49 @@ function syncAutomaticBadgesForUser(userId, awardedBy = "system") {
   }
   return newlyAwarded;
 }
+function fulfillShopOrder(orderId, userId, now) {
+  const order = db.prepare("SELECT * FROM shop_orders WHERE id = ? AND user_id = ?").get(orderId, userId);
+  if (!order) throw new Error("Shop order not found for the purchasing account.");
+  if (order.status === "completed" || order.status === "pending_delivery" || order.status === "paid") {
+    return order.status === "pending_delivery" ? "pending_delivery" : "completed";
+  }
+  const reward = JSON.parse(order.reward_config_json || "{}");
+  let status = "completed";
+  if (order.reward_type === "premium") {
+    const durationDays = Number(reward.durationDays ?? 0);
+    if (!Number.isSafeInteger(durationDays) || durationDays < 0 || durationDays > 3650) throw new Error("Invalid Premium reward configuration.");
+    if (durationDays === 0) {
+      db.prepare("UPDATE users SET has_premium = 1, premium_expires_at = NULL, updated_at = ? WHERE id = ?").run(now, userId);
+    } else {
+      const current = db.prepare("SELECT has_premium, premium_expires_at FROM users WHERE id = ?").get(userId);
+      if (!(Number(current?.has_premium || 0) === 1 && !current?.premium_expires_at)) {
+        const currentExpiry = current?.premium_expires_at ? new Date(current.premium_expires_at).getTime() : 0;
+        const start = Math.max(Date.now(), Number.isFinite(currentExpiry) ? currentExpiry : 0);
+        const expiresAt = new Date(start + durationDays * 864e5).toISOString();
+        db.prepare("UPDATE users SET has_premium = 1, premium_expires_at = ?, updated_at = ? WHERE id = ?").run(expiresAt, now, userId);
+      }
+    }
+  } else if (order.reward_type === "tokens") {
+    const tokens = Number(reward.tokens);
+    if (!Number.isSafeInteger(tokens) || tokens < 1 || tokens > 1e6) throw new Error("Invalid Tokens reward configuration.");
+    db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(userId, now);
+    const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId);
+    const balance = Number(wallet.balance) + tokens;
+    db.prepare("UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?").run(balance, now, userId);
+    db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)").run(import_crypto4.default.randomUUID(), userId, tokens, balance, `shop-reward:${order.id}`, `Shop reward: ${tokens} VEXRA Tokens`, now);
+  } else if (order.reward_type === "image-host") {
+    db.prepare("UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?").run(now, userId);
+  } else if (order.reward_type === "badge") {
+    const badgeId = typeof reward.badgeId === "string" ? reward.badgeId : "";
+    if (!badgeId || !db.prepare("SELECT id FROM badges WHERE id = ?").get(badgeId)) throw new Error("The configured badge no longer exists.");
+    db.prepare("INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) VALUES (?, ?, ?, ?, ?)").run(import_crypto4.default.randomUUID(), userId, badgeId, "shop_order", now);
+  } else {
+    status = "pending_delivery";
+  }
+  db.prepare("UPDATE shop_orders SET status = ?, updated_at = ? WHERE id = ?").run(status, now, order.id);
+  syncAutomaticBadgesForUser(userId, "shop_order");
+  return status;
+}
 function getStripeClient() {
   if (!config.stripeSecretKey) return null;
   return new import_stripe.default(config.stripeSecretKey);
@@ -49466,6 +49545,12 @@ function resolveTrustedStripeUser(session) {
   return db.prepare("SELECT * FROM users WHERE id = ?").get(metaUserId);
 }
 function resolveTrustedStripeProduct(session) {
+  if (session.metadata?.product === "shop-product") {
+    const orderId = String(session.metadata?.shopOrderId || "");
+    const order = db.prepare("SELECT id, user_id, payment_method FROM shop_orders WHERE id = ?").get(orderId);
+    const userId = String(session.metadata?.vexraUserId || session.client_reference_id || "");
+    return order && order.user_id === userId && order.payment_method === "stripe" ? "shop-product" : null;
+  }
   if (session.metadata?.product === "tokens") {
     const packId = String(session.metadata?.tokenPackId || "");
     return config.tokenPacks.some((pack) => pack.id === packId) ? "tokens" : null;
@@ -49564,6 +49649,13 @@ function fulfillConfirmedStripeSession(params) {
       db.prepare(
         "INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)"
       ).run(import_crypto4.default.randomUUID(), user.id, pack.tokens, balance, session.id, `Purchased ${pack.tokens} VEXRA Tokens`, now);
+    } else if (product === "shop-product") {
+      const orderId = String(session.metadata?.shopOrderId || "");
+      const order = db.prepare("SELECT * FROM shop_orders WHERE id = ? AND user_id = ?").get(orderId, user.id);
+      if (!order || order.payment_method !== "stripe" || order.stripe_session_id !== session.id || order.amount_paid !== amountTotal || order.currency.toLowerCase() !== currency || currency !== "eur" || session.payment_status !== "paid") {
+        throw new Error("Shop order payment does not match the stored product price and checkout session.");
+      }
+      fulfillShopOrder(order.id, user.id, now);
     }
     const awardedBadges = syncAutomaticBadgesForUser(user.id, "stripe_webhook");
     const requestId = typeof session.metadata?.requestId === "string" ? session.metadata.requestId.trim() : "";
@@ -50479,6 +50571,242 @@ function createBackendApp(options) {
     }
     res.json({ success: true });
   });
+  app.get("/api/shop/products", requireAuth, (_req, res) => {
+    const products = db.prepare(
+      `SELECT id, name, description, image_url AS imageUrl, category, reward_type AS rewardType,
+              stripe_enabled AS stripeEnabled, stripe_price_cents AS stripePriceCents,
+              token_enabled AS tokenEnabled, token_price AS tokenPrice
+       FROM shop_products WHERE active = 1 ORDER BY created_at DESC`
+    ).all();
+    res.json({ products });
+  });
+  app.get("/api/admin/shop/products", requireOwner, (_req, res) => {
+    const products = db.prepare(
+      `SELECT id, name, description, image_url AS imageUrl, category, reward_type AS rewardType,
+              reward_config_json AS rewardConfigJson, stripe_enabled AS stripeEnabled,
+              stripe_price_cents AS stripePriceCents, token_enabled AS tokenEnabled,
+              token_price AS tokenPrice, active, created_at AS createdAt, updated_at AS updatedAt
+       FROM shop_products ORDER BY created_at DESC`
+    ).all();
+    res.json({ products });
+  });
+  const validateShopProduct = (body) => {
+    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    const description = typeof body?.description === "string" ? body.description.trim() : "";
+    const imageUrl = typeof body?.imageUrl === "string" ? body.imageUrl.trim() : "";
+    const category = typeof body?.category === "string" ? body.category.trim().toLowerCase() : "general";
+    const rewardType = body?.rewardType;
+    const stripeEnabled = body?.stripeEnabled === true;
+    const tokenEnabled = body?.tokenEnabled === true;
+    const stripePriceCents = Number(body?.stripePriceCents);
+    const tokenPrice = Number(body?.tokenPrice);
+    const active = body?.active !== false;
+    const rewardConfig = body?.rewardConfig && typeof body.rewardConfig === "object" && !Array.isArray(body.rewardConfig) ? body.rewardConfig : {};
+    if (!name || name.length > 80 || description.length > 1e3 || imageUrl.length > 2048 || imageUrl && !/^https:\/\//i.test(imageUrl) || !/^[a-z0-9_-]{1,40}$/.test(category)) {
+      return { error: "Enter a valid product name, description, image URL and category." };
+    }
+    if (!["premium", "tokens", "image-host", "badge", "custom", "manual"].includes(rewardType)) {
+      return { error: "Select a supported reward type." };
+    }
+    if (!stripeEnabled && !tokenEnabled || stripeEnabled && (!Number.isSafeInteger(stripePriceCents) || stripePriceCents < 1 || stripePriceCents > 1e8) || tokenEnabled && (!Number.isSafeInteger(tokenPrice) || tokenPrice < 1 || tokenPrice > 1e8)) {
+      return { error: "Enable at least one payment method and enter a valid price for each enabled method." };
+    }
+    if (JSON.stringify(rewardConfig).length > 4e3) return { error: "Reward configuration is too large." };
+    if (rewardType === "tokens" && (!Number.isSafeInteger(Number(rewardConfig.tokens)) || Number(rewardConfig.tokens) < 1 || Number(rewardConfig.tokens) > 1e6)) {
+      return { error: "Token rewards require a whole-number tokens amount between 1 and 1,000,000." };
+    }
+    if (rewardType === "premium" && (!Number.isSafeInteger(Number(rewardConfig.durationDays ?? 0)) || Number(rewardConfig.durationDays ?? 0) < 0 || Number(rewardConfig.durationDays ?? 0) > 3650)) {
+      return { error: "Premium duration must be 0 (permanent) or between 1 and 3,650 days." };
+    }
+    if (rewardType === "badge") {
+      const badgeId = typeof rewardConfig.badgeId === "string" ? rewardConfig.badgeId.trim() : "";
+      if (!badgeId || !db.prepare("SELECT id FROM badges WHERE id = ?").get(badgeId)) return { error: "Choose an existing VEXRA badge." };
+    }
+    return { value: {
+      name,
+      description,
+      imageUrl,
+      category,
+      rewardType,
+      rewardConfigJson: JSON.stringify(rewardConfig),
+      stripeEnabled,
+      stripePriceCents: stripeEnabled ? stripePriceCents : 0,
+      tokenEnabled,
+      tokenPrice: tokenEnabled ? tokenPrice : 0,
+      active
+    } };
+  };
+  app.post("/api/admin/shop/products", requireOwner, (req, res) => {
+    const parsed = validateShopProduct(req.body);
+    if (!parsed.value) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+    const p = parsed.value;
+    const id = import_crypto4.default.randomUUID();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    db.prepare(
+      `INSERT INTO shop_products
+       (id, name, description, image_url, category, reward_type, reward_config_json,
+        stripe_enabled, stripe_price_cents, token_enabled, token_price, active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      id,
+      p.name,
+      p.description,
+      p.imageUrl,
+      p.category,
+      p.rewardType,
+      p.rewardConfigJson,
+      p.stripeEnabled ? 1 : 0,
+      p.stripePriceCents,
+      p.tokenEnabled ? 1 : 0,
+      p.tokenPrice,
+      p.active ? 1 : 0,
+      now,
+      now
+    );
+    res.status(201).json({ success: true, id });
+  });
+  app.put("/api/admin/shop/products/:productId", requireOwner, (req, res) => {
+    const parsed = validateShopProduct(req.body);
+    if (!parsed.value) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+    const p = parsed.value;
+    const result = db.prepare(
+      `UPDATE shop_products SET name = ?, description = ?, image_url = ?, category = ?, reward_type = ?,
+       reward_config_json = ?, stripe_enabled = ?, stripe_price_cents = ?, token_enabled = ?, token_price = ?,
+       active = ?, updated_at = ? WHERE id = ?`
+    ).run(
+      p.name,
+      p.description,
+      p.imageUrl,
+      p.category,
+      p.rewardType,
+      p.rewardConfigJson,
+      p.stripeEnabled ? 1 : 0,
+      p.stripePriceCents,
+      p.tokenEnabled ? 1 : 0,
+      p.tokenPrice,
+      p.active ? 1 : 0,
+      (/* @__PURE__ */ new Date()).toISOString(),
+      req.params.productId
+    );
+    if (!result.changes) {
+      res.status(404).json({ error: "Shop product not found." });
+      return;
+    }
+    res.json({ success: true });
+  });
+  app.delete("/api/admin/shop/products/:productId", requireOwner, (req, res) => {
+    const result = db.prepare("DELETE FROM shop_products WHERE id = ?").run(req.params.productId);
+    if (!result.changes) {
+      res.status(404).json({ error: "Shop product not found." });
+      return;
+    }
+    res.json({ success: true });
+  });
+  app.post("/api/shop/products/:productId/checkout", checkoutLimiter, requireAuth, async (req, res) => {
+    const product = db.prepare(
+      "SELECT * FROM shop_products WHERE id = ? AND active = 1 AND stripe_enabled = 1"
+    ).get(req.params.productId);
+    if (!product) {
+      res.status(404).json({ error: "This product is unavailable for Stripe checkout." });
+      return;
+    }
+    if (!config.stripeSecretKey || !config.frontendUrl) {
+      res.status(503).json({ error: "Stripe is not configured." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const orderId = import_crypto4.default.randomUUID();
+    try {
+      db.prepare(
+        `INSERT INTO shop_orders
+         (id, user_id, product_id, product_name, reward_type, reward_config_json, payment_method, amount_paid, currency, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'stripe', ?, 'eur', 'pending', ?, ?)`
+      ).run(orderId, req.authUser.id, product.id, product.name, product.reward_type, product.reward_config_json, product.stripe_price_cents, now, now);
+      const session = await getStripeClient().checkout.sessions.create({
+        mode: "payment",
+        client_reference_id: req.authUser.id,
+        customer_email: req.authUser.email,
+        line_items: [{
+          price_data: {
+            currency: "eur",
+            unit_amount: Number(product.stripe_price_cents),
+            product_data: { name: product.name, description: String(product.description || "").slice(0, 500) || "VEXRA digital product" }
+          },
+          quantity: 1
+        }],
+        success_url: `${config.frontendUrl}/dashboard?tab=shop&checkout=success`,
+        cancel_url: `${config.frontendUrl}/dashboard?tab=shop&checkout=cancelled`,
+        metadata: { product: "shop-product", shopOrderId: orderId, vexraUserId: req.authUser.id, userId: req.authUser.id }
+      });
+      if (!session.url) throw new Error("Stripe did not return a checkout URL.");
+      db.prepare("UPDATE shop_orders SET stripe_session_id = ?, updated_at = ? WHERE id = ?").run(session.id, (/* @__PURE__ */ new Date()).toISOString(), orderId);
+      res.status(201).json({ url: session.url });
+    } catch (error) {
+      db.prepare("UPDATE shop_orders SET status = 'failed', updated_at = ? WHERE id = ?").run((/* @__PURE__ */ new Date()).toISOString(), orderId);
+      res.status(502).json({ error: error instanceof Error ? error.message : "Unable to create Stripe checkout." });
+    }
+  });
+  app.post("/api/shop/products/:productId/purchase", checkoutLimiter, requireAuth, (req, res) => {
+    const product = db.prepare(
+      "SELECT * FROM shop_products WHERE id = ? AND active = 1 AND token_enabled = 1"
+    ).get(req.params.productId);
+    if (!product) {
+      res.status(404).json({ error: "This product is unavailable for Tokens payment." });
+      return;
+    }
+    const userId = req.authUser.id;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const orderId = import_crypto4.default.randomUUID();
+    try {
+      const result = db.transaction(() => {
+        db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(userId, now);
+        const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId);
+        const cost = Number(product.token_price);
+        if (!Number.isSafeInteger(cost) || cost < 1 || Number(wallet.balance) < cost) throw new Error("You do not have enough VEXRA Tokens.");
+        db.prepare(
+          `INSERT INTO shop_orders
+           (id, user_id, product_id, product_name, reward_type, reward_config_json, payment_method, amount_paid, currency, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'tokens', ?, 'tokens', 'pending', ?, ?)`
+        ).run(orderId, userId, product.id, product.name, product.reward_type, product.reward_config_json, cost, now, now);
+        const balance = Number(wallet.balance) - cost;
+        db.prepare("UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?").run(balance, now, userId);
+        db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)").run(import_crypto4.default.randomUUID(), userId, -cost, balance, `shop-purchase:${orderId}`, `Purchased ${product.name}`, now);
+        const fulfillmentStatus = fulfillShopOrder(orderId, userId, now);
+        return { balance: Number(db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId).balance), fulfillmentStatus };
+      })();
+      res.json({ success: true, orderId, balance: result.balance, status: result.fulfillmentStatus });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : "Unable to complete Tokens purchase." });
+    }
+  });
+  app.get("/api/admin/shop/orders", requireOwner, (_req, res) => {
+    const orders = db.prepare(
+      `SELECT o.id, o.user_id AS userId, u.username, u.email, o.product_name AS productName,
+              o.reward_type AS rewardType, o.payment_method AS paymentMethod, o.amount_paid AS amountPaid,
+              o.currency, o.status, o.created_at AS createdAt, o.updated_at AS updatedAt
+       FROM shop_orders o JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC LIMIT 500`
+    ).all();
+    res.json({ orders });
+  });
+  app.patch("/api/admin/shop/orders/:orderId/status", requireOwner, (req, res) => {
+    const status = req.body?.status;
+    if (!["pending_delivery", "completed", "failed"].includes(status)) {
+      res.status(400).json({ error: "Choose a valid order status." });
+      return;
+    }
+    const result = db.prepare("UPDATE shop_orders SET status = ?, updated_at = ? WHERE id = ? AND status IN ('pending_delivery', 'paid', 'pending')").run(status, (/* @__PURE__ */ new Date()).toISOString(), req.params.orderId);
+    if (!result.changes) {
+      res.status(404).json({ error: "Pending shop order not found." });
+      return;
+    }
+    res.json({ success: true });
+  });
   app.patch("/api/admin/reward-claims/:claimId/status", requireOwner, (req, res) => {
     const status = req.body?.status;
     if (!["Pending", "Pending Delivery", "Completed"].includes(status)) {
@@ -51066,10 +51394,6 @@ function createBackendApp(options) {
     (pack) => Number.isSafeInteger(pack.tokens) && pack.tokens > 0 && Number.isSafeInteger(pack.priceCents) && pack.priceCents > 0
   );
   app.get("/api/shop/tokens", requireAuth, (req, res) => {
-    if (!tokenPacksConfigured) {
-      res.status(503).json({ error: "Tokens packages are not configured on the server." });
-      return;
-    }
     const userId = req.authUser.id;
     const now = (/* @__PURE__ */ new Date()).toISOString();
     db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(userId, now);
@@ -51077,7 +51401,7 @@ function createBackendApp(options) {
     const transactions = db.prepare(
       "SELECT id, amount, balance_after, type, description, created_at FROM token_transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 25"
     ).all(userId);
-    res.json({ balance: wallet.balance, packs: TOKEN_PACKS.map((p) => ({ id: p.id, tokens: p.tokens, priceEur: p.priceCents / 100, label: p.label })), transactions });
+    res.json({ balance: wallet.balance, packs: TOKEN_PACKS.filter((p) => Number.isSafeInteger(p.tokens) && p.tokens > 0 && Number.isSafeInteger(p.priceCents) && p.priceCents > 0).map((p) => ({ id: p.id, tokens: p.tokens, priceEur: p.priceCents / 100, label: p.label })), transactions });
   });
   app.get("/api/christmas-tree", requireAuth, (req, res) => {
     const userId = req.authUser.id;
