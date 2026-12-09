@@ -772,28 +772,42 @@ export function AdminPage({ onNavigate }: Props) {
 
         <nav
           aria-label="Admin panel navigation"
-          className="flex w-full max-w-full items-center gap-1 overflow-x-auto p-3 lg:flex-col lg:items-stretch"
+          className="flex w-full max-w-full flex-col gap-2 overflow-y-auto p-3"
         >
-          {visibleTabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                data-admin-tab={tab.id}
-                onClick={() => handleTabSelect(tab.id)}
-                className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#168BFF]/15 text-white border border-[#168BFF]/40'
-                    : 'text-[#9EA6B5] border border-transparent hover:bg-white/[0.04] hover:text-white'
-                }`}
-              >
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#168BFF]' : 'text-[#7D8596]'}`} />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+          {([
+            { title: 'Overview', tabs: visibleTabs.filter((tab) => tab.id === 'overview') },
+            { title: 'User Management', tabs: visibleTabs.filter((tab) => ['users', 'staff', 'premium', 'token-management', 'badge-management', 'investigation'].includes(tab.id)) },
+            { title: 'Shop & Rewards', tabs: visibleTabs.filter((tab) => ['shop-management', 'reward-management'].includes(tab.id)) },
+            { title: 'Community & Events', tabs: visibleTabs.filter((tab) => ['giveaways'].includes(tab.id)) },
+            { title: 'Website & Configuration', tabs: visibleTabs.filter((tab) => ['content', 'custom-domains', 'settings', 'ai-studio'].includes(tab.id)) },
+            { title: 'Logs & Security', tabs: visibleTabs.filter((tab) => ['audit'].includes(tab.id)) },
+          ]).filter((group) => group.tabs.length > 0).map((group) => (
+            <section key={group.title} className="rounded-xl border border-white/[0.06] bg-white/[0.015] p-2">
+              <p className="px-2 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#697386]">{group.title}</p>
+              <div className="flex flex-col gap-1">
+                {group.tabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const active = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      data-admin-tab={tab.id}
+                      onClick={() => handleTabSelect(tab.id)}
+                      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'border border-[#168BFF]/40 bg-[#168BFF]/15 text-white'
+                          : 'border border-transparent text-[#9EA6B5] hover:bg-white/[0.04] hover:text-white'
+                      }`}
+                    >
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#168BFF]' : 'text-[#7D8596]'}`} />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </nav>
 
         <div className="hidden lg:block mt-auto space-y-1 border-t border-white/[0.06] p-4">
