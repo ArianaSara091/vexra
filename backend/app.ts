@@ -6185,9 +6185,11 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     ).all(target.id);
     const likeCount = (db.prepare('SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?').get(target.id) as {count:number}).count;
     const liked = viewer ? Boolean(db.prepare('SELECT 1 FROM profile_likes WHERE profile_user_id=? AND user_id=?').get(target.id,viewer.id)) : false;
+    const dislikeCount = (db.prepare('SELECT COUNT(*) AS count FROM profile_dislikes WHERE profile_user_id=?').get(target.id) as {count:number}).count;
+    const disliked = viewer ? Boolean(db.prepare('SELECT 1 FROM profile_dislikes WHERE profile_user_id=? AND user_id=?').get(target.id,viewer.id)) : false;
     const blocked = viewer ? Boolean(db.prepare('SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?').get(viewer.id,target.id)) : false;
     const showcase = db.prepare("SELECT id,title,description,created_at AS createdAt,snapshot_json AS snapshot FROM profile_showcase WHERE user_id=? ORDER BY created_at DESC LIMIT 12").all(target.id) as Array<{id:string;title:string;description:string;createdAt:string;snapshot:string}>;
-    res.json({ comments, likeCount, liked, blocked, blockedByProfile: targetBlocksViewer, canInteract: !targetBlocksViewer && !viewerBlocksTarget, showcase: showcase.map(s => ({id:s.id,title:s.title,description:s.description,createdAt:s.createdAt,snapshot: JSON.parse(s.snapshot)})) });
+    res.json({ comments, likeCount, liked, dislikeCount, disliked, blocked, blockedByProfile: targetBlocksViewer, canInteract: !targetBlocksViewer && !viewerBlocksTarget, showcase: showcase.map(s => ({id:s.id,title:s.title,description:s.description,createdAt:s.createdAt,snapshot: JSON.parse(s.snapshot)})) });
   });
 
   app.post('/api/profiles/:username/comments', requireAuth, (req: AuthedRequest, res) => {
@@ -6221,10 +6223,33 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     if(!target){res.status(404).json({error:'Profile not found.'});return;}
     if(target.id===req.authUser!.id || db.prepare('SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?').get(target.id,req.authUser!.id) || db.prepare('SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?').get(req.authUser!.id,target.id)){res.status(403).json({error:'You cannot like this profile.'});return;}
     const exists=db.prepare('SELECT 1 FROM profile_likes WHERE profile_user_id=? AND user_id=?').get(target.id,req.authUser!.id);
-    if(exists) db.prepare('DELETE FROM profile_likes WHERE profile_user_id=? AND user_id=?').run(target.id,req.authUser!.id);
-    else db.prepare('INSERT OR IGNORE INTO profile_likes(profile_user_id,user_id,created_at) VALUES(?,?,?)').run(target.id,req.authUser!.id,new Date().toISOString());
+    if(exists) {
+      db.prepare('DELETE FROM profile_likes WHERE profile_user_id=? AND user_id=?').run(target.id,req.authUser!.id);
+    } else {
+      db.prepare('DELETE FROM profile_dislikes WHERE profile_user_id=? AND user_id=?').run(target.id,req.authUser!.id);
+      db.prepare('INSERT OR IGNORE INTO profile_likes(profile_user_id,user_id,created_at) VALUES(?,?,?)').run(target.id,req.authUser!.id,new Date().toISOString());
+    }
     const count=(db.prepare('SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?').get(target.id) as {count:number}).count;
-    res.json({liked:!exists,likeCount:count});
+    const dislikeCount=(db.prepare('SELECT COUNT(*) AS count FROM profile_dislikes WHERE profile_user_id=?').get(target.id) as {count:number}).count;
+    res.json({liked:!exists,likeCount,dislikeCount,disliked:false});
+  });
+
+  app.post('/api/profiles/:username/dislike', requireAuth, (req: AuthedRequest, res) => {
+    const check=validateUsername(req.params.username);
+    if(!check.valid){res.status(404).json({error:'Profile not found.'});return;}
+    const target=db.prepare("SELECT id FROM users WHERE username=? AND account_status='active'").get(check.normalized) as {id:string}|undefined;
+    if(!target){res.status(404).json({error:'Profile not found.'});return;}
+    if(target.id===req.authUser!.id || db.prepare('SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?').get(target.id,req.authUser!.id) || db.prepare('SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?').get(req.authUser!.id,target.id)){res.status(403).json({error:'You cannot react to this profile.'});return;}
+    const exists=db.prepare('SELECT 1 FROM profile_dislikes WHERE profile_user_id=? AND user_id=?').get(target.id,req.authUser!.id);
+    if(exists) {
+      db.prepare('DELETE FROM profile_dislikes WHERE profile_user_id=? AND user_id=?').run(target.id,req.authUser!.id);
+    } else {
+      db.prepare('DELETE FROM profile_likes WHERE profile_user_id=? AND user_id=?').run(target.id,req.authUser!.id);
+      db.prepare('INSERT OR IGNORE INTO profile_dislikes(profile_user_id,user_id,created_at) VALUES(?,?,?)').run(target.id,req.authUser!.id,new Date().toISOString());
+    }
+    const likeCount=(db.prepare('SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?').get(target.id) as {count:number}).count;
+    const dislikeCount=(db.prepare('SELECT COUNT(*) AS count FROM profile_dislikes WHERE profile_user_id=?').get(target.id) as {count:number}).count;
+    res.json({disliked:!exists,dislikeCount,likeCount,liked:false});
   });
 
   app.post('/api/users/:username/block', requireAuth, (req: AuthedRequest, res) => {
