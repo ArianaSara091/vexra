@@ -131,12 +131,12 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
   const accent = /^#[0-9a-fA-F]{6}$/.test(profile.accentColor) ? profile.accentColor : '#168BFF';
   const cardBgAlpha = Math.max(0.2, Math.min(1, profile.cardOpacity / 100));
   const bgScrimAlpha = Math.max(0.1, Math.min(1, (100 - profile.backgroundOpacity) / 100 + 0.25));
-  const cardLayoutMatch = (profile.customCss || '').match(/\/\* VEXRA_CARD_LAYOUT_(POSTER|SPLIT|CENTERED|ADDRESS) \*\//);
-  const cardLayout = (cardLayoutMatch?.[1]?.toLowerCase() || 'poster') as 'poster' | 'split' | 'centered' | 'address';
-  const isCentered = profile.layoutAlign === 'center' || cardLayout === 'centered';
+  const cardLayoutMatch = (profile.customCss || '').match(/\/\* VEXRA_CARD_LAYOUT_(POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY) \*\//);
+  const cardLayout = (cardLayoutMatch?.[1]?.toLowerCase() || 'poster') as 'poster' | 'split' | 'centered' | 'address' | 'minimal' | 'neon' | 'glass' | 'wide' | 'focus' | 'luxury';
+  const isCentered = profile.layoutAlign === 'center' || cardLayout === 'centered' || cardLayout === 'focus';
   const showIntroWarning = !isPreview && Boolean(profile.customCss?.includes('/* VEXRA_INTRO_WARNING */'));
   const showWinterTheme = Boolean(profile.customCss?.includes('/* VEXRA_WINTER_WONDERLAND */'));
-  const safeCustomCss = (profile.customCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING|CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS)) \*\//g, '').trim();
+  const safeCustomCss = (profile.customCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING|CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY)) \*\//g, '').trim();
 
   const initials = (profile.displayName || profile.username || 'V')
     .slice(0, 2)
@@ -164,7 +164,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
             72% { opacity: 1; }
             100% { opacity: 0; visibility: hidden; }
           }`}</style>
-          <div className="relative flex flex-col items-center">
+          <div className="vexra-intro-flash pointer-events-none absolute inset-0" style={{ animation: 'vexra-police-flash 0.72s steps(1, end) 3' }} />\n          <div className="relative z-10 flex flex-col items-center">
             <div
               className="font-black leading-none tracking-[0.28em] text-rose-400"
               style={{
@@ -277,7 +277,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
         <div
           data-card-layout={cardLayout}
           className={`vexra-profile-card w-full transition-all duration-300 ${
-            mobileFrame ? 'max-w-[320px]' : 'max-w-[580px]'
+            mobileFrame ? 'max-w-[320px]' : cardLayout === 'wide' ? 'max-w-[760px]' : 'max-w-[580px]'
           }`}
           style={{
             transform: 'translateY(-2dvh)',
@@ -285,6 +285,9 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
             backdropFilter: `blur(${profile.cardBlur}px)`,
             WebkitBackdropFilter: `blur(${profile.cardBlur}px)`,
             borderRadius: `${Math.max(profile.cardRadius || 0, 30)}px`,
+            ...(cardLayout === 'neon' ? { border: '1px solid rgba(59,130,246,.62)', boxShadow: '0 24px 60px rgba(0,0,0,.65), 0 0 24px rgba(37,99,235,.28), 0 0 42px rgba(220,38,38,.16)' } : {}),
+            ...(cardLayout === 'glass' ? { backgroundColor: 'rgba(255,255,255,.075)', border: '1px solid rgba(255,255,255,.2)', boxShadow: '0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12)' } : {}),
+            ...(cardLayout === 'luxury' ? { border: '1px solid rgba(214,176,92,.42)', boxShadow: '0 24px 60px rgba(0,0,0,.65), 0 0 28px rgba(214,176,92,.10)' } : {}),
             border: profile.cardBorderGlow
               ? `1px solid ${accent}44`
               : '1px solid rgba(255, 255, 255, 0.08)',
@@ -296,12 +299,12 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
           <div className={`${mobileFrame ? 'p-4' : 'p-5 sm:p-6'} flex flex-col gap-3.5`}>
             {/* Header / Identity */}
             <div
-              className={`vexra-card-identity flex ${cardLayout === 'centered' ? 'flex-col items-center text-center' : 'flex-row items-start'} gap-4 ${
+              className={`vexra-card-identity flex ${cardLayout === 'centered' || cardLayout === 'focus' ? 'flex-col items-center text-center' : 'flex-row items-start'} gap-4 ${
                 isCentered ? 'sm:justify-center text-center' : 'sm:justify-start text-left'
               }`}
             >
               <div
-                className={`vexra-card-avatar relative shrink-0 overflow-hidden border-2 bg-[#12151C] ${cardLayout === 'split' ? 'h-36 w-28 sm:h-44 sm:w-40 rounded-2xl' : cardLayout === 'address' ? 'h-12 w-12 rounded-xl' : 'h-16 w-16 sm:h-20 sm:w-20 rounded-full'}`}
+                className={`vexra-card-avatar relative shrink-0 overflow-hidden border-2 bg-[#12151C] ${cardLayout === 'split' ? 'h-36 w-28 sm:h-44 sm:w-40 rounded-2xl' : cardLayout === 'address' ? 'h-12 w-12 rounded-xl' : cardLayout === 'minimal' ? 'h-11 w-11 rounded-full' : cardLayout === 'focus' ? 'h-28 w-28 sm:h-32 sm:w-32 rounded-full' : 'h-16 w-16 sm:h-20 sm:w-20 rounded-full'}`}
                 style={{
                   boxShadow: profile.cardBorderGlow ? `0 0 24px ${accent}30` : undefined,
                 }}
