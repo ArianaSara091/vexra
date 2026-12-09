@@ -2,6 +2,24 @@ import React from 'react';
 
 const WINTER_THEME_MARKER = '/* VEXRA_WINTER_WONDERLAND */';
 const INTRO_WARNING_MARKER = '/* VEXRA_INTRO_WARNING */';
+function updateAppearanceMarkers(
+  customCss: string | undefined,
+  updates: { winter?: boolean; intro?: boolean }
+): string {
+  let next = customCss || '';
+  const apply = (marker: string, enabled: boolean) => {
+    const present = next.includes(marker);
+    if (enabled && !present) {
+      next = `${next.trimEnd()}${next.trim() ? '\\n' : ''}${marker}`;
+    } else if (!enabled && present) {
+      next = next.split(marker).join('').replace(/\\n{3,}/g, '\\n\\n').trim();
+    }
+  };
+  if (typeof updates.winter === 'boolean') apply(WINTER_THEME_MARKER, updates.winter);
+  if (typeof updates.intro === 'boolean') apply(INTRO_WARNING_MARKER, updates.intro);
+  return next;
+}
+
 import { ACCENT_SWATCHES, PROFILE_EFFECTS, ProfileConfig } from '../../types/vexra';
 
 interface Props {
