@@ -92,8 +92,16 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
   }, [profile.backgroundUrl, profile.backgroundType]);
 
   useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = isMuted ? 0 : volume;
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    // iOS Safari does not reliably support programmatic volume changes.
+    // The native muted property is supported and makes the mute button work.
+    audio.muted = isMuted;
+    try {
+      audio.volume = volume;
+    } catch {
+      // Volume is controlled by the device on some mobile browsers.
     }
   }, [volume, isMuted]);
 
@@ -547,7 +555,13 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setIsMuted((m) => !m)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        const nextMuted = !isMuted;
+                        if (audioRef.current) audioRef.current.muted = nextMuted;
+                        setIsMuted(nextMuted);
+                      }}
+                      aria-pressed={isMuted}
                       aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
                       className="flex h-7 w-7 items-center justify-center rounded-md text-[#A1A7B3] transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
                     >
