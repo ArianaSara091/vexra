@@ -464,6 +464,17 @@ const SCHEMA_SQL = `
     created_at TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS christmas_tree_ornaments (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    username TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT '#F87171',
+    event_day TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(user_id, event_day)
+  );
+  CREATE INDEX IF NOT EXISTS idx_christmas_tree_created ON christmas_tree_ornaments(created_at DESC);
+
   CREATE TABLE IF NOT EXISTS token_wallets (
     user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
@@ -689,6 +700,20 @@ const OFFICIAL_BADGES_SEED = [
     sort_order: 6,
     svg_icon:
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>',
+  },
+  {
+    id: 'christmas-spirit',
+    name: 'Christmas Spirit',
+    description: 'Decorated the VEXRA community Christmas tree for the first time.',
+    requirement: 'Add your first ornament to the community Christmas tree.',
+    action_label: '',
+    action_url: '',
+    award_rule: 'manual',
+    award_text: 'Automatically awarded after your first Christmas tree ornament.',
+    category: 'event',
+    color: '#34D399',
+    sort_order: 9,
+    svg_icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 2.5 5h-5L12 2Z"/><path d="m12 6 7 7h-5l4 5H6l4-5H5l7-7Z"/><path d="M12 18v4"/><circle cx="8" cy="12" r="1" fill="#FBBF24"/><circle cx="15" cy="15" r="1" fill="#F87171"/></svg>',
   },
   {
     id: 'image-host',
