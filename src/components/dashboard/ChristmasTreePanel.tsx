@@ -53,6 +53,10 @@ export function ChristmasTreePanel() {
 
   useEffect(() => {
     void loadTree();
+    const refreshInterval = window.setInterval(() => {
+      void loadTree();
+    }, 30000);
+    return () => window.clearInterval(refreshInterval);
   }, []);
 
   const positionedOrnaments = useMemo(() => {
