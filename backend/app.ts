@@ -3278,7 +3278,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         const debit = db.prepare('UPDATE token_wallets SET balance = balance - 2000, updated_at = ? WHERE user_id = ? AND balance >= 2000').run(now, req.authUser!.id);
         if (debit.changes !== 1) throw new Error('INSUFFICIENT_TOKENS');
         db.prepare('INSERT INTO clans (id, name, tag, description, owner_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(clanId, name, tag, description, req.authUser!.id, now);
-        db.prepare("INSERT INTO clan_members (clan_id, user_id, role, joined_at) VALUES (?, ?, 'owner', ?)").run(clanId, req.authUser!.id, now);
+        db.prepare("INSERT INTO clan_members (clan_id, user_id, role, rank, joined_at) VALUES (?, ?, 'owner', 6, ?)").run(clanId, req.authUser!.id, now);
         const wallet = db.prepare('SELECT balance FROM token_wallets WHERE user_id = ?').get(req.authUser!.id) as { balance: number };
         db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, -2000, ?, 'clan_create', ?, ?, ?)").run(crypto.randomUUID(), req.authUser!.id, wallet.balance, clanId, `Created clan [${tag}]`, now);
       })();
