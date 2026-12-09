@@ -28,6 +28,15 @@ interface ProfileRendererProps {
   onButtonClick?: (button: CustomButton) => void;
 }
 
+const PROFILE_THEME_STYLES: Record<string, string> = {
+  AURORA: '.vexra-profile-root .relative.z-20 > div > div { background: linear-gradient(135deg,rgba(13,72,76,.94),rgba(22,35,75,.94),rgba(71,35,92,.94)) !important; border-color: rgba(94,234,212,.45) !important; box-shadow: 0 24px 70px rgba(0,0,0,.48),0 0 38px rgba(45,212,191,.18) !important; } .vexra-profile-root a.rounded-full { background: rgba(45,212,191,.13) !important; border-color: rgba(94,234,212,.45) !important; }',
+  SUNSET: '.vexra-profile-root .relative.z-20 > div > div { background: linear-gradient(135deg,rgba(95,35,49,.95),rgba(91,48,38,.94),rgba(75,48,24,.94)) !important; border-color: rgba(251,146,60,.5) !important; box-shadow: 0 24px 70px rgba(0,0,0,.48),0 0 38px rgba(251,113,133,.18) !important; } .vexra-profile-root a.rounded-full { background: rgba(251,113,133,.13) !important; border-color: rgba(251,146,60,.45) !important; }',
+  MIDNIGHT: '.vexra-profile-root .relative.z-20 > div > div { background: linear-gradient(145deg,rgba(7,20,40,.97),rgba(13,39,70,.95)) !important; border-color: rgba(96,165,250,.4) !important; box-shadow: 0 24px 70px rgba(0,0,0,.5),0 0 38px rgba(59,130,246,.16) !important; } .vexra-profile-root a.rounded-full { background: rgba(59,130,246,.13) !important; border-color: rgba(96,165,250,.4) !important; }',
+  CARBON: '.vexra-profile-root .relative.z-20 > div > div { background: linear-gradient(145deg,rgba(24,27,32,.98),rgba(45,49,56,.96)) !important; border-color: rgba(156,163,175,.35) !important; box-shadow: 0 24px 70px rgba(0,0,0,.55),0 0 32px rgba(148,163,184,.1) !important; } .vexra-profile-root a.rounded-full { background: rgba(156,163,175,.12) !important; border-color: rgba(156,163,175,.35) !important; }',
+  HOLOGRAPHIC: '.vexra-profile-root .relative.z-20 > div > div { background: linear-gradient(135deg,rgba(67,35,91,.94),rgba(20,65,83,.94),rgba(89,66,34,.94)) !important; border-color: rgba(216,180,254,.52) !important; box-shadow: 0 24px 70px rgba(0,0,0,.48),0 0 42px rgba(192,132,252,.2) !important; } .vexra-profile-root a.rounded-full { background: rgba(192,132,252,.13) !important; border-color: rgba(103,232,249,.42) !important; }',
+  RUBY: '.vexra-profile-root .relative.z-20 > div > div { background: linear-gradient(145deg,rgba(75,12,25,.97),rgba(48,13,26,.96),rgba(22,10,15,.97)) !important; border-color: rgba(248,113,113,.48) !important; box-shadow: 0 24px 70px rgba(0,0,0,.52),0 0 38px rgba(220,38,38,.2) !important; } .vexra-profile-root a.rounded-full { background: rgba(220,38,38,.13) !important; border-color: rgba(248,113,113,.45) !important; }',
+};
+
 const WINTER_WONDERLAND_PROFILE_CSS = `.vexra-profile-root { background: radial-gradient(ellipse at 18% 12%, rgba(114,204,244,.24), transparent 38%), radial-gradient(ellipse at 82% 78%, rgba(181,226,255,.16), transparent 42%), linear-gradient(145deg,#071522 0%,#102d43 48%,#07121e 100%) !important; }
 .vexra-profile-root::after { content: ""; position: absolute; inset: 0; z-index: 15; pointer-events: none; opacity: .46; background-image: radial-gradient(2px 2px at 12% 18%,rgba(255,255,255,.95) 50%,transparent 100%), radial-gradient(3px 3px at 34% 72%,rgba(211,241,255,.85) 50%,transparent 100%), radial-gradient(2px 2px at 68% 28%,rgba(255,255,255,.9) 50%,transparent 100%), radial-gradient(2px 2px at 88% 62%,rgba(211,241,255,.8) 50%,transparent 100%), radial-gradient(1.5px 1.5px at 52% 46%,rgba(255,255,255,.8) 50%,transparent 100%); background-size: 260px 260px; }
 .vexra-profile-root .relative.z-20 > div > div { border-color: rgba(180,229,255,.38) !important; background: linear-gradient(145deg,rgba(12,35,52,.88),rgba(7,23,36,.90)) !important; box-shadow: 0 24px 70px rgba(0,0,0,.48),0 0 38px rgba(104,194,238,.16),inset 0 1px 0 rgba(255,255,255,.12) !important; }
@@ -136,7 +145,9 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
   const isCentered = profile.layoutAlign === 'center' || cardLayout === 'centered' || cardLayout === 'focus';
   const showIntroWarning = !isPreview && Boolean(profile.customCss?.includes('/* VEXRA_INTRO_WARNING */'));
   const showWinterTheme = Boolean(profile.customCss?.includes('/* VEXRA_WINTER_WONDERLAND */'));
-  const safeCustomCss = (profile.customCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING|CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY|AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY)) \*\//g, '').trim();
+  const profileThemeMatch = (profile.customCss || '').match(/\/\* VEXRA_PROFILE_THEME_(AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY) \*\//);
+  const profileThemeStyle = profileThemeMatch ? PROFILE_THEME_STYLES[profileThemeMatch[1]] : '';
+  const safeCustomCss = (profile.customCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING|PROFILE_THEME_(?:AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY)|CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY|AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY)) \*\//g, '').trim();
 
   const initials = (profile.displayName || profile.username || 'V')
     .slice(0, 2)
@@ -152,6 +163,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
     >
       {safeCustomCss && <style>{safeCustomCss}</style>}
       {showWinterTheme && <style>{WINTER_WONDERLAND_PROFILE_CSS}</style>}
+      {profileThemeStyle && <style>{profileThemeStyle}</style>}
       {showIntroWarning && (
         <div
           aria-hidden="true"
