@@ -3025,7 +3025,6 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   );
 
   app.get('/api/shop/tokens', requireAuth, (req: AuthedRequest, res) => {
-    if (!tokenPacksConfigured) { res.status(503).json({ error: 'Tokens packages are not configured on the server.' }); return; }
     const userId = req.authUser!.id;
     const now = new Date().toISOString();
     db.prepare('INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)').run(userId, now);
@@ -3033,7 +3032,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     const transactions = db.prepare(
       'SELECT id, amount, balance_after, type, description, created_at FROM token_transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 25'
     ).all(userId);
-    res.json({ balance: wallet.balance, packs: TOKEN_PACKS.map(p => ({ id: p.id, tokens: p.tokens, priceEur: p.priceCents / 100, label: p.label })), transactions });
+    res.json({ balance: wallet.balance, packs: TOKEN_PACKS.filter(p => Number.isSafeInteger(p.tokens) && p.tokens > 0 && Number.isSafeInteger(p.priceCents) && p.priceCents > 0).map(p => ({ id: p.id, tokens: p.tokens, priceEur: p.priceCents / 100, label: p.label })), transactions });
   });
 
   // Shared seasonal Christmas tree. One ornament and 300 tokens per user per UTC day.
