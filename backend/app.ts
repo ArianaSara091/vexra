@@ -730,7 +730,54 @@ function syncAutomaticBadgesForUser(userId: string, awardedBy = 'system'): strin
   return newlyAwarded;
 }
 
-type StripePaidProduct = 'premium' | 'image-host' | 'tokens';
+function fulfillShopOrder(orderId: string, userId: string, now: string): 'completed' | 'pending_delivery' {
+  const order = db.prepare('SELECT * FROM shop_orders WHERE id = ? AND user_id = ?').get(orderId, userId) as {
+    id: string; reward_type: string; reward_config_json: string; status: string;
+  } | undefined;
+  if (!order) throw new Error('Shop order not found for the purchasing account.');
+  if (order.status === 'completed' || order.status === 'pending_delivery' || order.status === 'paid') {
+    return order.status === 'pending_delivery' ? 'pending_delivery' : 'completed';
+  }
+
+  const reward = JSON.parse(order.reward_config_json || '{}') as Record<string, unknown>;
+  let status: 'completed' | 'pending_delivery' = 'completed';
+  if (order.reward_type === 'premium') {
+    const durationDays = Number(reward.durationDays ?? 0);
+    if (!Number.isSafeInteger(durationDays) || durationDays < 0 || durationDays > 3650) throw new Error('Invalid Premium reward configuration.');
+    if (durationDays === 0) {
+      db.prepare('UPDATE users SET has_premium = 1, premium_expires_at = NULL, updated_at = ? WHERE id = ?').run(now, userId);
+    } else {
+      const current = db.prepare('SELECT premium_expires_at FROM users WHERE id = ?').get(userId) as { premium_expires_at: string | null } | undefined;
+      const currentExpiry = current?.premium_expires_at ? new Date(current.premium_expires_at).getTime() : 0;
+      const start = Math.max(Date.now(), Number.isFinite(currentExpiry) ? currentExpiry : 0);
+      const expiresAt = new Date(start + durationDays * 86400000).toISOString();
+      db.prepare('UPDATE users SET has_premium = 1, premium_expires_at = ?, updated_at = ? WHERE id = ?').run(expiresAt, now, userId);
+    }
+  } else if (order.reward_type === 'tokens') {
+    const tokens = Number(reward.tokens);
+    if (!Number.isSafeInteger(tokens) || tokens < 1 || tokens > 1000000) throw new Error('Invalid Tokens reward configuration.');
+    db.prepare('INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)').run(userId, now);
+    const wallet = db.prepare('SELECT balance FROM token_wallets WHERE user_id = ?').get(userId) as { balance: number };
+    const balance = Number(wallet.balance) + tokens;
+    db.prepare('UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?').run(balance, now, userId);
+    db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)")
+      .run(crypto.randomUUID(), userId, tokens, balance, `Shop reward: ${tokens} VEXRA Tokens`, `shop-reward:${order.id}`, now);
+  } else if (order.reward_type === 'image-host') {
+    db.prepare('UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?').run(now, userId);
+  } else if (order.reward_type === 'badge') {
+    const badgeId = typeof reward.badgeId === 'string' ? reward.badgeId : '';
+    if (!badgeId || !db.prepare('SELECT id FROM badges WHERE id = ?').get(badgeId)) throw new Error('The configured badge no longer exists.');
+    db.prepare('INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) VALUES (?, ?, ?, ?, ?)')
+      .run(crypto.randomUUID(), userId, badgeId, 'shop_order', now);
+  } else {
+    status = 'pending_delivery';
+  }
+
+  db.prepare('UPDATE shop_orders SET status = ?, updated_at = ? WHERE id = ?').run(status, now, order.id);
+  return status;
+}
+
+type StripePaidProduct = 'premium' | 'image-host' | 'tokens' | 'shop-product';
 type NormalizedStripeProduct = StripePaidProduct | 'verified' | 'donor' | 'gifter';
 
 function getStripeClient(): Stripe | null {
@@ -761,6 +808,13 @@ function resolveTrustedStripeUser(session: Stripe.Checkout.Session): UserRow | u
 }
 
 function resolveTrustedStripeProduct(session: Stripe.Checkout.Session): StripePaidProduct | null {
+  if (session.metadata?.product === 'shop-product') {
+    const orderId = String(session.metadata?.shopOrderId || '');
+    const order = db.prepare('SELECT id, user_id, payment_method FROM shop_orders WHERE id = ?').get(orderId) as
+      { id: string; user_id: string; payment_method: string } | undefined;
+    const userId = String(session.metadata?.vexraUserId || session.client_reference_id || '');
+    return order && order.user_id === userId && order.payment_method === 'stripe' ? 'shop-product' : null;
+  }
   if (session.metadata?.product === 'tokens') {
     const packId = String(session.metadata?.tokenPackId || '');
     return config.tokenPacks.some((pack) => pack.id === packId) ? 'tokens' : null;
@@ -898,6 +952,17 @@ function fulfillConfirmedStripeSession(params: {
       db.prepare(
         "INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)"
       ).run(crypto.randomUUID(), user.id, pack.tokens, balance, session.id, `Purchased ${pack.tokens} VEXRA Tokens`, now);
+    } else if (product === 'shop-product') {
+      const orderId = String(session.metadata?.shopOrderId || '');
+      const order = db.prepare('SELECT * FROM shop_orders WHERE id = ? AND user_id = ?').get(orderId, user.id) as {
+        id: string; payment_method: string; stripe_session_id: string | null; amount_paid: number; currency: string; status: string;
+      } | undefined;
+      if (!order || order.payment_method !== 'stripe' || order.stripe_session_id !== session.id ||
+          order.amount_paid !== amountTotal || order.currency.toLowerCase() !== currency ||
+          currency !== 'eur' || session.payment_status !== 'paid') {
+        throw new Error('Shop order payment does not match the stored product price and checkout session.');
+      }
+      fulfillShopOrder(order.id, user.id, now);
     }
 
     const awardedBadges = syncAutomaticBadgesForUser(user.id, 'stripe_webhook');
