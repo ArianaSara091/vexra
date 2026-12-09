@@ -22,6 +22,7 @@ import {
   Shield,
   UserCog,
   TreePine,
+  ChevronDown,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/authContext';
@@ -51,7 +52,10 @@ interface Props {
   onNavigate: (path: string) => void;
 }
 
-const NAV_GROUPS = [
+type NavItem = { id: string; label: string; icon: typeof LayoutDashboard; preview: boolean };
+type NavGroup = { label: string; items: readonly NavItem[]; dropdown?: { label: string; items: readonly NavItem[] } };
+
+const NAV_GROUPS: readonly NavGroup[] = [
   { label: 'Workspace', items: [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
   ]},
@@ -61,7 +65,7 @@ const NAV_GROUPS = [
   { label: 'Clans', items: [
     { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
   ]},
-  { label: 'Personalizează', items: [
+  { label: 'Customize', items: [], dropdown: { label: 'Personalizează', items: [
     { id: 'editor', label: 'Profile', icon: UserCog, preview: true },
     { id: 'look', label: 'Look', icon: Palette, preview: true },
     { id: 'backgrounds', label: 'Background', icon: ImageIcon, preview: true },
@@ -69,8 +73,7 @@ const NAV_GROUPS = [
     { id: 'music', label: 'Music', icon: Music, preview: true },
     { id: 'links', label: 'Links', icon: Link2, preview: true },
     { id: 'badges', label: 'Badges', icon: Award, preview: false },
-    { id: 'templates', label: 'Templates', icon: LayoutTemplate, preview: false },
-  ]},
+  ]}},
   { label: 'Community', items: [
     { id: 'christmas-tree', label: 'Christmas Tree', icon: TreePine, preview: false },
   ]},
@@ -80,7 +83,7 @@ const NAV_GROUPS = [
   ]},
 ] as const;
 
-const TABS = NAV_GROUPS.flatMap((group) => group.items);
+const TABS = NAV_GROUPS.flatMap((group) => [...group.items, ...(group.dropdown?.items ?? [])]);
 type TabId = (typeof TABS)[number]['id'];
 
 export function DashboardPage({ onNavigate }: Props) {
@@ -110,6 +113,7 @@ export function DashboardPage({ onNavigate }: Props) {
   const [dirty, setDirty] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [personalizeOpen, setPersonalizeOpen] = useState(true);
   const [navSearchOpen, setNavSearchOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
   const [discordConnection, setDiscordConnection] = useState<{ connected: boolean; username: string }>({ connected: false, username: '' });
@@ -195,7 +199,13 @@ export function DashboardPage({ onNavigate }: Props) {
     items: group.items.filter((item) =>
       `${group.label} ${item.label}`.toLowerCase().includes(navSearch.trim().toLowerCase())
     ),
-  })).filter((group) => group.items.length > 0), [navSearch]);
+    dropdown: group.dropdown ? {
+      ...group.dropdown,
+      items: group.dropdown.items.filter((item) =>
+        `${group.label} ${group.dropdown!.label} ${item.label}`.toLowerCase().includes(navSearch.trim().toLowerCase())
+      ),
+    } : undefined,
+  })).filter((group) => group.items.length > 0 || Boolean(group.dropdown?.items.length)), [navSearch]);
 
   const handleProfilePatch = (patch: Partial<ProfileConfig>) => {
     setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -334,7 +344,7 @@ export function DashboardPage({ onNavigate }: Props) {
                     const active = activeTab === tab.id;
                     return (
                       <button key={`${group.label}-${tab.id}-${tab.label}`} type="button" data-tab-id={tab.id}
-                        onClick={() => { setActiveTab(tab.id); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
+                        onClick={() => { setActiveTab(tab.id as TabId); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
                         aria-current={active ? 'page' : undefined}
                         className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-3 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:gap-3 ${active ? 'border-emerald-400/25 bg-emerald-400/[0.10] text-emerald-200' : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'}`}>
                         <Icon className={`h-4 w-4 shrink-0 transition-colors ${active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
@@ -343,6 +353,30 @@ export function DashboardPage({ onNavigate }: Props) {
                       </button>
                     );
                   })}
+                  {group.dropdown && (
+                    <div className="mt-1 rounded-xl border border-white/[0.06] bg-white/[0.025] p-1.5">
+                      <button type="button" onClick={() => setPersonalizeOpen((open) => !open)}
+                        aria-expanded={personalizeOpen}
+                        className="flex w-full items-center justify-between rounded-lg px-3 py-3 text-left text-xs font-semibold text-white transition hover:bg-white/[0.05]">
+                        <span>{group.dropdown.label}</span>
+                        <ChevronDown className={`h-4 w-4 text-[#8993A5] transition-transform ${personalizeOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                      {(personalizeOpen || navSearch.trim()) && group.dropdown.items.map((tab) => {
+                        const Icon = tab.icon;
+                        const active = activeTab === tab.id;
+                        return (
+                          <button key={`personalize-${tab.id}`} type="button" data-tab-id={tab.id}
+                            onClick={() => { setActiveTab(tab.id as TabId); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); setPersonalizeOpen(true); }}
+                            aria-current={active ? 'page' : undefined}
+                            className={`group flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${active ? 'bg-emerald-400/[0.10] text-emerald-200' : 'text-[#929BAD] hover:bg-white/[0.045] hover:text-white'}`}>
+                            <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
+                            <span>{tab.label}</span>
+                            {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-300" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </section>
             );
