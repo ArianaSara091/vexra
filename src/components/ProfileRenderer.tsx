@@ -49,6 +49,9 @@ const CRIMSON_GLASS_PROFILE_CSS = `.vexra-profile-root .vexra-profile-card { bor
 @keyframes vexra-rain-fall { from { background-position: 0 -260px; } to { background-position: -40px 0; } }
 .vexra-profile-root .vexra-badge-showcase { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:9px 11px; border:1px solid rgba(239,35,55,.24); border-radius:18px; background:linear-gradient(110deg,rgba(42,9,15,.55),rgba(8,8,11,.48)); box-shadow:inset 0 1px 0 rgba(255,255,255,.05); }
 .vexra-profile-root .vexra-music-player { padding:13px !important; border-radius:18px !important; }
+.vexra-profile-root .vexra-music-player:not(.vexra-music-premium) { padding:10px !important; }
+.vexra-profile-root .vexra-music-player:not(.vexra-music-premium) .vexra-music-cover { width:40px !important; height:40px !important; }
+.vexra-profile-root .vexra-music-player:not(.vexra-music-premium) .vexra-music-play { width:30px !important; height:30px !important; }
 .vexra-profile-root .vexra-music-player .vexra-music-cover { width:52px !important; height:52px !important; border-radius:12px !important; }
 .vexra-profile-root .vexra-music-player .vexra-music-play { width:34px !important; height:34px !important; border-radius:999px !important; box-shadow:0 0 18px rgba(239,35,55,.28); }
 @media (prefers-reduced-motion: reduce) { .vexra-profile-root .vexra-rain-layer { animation:none; } }
@@ -172,7 +175,10 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
   const showWinterTheme = Boolean(profile.customCss?.includes('/* VEXRA_WINTER_WONDERLAND */'));
   const profileThemeMatch = (profile.customCss || '').match(/\/\* VEXRA_PROFILE_THEME_(AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY) \*\//);
   const profileThemeStyle = profileThemeMatch ? PROFILE_THEME_STYLES[profileThemeMatch[1]] : '';
-  const useCrimsonGlass = !profileThemeMatch && !showWinterTheme;
+  const lookRain = !profile.customCss?.includes('/* VEXRA_LOOK_RAIN_OFF */');
+  const lookBadges = !profile.customCss?.includes('/* VEXRA_LOOK_BADGES_OFF */');
+  const lookMusic = !profile.customCss?.includes('/* VEXRA_LOOK_MUSIC_OFF */');
+  const useCrimsonGlass = profile.customCss?.includes('/* VEXRA_LOOK_CRIMSON */') && !profileThemeMatch && !showWinterTheme;
   const safeCustomCss = (profile.customCss || '').replace(/\/\* VEXRA_(?:WINTER_WONDERLAND|INTRO_WARNING|PROFILE_THEME_(?:AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY)|CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY|AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY)) \*\//g, '').trim();
 
   const initials = (profile.displayName || profile.username || 'V')
@@ -191,7 +197,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       {showWinterTheme && <style>{WINTER_WONDERLAND_PROFILE_CSS}</style>}
       {profileThemeStyle && <style>{profileThemeStyle}</style>}
       {useCrimsonGlass && <style>{CRIMSON_GLASS_PROFILE_CSS}</style>}
-      {useCrimsonGlass && !isPreview && <div className="vexra-rain-layer" aria-hidden="true" />}
+      {lookRain && !isPreview && <div className="vexra-rain-layer" aria-hidden="true" />}
       <style>{".vexra-profile-root, .vexra-profile-root * { box-sizing: border-box; }\n.vexra-profile-root { width: 100%; min-width: 0; overflow-x: clip; }\n.vexra-profile-viewport { width: 100%; min-width: 0; }\n.vexra-profile-card { min-width: 0; }\n.vexra-profile-card img, .vexra-profile-card video { max-width: 100%; }\n.vexra-profile-card a, .vexra-profile-card p { overflow-wrap: anywhere; }\n@media (min-width: 1024px) { .vexra-profile-card { width: min(100%, 760px); } .vexra-profile-card[data-card-layout=wide] { width: min(100%, 1040px); } }\n@media (max-width: 640px) { .vexra-profile-viewport { align-items: flex-start; } .vexra-profile-card { width: 100%; } .vexra-profile-card .vexra-card-identity { gap: 12px; } .vexra-profile-card h1 { overflow-wrap: anywhere; } }"}</style>\n
       {showIntroWarning && (
         <div
@@ -402,7 +408,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                     {profile.displayName || profile.username}
                   </h1>
 
-                  {badges.length > 0 && (
+                  {lookBadges && badges.length > 0 && (
                     <div className="vexra-badge-showcase max-w-full">
                       {badges.map((badge) => {
                         const isVexraOwner = badge.id === 'owner';
@@ -550,7 +556,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
             {/* Embedded Music Player */}
             {profile.musicVisible && safeMusicUrl && (
-              <div className="vexra-music-player rounded-xl border border-white/10 bg-black/35 px-3 py-2.5">
+              <div className={`vexra-music-player ${lookMusic ? 'vexra-music-premium' : ''}` rounded-xl border border-white/10 bg-black/35 px-3 py-2.5">
                 <div className="flex items-center gap-3">
                   <div className="vexra-music-cover flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#141720]">
                     {safeCoverUrl ? (
