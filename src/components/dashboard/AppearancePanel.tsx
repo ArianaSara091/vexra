@@ -131,12 +131,12 @@ export function AppearancePanel({ profile, onChange, hasPremium }: Props) {
           {([
             { id: 'none', title: 'No Background', desc: 'Keep it clean', url: '' },
             { id: 'night-city', title: 'Night City', desc: 'Moody city lights', url: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1400&q=85' },
-            { id: 'pink-dream', title: 'Pink Dream', desc: 'Soft pink aesthetic', url: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'pink-dream', title: 'Pink Dream', desc: 'Soft-focus pink flower close-up', url: 'https://images.unsplash.com/photo-1769867360185-0f91f999d571?auto=format&fit=crop&w=1400&q=85' },
             { id: 'blue-ocean', title: 'Blue Ocean', desc: 'Calm deep blue', url: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1400&q=85' },
             { id: 'dark-forest', title: 'Dark Forest', desc: 'Quiet nature mood', url: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1400&q=85' },
-            { id: 'lavender', title: 'Lavender Sky', desc: 'Dreamy purple tones', url: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'lavender', title: 'Lavender Sky', desc: 'Blooming lavender fields', url: 'https://images.unsplash.com/photo-1757022028863-bd01b16aadf2?auto=format&fit=crop&w=1400&q=85' },
             { id: 'mountains', title: 'Mountain Haze', desc: 'Soft scenic landscape', url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1400&q=85' },
-            { id: 'minimal', title: 'Minimal Beige', desc: 'Warm neutral texture', url: 'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'minimal', title: 'Minimal Beige', desc: 'Minimal beige paper texture', url: 'https://images.unsplash.com/photo-1757358678423-32b41ada97ad?auto=format&fit=crop&w=1400&q=85' },
             { id: 'winter-night', title: 'Winter Night', desc: 'Snowy blue atmosphere', url: 'https://images.unsplash.com/photo-1418985991508-e47386d96a71?auto=format&fit=crop&w=1400&q=85' },
           ] as const).map((background) => {
             const active = background.id === 'none'
