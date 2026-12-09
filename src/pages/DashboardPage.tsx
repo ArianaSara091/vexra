@@ -48,6 +48,7 @@ import { BadgesCatalogPanel } from '../components/dashboard/BadgesCatalogPanel';
 import { TemplatesPanel } from '../components/dashboard/TemplatesPanel';
 import { RewardsPanel } from '../components/dashboard/RewardsPanel';
 import { ShopPanel } from '../components/dashboard/ShopPanel';
+import { ClansPanel } from '../components/dashboard/ClansPanel';
 import { ChristmasTreePanel } from '../components/dashboard/ChristmasTreePanel';
 
 interface Props {
@@ -513,7 +514,7 @@ export function DashboardPage({ onNavigate }: Props) {
               {activeTab === 'christmas-tree' && <ChristmasTreePanel />}
               {activeTab === 'rewards' && <RewardsPanel />}
               {activeTab === 'shop' && <ShopPanel section="shop" />}
-              {activeTab === 'clans' && <ShopPanel section="clans" />}
+              {activeTab === 'clans' && <ClansPanel />}
               {activeTab === 'overview' && (
                 <OverviewPanel
                   user={user}
