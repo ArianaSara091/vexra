@@ -425,10 +425,17 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
   next();
 }
 
+function hasConfiguredOwnerBadge(userId: string | undefined): boolean {
+  if (!userId || !config.ownerUserId || userId !== config.ownerUserId) return false;
+  return Boolean(
+    db.prepare("SELECT id FROM user_badges WHERE user_id = ? AND badge_id = 'owner'").get(userId)
+  );
+}
+
 function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): void {
   requireAuth(req, res, () => {
-    if (!config.ownerUserId || req.authUser?.id !== config.ownerUserId) {
-      res.status(403).json({ error: 'Configured Owner ID required.' });
+    if (!hasConfiguredOwnerBadge(req.authUser?.id)) {
+      res.status(403).json({ error: 'The exclusive VEXRA Owner badge is required.' });
       return;
     }
     next();
@@ -437,8 +444,8 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): vo
 
 function requireOwner(req: AuthedRequest, res: Response, next: NextFunction): void {
   requireAuth(req, res, () => {
-    if (!config.ownerUserId || req.authUser?.id !== config.ownerUserId) {
-      res.status(403).json({ error: 'Configured Owner ID required.' });
+    if (!hasConfiguredOwnerBadge(req.authUser?.id)) {
+      res.status(403).json({ error: 'The exclusive VEXRA Owner badge is required.' });
       return;
     }
     next();
