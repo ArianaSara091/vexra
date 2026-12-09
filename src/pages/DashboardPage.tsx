@@ -21,6 +21,7 @@ import {
   Settings,
   Shield,
   UserCog,
+  TreePine,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/authContext';
@@ -44,6 +45,7 @@ import { BadgesCatalogPanel } from '../components/dashboard/BadgesCatalogPanel';
 import { TemplatesPanel } from '../components/dashboard/TemplatesPanel';
 import { RewardsPanel } from '../components/dashboard/RewardsPanel';
 import { ShopPanel } from '../components/dashboard/ShopPanel';
+import { ChristmasTreePanel } from '../components/dashboard/ChristmasTreePanel';
 
 interface Props {
   onNavigate: (path: string) => void;
@@ -70,6 +72,7 @@ const NAV_GROUPS = [
   ]},
   { label: 'Discover', items: [
     { id: 'templates', label: 'Templates', icon: LayoutTemplate, preview: false },
+    { id: 'christmas-tree', label: 'Christmas Tree', icon: TreePine, preview: false },
   ]},
   { label: 'Account', items: [
     { id: 'settings', label: 'Settings', icon: Settings, preview: false },
@@ -474,6 +477,7 @@ export function DashboardPage({ onNavigate }: Props) {
                     {activeTab === 'music' && 'Add audio and artwork to make your profile feel more personal.'}
                     {activeTab === 'links' && 'Organize your social destinations and custom profile buttons.'}
                     {activeTab === 'settings' && 'Manage account security, verification and your session.'}
+                    {activeTab === 'christmas-tree' && 'Decorate the shared VEXRA Christmas tree, earn daily tokens and unlock the Christmas Spirit badge.'}
                   </p>
                 </div>
               )}
@@ -512,6 +516,7 @@ export function DashboardPage({ onNavigate }: Props) {
                 </section>
               )}
               {activeTab === 'templates' && <TemplatesPanel onApply={handleProfilePatch} />}
+              {activeTab === 'christmas-tree' && <ChristmasTreePanel />}
               {activeTab === 'rewards' && <RewardsPanel />}
               {activeTab === 'shop' && <ShopPanel section="shop" />}
               {activeTab === 'clans' && <ShopPanel section="clans" />}
