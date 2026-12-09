@@ -87,7 +87,8 @@ interface AuthedRequest extends Request {
   };
 }
 
-function resolveUserRole(row: { email: string; role?: string; is_admin?: number; staff_role?: number }): UserRole {
+function resolveUserRole(row: { id?: string; email: string; role?: string; is_admin?: number; staff_role?: number }): UserRole {
+  if (row.id && config.ownerUserId && row.id === config.ownerUserId) return 'owner';
   const emailLower = (row.email || '').toLowerCase();
   const adminIdx = config.adminEmails.indexOf(emailLower);
   if (adminIdx === 0) return 'owner';
@@ -426,9 +427,8 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
 
 function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): void {
   requireAuth(req, res, () => {
-    const role = req.authUser?.role;
-    if (role !== 'owner' && role !== 'admin') {
-      res.status(403).json({ error: 'Owner or Admin permissions required.' });
+    if (!config.ownerUserId || req.authUser?.id !== config.ownerUserId) {
+      res.status(403).json({ error: 'Configured Owner ID required.' });
       return;
     }
     next();
@@ -437,8 +437,8 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): vo
 
 function requireOwner(req: AuthedRequest, res: Response, next: NextFunction): void {
   requireAuth(req, res, () => {
-    if (req.authUser?.role !== 'owner') {
-      res.status(403).json({ error: 'Owner permissions required.' });
+    if (!config.ownerUserId || req.authUser?.id !== config.ownerUserId) {
+      res.status(403).json({ error: 'Configured Owner ID required.' });
       return;
     }
     next();
