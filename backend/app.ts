@@ -3323,7 +3323,11 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     const iconUrl = typeof req.body?.iconUrl === 'string' ? req.body.iconUrl.trim().slice(0, 500) : '';
     const bannerUrl = typeof req.body?.bannerUrl === 'string' ? req.body.bannerUrl.trim().slice(0, 500) : '';
     const guildTagIcon = typeof req.body?.guildTagIcon === 'string' ? req.body.guildTagIcon.trim() : '';
-    const validImageUrl = (value: string) => !value || (/^https?:\\/\\//i.test(value) && value.length <= 500);
+    const validImageUrl = (value: string) => {
+      if (!value) return true;
+      try { const parsed = new URL(value); return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && value.length <= 500; }
+      catch { return false; }
+    };
     if (name.length < 3 || name.length > 32 || !/^(?:[A-Z]{4}|[0-9]{4})$/.test(tag)) {
       res.status(400).json({ error: 'Clan name must be 3–32 characters and Guild Tag must be exactly 4 letters or 4 numbers.' }); return;
     }
