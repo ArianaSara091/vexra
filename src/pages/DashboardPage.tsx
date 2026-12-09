@@ -522,6 +522,7 @@ export function DashboardPage({ onNavigate }: Props) {
                   customButtons={customButtons}
                   onNavigateTab={(id) => setActiveTab(id as TabId)}
                   onOpenPublicProfile={() => onNavigate(`/${profile.username}`)}
+                  hasPremium={hasPremium}
                 />
               )}
               {activeTab === 'editor' && (
