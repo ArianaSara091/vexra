@@ -9,9 +9,10 @@ interface Props {
   customButtons: CustomButton[];
   onNavigateTab: (tab: string) => void;
   onOpenPublicProfile: () => void;
+  hasPremium: boolean;
 }
 
-export function OverviewPanel({ user, profile, socialLinks, customButtons, onNavigateTab, onOpenPublicProfile }: Props) {
+export function OverviewPanel({ user, profile, socialLinks, customButtons, onNavigateTab, onOpenPublicProfile, hasPremium }: Props) {
   const [copied, setCopied] = useState(false);
   const profilePath = `${window.location.origin}/${user.username}`;
   const totalClicks = socialLinks.reduce((sum, item) => sum + item.clicksCount, 0) + customButtons.reduce((sum, item) => sum + item.clicksCount, 0);
@@ -28,7 +29,7 @@ export function OverviewPanel({ user, profile, socialLinks, customButtons, onNav
     { label: 'User ID', value: user.id.slice(0, 8), icon: AtSign, note: 'Vexra account' },
     { label: 'Total views', value: profile.viewsCount.toLocaleString(), icon: Eye, note: 'Profile visits' },
     { label: 'Username', value: user.username, icon: UserRound, note: 'Your public handle' },
-    { label: 'Plan', value: 'Free', icon: Sparkles, note: 'Current account plan' },
+    { label: 'Plan', value: hasPremium ? 'Premium' : 'Free', icon: Sparkles, note: hasPremium ? 'Premium plan active' : 'Free plan active' },
   ];
   const actions = [
     { id: 'editor', title: 'Username', subtitle: `@${user.username}`, icon: AtSign },
