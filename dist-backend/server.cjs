@@ -53583,6 +53583,10 @@ function createBackendApp(options) {
       res.status(400).json({ error: idCheck.error });
       return;
     }
+    if (idCheck.normalized === "owner") {
+      res.status(403).json({ error: "The VEXRA Owner badge is reserved and cannot be created or replaced manually." });
+      return;
+    }
     const existing = db.prepare("SELECT id FROM badges WHERE id = ?").get(idCheck.normalized);
     if (existing) {
       res.status(409).json({ error: `A badge with ID "${idCheck.normalized}" already exists.` });
@@ -53645,6 +53649,10 @@ function createBackendApp(options) {
     const idCheck = validateBadgeId(req.params.id);
     if (!idCheck.valid) {
       res.status(400).json({ error: idCheck.error });
+      return;
+    }
+    if (idCheck.normalized === "owner") {
+      res.status(403).json({ error: "The VEXRA Owner badge is protected and cannot be edited." });
       return;
     }
     const existing = db.prepare("SELECT * FROM badges WHERE id = ?").get(idCheck.normalized);
@@ -53722,6 +53730,10 @@ function createBackendApp(options) {
     const idCheck = validateBadgeId(req.params.id);
     if (!idCheck.valid) {
       res.status(400).json({ error: idCheck.error });
+      return;
+    }
+    if (idCheck.normalized === "owner") {
+      res.status(403).json({ error: "The VEXRA Owner badge is protected and cannot be deleted." });
       return;
     }
     const result = db.prepare("DELETE FROM badges WHERE id = ?").run(idCheck.normalized);
@@ -54028,6 +54040,10 @@ function createBackendApp(options) {
       res.status(400).json({ error: idCheck.error || "Valid userId and badgeId are required." });
       return;
     }
+    if (idCheck.normalized === "owner") {
+      res.status(403).json({ error: "The VEXRA Owner badge can only be assigned by server configuration." });
+      return;
+    }
     const targetUser = db.prepare("SELECT id, username FROM users WHERE id = ?").get(userId);
     if (!targetUser) {
       res.status(404).json({ error: "User not found." });
@@ -54075,6 +54091,10 @@ function createBackendApp(options) {
     const idCheck = validateBadgeId(req.params.badgeId);
     if (!userId || !idCheck.valid) {
       res.status(400).json({ error: "Valid userId and badgeId are required." });
+      return;
+    }
+    if (idCheck.normalized === "owner") {
+      res.status(403).json({ error: "The VEXRA Owner badge cannot be revoked through the Admin Panel." });
       return;
     }
     const targetUser = db.prepare("SELECT username FROM users WHERE id = ?").get(userId);
