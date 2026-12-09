@@ -509,6 +509,12 @@ function sanitizeProfileCss(input: unknown): string | null {
   if (typeof input !== 'string' || input.length > 12000) return null;
   const markers = [
     '/* VEXRA_WINTER_WONDERLAND */',
+    '/* VEXRA_PROFILE_THEME_AURORA */',
+    '/* VEXRA_PROFILE_THEME_SUNSET */',
+    '/* VEXRA_PROFILE_THEME_MIDNIGHT */',
+    '/* VEXRA_PROFILE_THEME_CARBON */',
+    '/* VEXRA_PROFILE_THEME_HOLOGRAPHIC */',
+    '/* VEXRA_PROFILE_THEME_RUBY */',
     '/* VEXRA_INTRO_WARNING */',
     '/* VEXRA_CARD_LAYOUT_POSTER */',
     '/* VEXRA_CARD_LAYOUT_SPLIT */',
