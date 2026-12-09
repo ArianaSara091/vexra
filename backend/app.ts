@@ -2460,6 +2460,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       '/* VEXRA_PROFILE_THEME_SUNSET */',
       '/* VEXRA_PROFILE_THEME_HOLOGRAPHIC */',
       '/* VEXRA_PROFILE_THEME_RUBY */',
+      '/* VEXRA_LOOK_CRIMSON */',
     ];
     const requestsPremiumCard = premiumCardMarkers.some((marker) => customCss?.includes(marker));
     if (requestsPremiumCard) {
