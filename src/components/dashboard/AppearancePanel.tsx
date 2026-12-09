@@ -121,6 +121,65 @@ export function AppearancePanel({ profile, onChange, hasPremium }: Props) {
           })}
         </div>
       </section>
+      {/* Profile Backgrounds */}
+      <section className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold text-white">Profile Backgrounds</h2>
+          <p className="mt-1 text-xs text-[#9EA6B5]">Choose an aesthetic image background for your public profile. This works independently from your Profile Theme and Card layout.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {([
+            { id: 'none', title: 'No Background', desc: 'Keep it clean', url: '' },
+            { id: 'night-city', title: 'Night City', desc: 'Moody city lights', url: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'pink-dream', title: 'Pink Dream', desc: 'Soft pink aesthetic', url: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'blue-ocean', title: 'Blue Ocean', desc: 'Calm deep blue', url: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'dark-forest', title: 'Dark Forest', desc: 'Quiet nature mood', url: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'lavender', title: 'Lavender Sky', desc: 'Dreamy purple tones', url: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'mountains', title: 'Mountain Haze', desc: 'Soft scenic landscape', url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'minimal', title: 'Minimal Beige', desc: 'Warm neutral texture', url: 'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1400&q=85' },
+            { id: 'winter-night', title: 'Winter Night', desc: 'Snowy blue atmosphere', url: 'https://images.unsplash.com/photo-1418985991508-e47386d96a71?auto=format&fit=crop&w=1400&q=85' },
+          ] as const).map((background) => {
+            const active = background.id === 'none'
+              ? profile.backgroundType === 'none' || !profile.backgroundUrl
+              : profile.backgroundType === 'image' && profile.backgroundUrl === background.url;
+            return (
+              <button
+                key={background.id}
+                type="button"
+                onClick={() => onChange({
+                  backgroundType: background.id === 'none' ? 'none' : 'image',
+                  backgroundUrl: background.url,
+                  backgroundBlur: background.id === 'none' ? profile.backgroundBlur : 0,
+                })}
+                aria-pressed={active}
+                className={'group overflow-hidden rounded-xl border text-left transition ' + (active ? 'border-[#8bdcff] bg-[#8bdcff]/10 ring-1 ring-[#8bdcff]/40' : 'border-white/10 bg-[#080808] hover:border-white/30')}
+              >
+                <div className="relative h-24 overflow-hidden bg-gradient-to-br from-slate-800 to-slate-950 sm:h-28">
+                  {background.url ? (
+                    <img src={background.url} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                  ) : (
+                    <div className="h-full w-full bg-[radial-gradient(ellipse_at_top_left,#26384b,#08090d_70%)]" />
+                  )}
+                  {active && <span className="absolute right-2 top-2 rounded-full bg-[#8bdcff] px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-[#071522]">Selected</span>}
+                </div>
+                <div className="p-2.5">
+                  <div className="text-xs font-semibold text-white">{background.title}</div>
+                  <div className="mt-0.5 text-[10px] text-[#9EA6B5]">{background.desc}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
+          <div>
+            <div className="text-xs font-medium text-[#C4C9D4]">Background Blur</div>
+            <div className="text-[11px] text-[#9EA6B5]">Adjust how soft the image appears.</div>
+          </div>
+          <span className="font-mono-tabular text-xs text-white">{profile.backgroundBlur}px</span>
+        </div>
+        <input type="range" min={0} max={24} value={profile.backgroundBlur} onChange={(e) => onChange({ backgroundBlur: Number(e.target.value) })} className="w-full accent-[#8bdcff]" />
+      </section>
+
       {/* Intro Warning */}
       <div className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-3">
         <label className="flex cursor-pointer items-center justify-between gap-4">
