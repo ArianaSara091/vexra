@@ -124,8 +124,23 @@ export const api = {
     return request<{ success: boolean }>(`/api/admin/reward-claims/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
   },
 
+  getShopProducts() {
+    return request<{ products: Array<{ id: string; name: string; description: string; imageUrl: string; category: string; rewardType: string; stripeEnabled: number; stripePriceCents: number; tokenEnabled: number; tokenPrice: number }> }>('/api/shop/products');
+  },
+  checkoutShopProduct(productId: string) {
+    return request<{ url: string }>(`/api/shop/products/${encodeURIComponent(productId)}/checkout`, { method: 'POST' });
+  },
+  purchaseShopProduct(productId: string) {
+    return request<{ success: boolean; orderId: string; balance: number; status: string }>(`/api/shop/products/${encodeURIComponent(productId)}/purchase`, { method: 'POST' });
+  },
   getAdminShopProducts() {
     return request<{ products: Array<{ id: string; name: string; description: string; imageUrl: string; category: string; rewardType: string; rewardConfigJson: string; stripeEnabled: number; stripePriceCents: number; tokenEnabled: number; tokenPrice: number; active: number; createdAt: string; updatedAt: string }> }>('/api/admin/shop/products');
+  },
+  getAdminShopOrders() {
+    return request<{ orders: Array<{ id: string; userId: string; username: string; email: string; productName: string; rewardType: string; paymentMethod: string; amountPaid: number; currency: string; status: string; createdAt: string; updatedAt: string }> }>('/api/admin/shop/orders');
+  },
+  updateAdminShopOrderStatus(id: string, status: 'pending_delivery' | 'completed' | 'failed') {
+    return request<{ success: boolean }>(`/api/admin/shop/orders/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
   },
   createAdminShopProduct(payload: { name: string; description: string; imageUrl: string; category: string; rewardType: string; rewardConfig: Record<string, unknown>; stripeEnabled: boolean; stripePriceCents: number; tokenEnabled: boolean; tokenPrice: number; active: boolean }) {
     return request<{ success: boolean; id: string }>('/api/admin/shop/products', { method: 'POST', body: JSON.stringify(payload) });
