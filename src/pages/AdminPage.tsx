@@ -2153,7 +2153,8 @@ export function AdminPage({ onNavigate }: Props) {
             {/* TEMPORARY OWNER DIAGNOSTIC: PREMIUM INVESTIGATION */}
             {activeTab === 'badge-management' && isOwner && <OwnerBadgeManagementSection />}
             {activeTab === 'reward-management' && isOwner && <OwnerRewardsManagementSection />}
-            {activeTab === 'shop-management' && isOwner && <OwnerShopManagementSection />}\n            {activeTab === 'investigation' && isOwner && <PremiumInvestigationSection />}
+            {activeTab === 'shop-management' && isOwner && <OwnerShopManagementSection />}
+            {activeTab === 'investigation' && isOwner && <PremiumInvestigationSection />}
           </div>
         </main>
       </div>
