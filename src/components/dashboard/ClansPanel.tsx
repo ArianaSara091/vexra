@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ShieldCheck, Users, UserPlus, Crown, Trash2, RefreshCw, Coins, Eye, ArrowLeft, Search, Plus } from 'lucide-react';
+import { ShieldCheck, Users, UserPlus, Crown, Trash2, RefreshCw, Coins, Eye, ArrowLeft, Search, Plus, ClipboardList, Check, X } from 'lucide-react';
 import { api } from '../../lib/api';
 
 type ClanList = Awaited<ReturnType<typeof api.getClans>>;
@@ -23,6 +23,8 @@ export function ClansPanel() {
   const [tag, setTag] = useState('');
   const [description, setDescription] = useState('');
   const [memberUsername, setMemberUsername] = useState('');
+  const [applicationMessage, setApplicationMessage] = useState('');
+  const [applications, setApplications] = useState<Array<{ id: string; userId: string; username: string; message: string; status: 'pending'; createdAt: string; reviewedAt: string | null }>>([]);
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
   const [activeClanTab, setActiveClanTab] = useState('overview');
@@ -74,6 +76,8 @@ export function ClansPanel() {
     try {
       const loaded = await api.getClanDetails(clanId);
       setDetails(loaded);
+      setApplications([]);
+      setApplicationMessage('');
       setClanNameDraft(loaded.clan.name);
       setClanTagDraft(loaded.clan.tag);
       setClanDescriptionDraft(loaded.clan.description || '');
@@ -83,6 +87,11 @@ export function ClansPanel() {
     }
     catch (e) { setNotice(e instanceof Error ? e.message : 'Could not load clan.'); }
     finally { setBusy(''); }
+  };
+
+  const loadApplications = async (clanId: string) => {
+    const result = await api.getClanApplications(clanId);
+    setApplications(result.applications);
   };
 
   const filteredClans = useMemo(() => (data?.clans || []).filter(clan => {
@@ -147,6 +156,18 @@ export function ClansPanel() {
       </nav>
 
       {activeClanTab === 'overview' && <div className="space-y-5">
+        {details.myRank === 0 && <section className="rounded-3xl border p-6 sm:p-8" style={{ borderColor: clanColor + '55', backgroundColor: clanColor + '0D' }}>
+          <div className="flex items-center gap-3"><ClipboardList size={22} style={{ color: clanColor }}/><div><h2 className="text-xl font-bold text-white">Join this clan</h2><p className="mt-1 text-sm text-white/50">Send an application to the clan leadership.</p></div></div>
+          {details.ownApplication?.status === 'pending' ? <p className="mt-5 rounded-xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm text-amber-200">Your application is pending review.</p>
+          : details.ownApplication?.status === 'accepted' ? <p className="mt-5 rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-4 text-sm text-emerald-200">Your application was accepted.</p>
+          : <form onSubmit={e => { e.preventDefault(); void run('apply', async () => { const result = await api.applyToClan(details.clan.id, applicationMessage); setApplicationMessage(''); setNotice(result.message); setDetails(await api.getClanDetails(details.clan.id)); }); }} className="mt-5 space-y-3">
+            {details.ownApplication?.status === 'rejected' && <p className="text-sm text-white/50">Your previous application was declined. You can submit a new one.</p>}
+            <label className="block text-sm text-white/65">Application message <span className="text-white/35">(optional)</span><textarea maxLength={500} rows={4} value={applicationMessage} onChange={e => setApplicationMessage(e.target.value)} placeholder="Tell the clan why you'd like to join…" className="mt-2 w-full rounded-xl border border-white/10 bg-black/25 px-4 py-3 text-sm text-white outline-none focus:border-white/30"/></label>
+            <button type="submit" disabled={!!busy || !!data.membership} className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white disabled:opacity-50" style={{ backgroundColor: clanColor }}><ClipboardList size={16}/>{busy === 'apply' ? 'Sending…' : 'Submit application'}</button>
+            {data.membership && <p className="text-xs text-amber-300">You are already in another clan and cannot apply.</p>}
+          </form>}
+        </section>}
+
         <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8">
           <h2 className="text-xl font-bold text-white">Info</h2>
           <div className="mt-5 grid grid-cols-2 gap-3">
@@ -201,7 +222,22 @@ export function ClansPanel() {
         <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">What each role can do</h2><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b border-white/10 text-center">{[6,5,4,3].map(rank => <th key={rank} className="px-3 py-3" style={{ color: RANKS.find(r => r.rank === rank)?.color }}>{rank}</th>)}</tr></thead><tbody>{permissions.map(([label, allowed]) => <tr key={String(label)} className="border-b border-white/[.08]"><td className="px-3 py-3 text-white/55">{label}</td>{[6,5,4,3].map(rank => <td key={rank} className="px-3 py-3 text-center font-bold">{(allowed as number[]).includes(rank) ? <span className="text-emerald-400">✓</span> : <span className="text-white/20">–</span>}</td>)}</tr>)}</tbody></table></div></section>
       </div>}
 
-      {(activeClanTab === 'applications' || activeClanTab === 'targets') && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">{tabLabels[activeClanTab]}</h2><p className="mt-3 text-sm text-white/45">{activeClanTab === 'applications' ? 'Clan applications are not enabled yet.' : 'No clan targets have been created yet.'}</p></section>}
+      {activeClanTab === 'applications' && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold text-white">Clan Applications</h2><p className="mt-1 text-sm text-white/45">Review requests from players who want to join.</p></div>
+          {details.myRank >= 3 && <button type="button" onClick={() => void run('applications', async () => { await loadApplications(details.clan.id); })} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-4 py-2.5 text-sm font-semibold text-white/75"><RefreshCw size={15}/> Refresh</button>}
+        </div>
+        {details.myRank < 3 ? <p className="mt-4 text-sm text-white/45">You need Officer rank or higher to review applications.</p>
+        : applications.length === 0 ? <p className="mt-5 rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-white/40">No pending applications. Tap Refresh to check for new requests.</p>
+        : <div className="mt-5 space-y-3">{applications.map(application => <article key={application.id} className="rounded-2xl border border-white/[.08] bg-[#151517] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-white">{application.username}</strong><span className="text-xs text-white/40">{new Date(application.createdAt).toLocaleString()}</span></div>
+          <p className="mt-3 whitespace-pre-wrap text-sm text-white/60">{application.message || 'No message provided.'}</p>
+          {details.myRank >= 4 && <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" disabled={!!busy} onClick={() => void run('accept:' + application.id, async () => { await api.reviewClanApplication(details.clan.id, application.id, 'accepted'); await loadApplications(details.clan.id); })} className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50" style={{ backgroundColor: clanColor }}><Check size={15}/> Accept</button>
+            <button type="button" disabled={!!busy} onClick={() => void run('reject:' + application.id, async () => { await api.reviewClanApplication(details.clan.id, application.id, 'rejected'); await loadApplications(details.clan.id); })} className="inline-flex items-center gap-2 rounded-xl border border-rose-400/25 bg-rose-400/10 px-4 py-2.5 text-sm font-bold text-rose-300 disabled:opacity-50"><X size={15}/> Reject</button>
+          </div>}
+        </article>)}</div>}
+      </section>}
+      {activeClanTab === 'targets' && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">Targets</h2><p className="mt-3 text-sm text-white/45">No clan targets have been created yet.</p></section>}
     </div>;
   }
 
