@@ -81,42 +81,31 @@ interface Props {
 export function AppearancePanel({ profile, onChange, hasPremium }: Props) {
   return (
     <div className="space-y-6">
-      {/* Selectable profile themes */}
-      <div className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-4">
-        <div>
-          <h2 className="text-sm font-semibold text-white">Profile Theme</h2>
-          <p className="mt-1 text-xs text-[#9EA6B5]">Choose a complete visual style for your public profile. This is separate from particle effects and the site's global colors.</p>
-        </div>
+      {/* Profile Themes */}
+      <section className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-4">
+        <div><h2 className="text-sm font-semibold text-white">Profile Themes</h2><p className="mt-1 text-xs text-[#9EA6B5]">Color themes for your public profile card. Choose the card layout separately below.</p></div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <button type="button" onClick={() => onChange({ customCss: selectCardLayout(profile.customCss, 'poster') })} aria-pressed={!profile.customCss?.includes(WINTER_THEME_MARKER) && selectedCardLayout(profile.customCss) === 'poster'} className={'rounded-xl border p-4 text-left transition ' + (!profile.customCss?.includes(WINTER_THEME_MARKER) && selectedCardLayout(profile.customCss) === 'poster' ? 'border-[#8bdcff] bg-[#8bdcff]/10' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
-            <div className="mb-3 h-12 rounded-lg border border-white/10 bg-gradient-to-br from-[#171b22] to-[#08090d]" />
-            <div className="text-sm font-medium text-white">Original</div>
-            <div className="mt-1 text-xs text-[#9EA6B5]">Keep your current profile styling.</div>
-          </button>
-          <button type="button" onClick={() => onChange({ customCss: selectWinterTheme(profile.customCss, true) })} aria-pressed={Boolean(profile.customCss?.includes(WINTER_THEME_MARKER))} className={'rounded-xl border p-4 text-left transition ' + (profile.customCss?.includes(WINTER_THEME_MARKER) ? 'border-[#8bdcff] bg-[#8bdcff]/10' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
-            <div className="mb-3 h-12 rounded-lg border border-sky-200/30 bg-[radial-gradient(ellipse_at_20%_20%,#8bdcff55,transparent_45%),linear-gradient(135deg,#071522,#17415b)]" />
-            <div className="text-sm font-medium text-white">Winter Wonderland</div>
-            <div className="mt-1 text-xs text-[#9EA6B5]">Icy glass card, snowy night backdrop and frosted buttons.</div>
-          </button>
-          {layouts.filter((layout) => layout.id !== 'poster').map(({ id, title, description }) => {
-            const premiumOnly = PREMIUM_LAYOUTS.has(id);
-            const locked = premiumOnly && !hasPremium;
-            const active = !profile.customCss?.includes(WINTER_THEME_MARKER) && selectedCardLayout(profile.customCss) === id;
-            return (
-              <button key={id} type="button" disabled={locked} onClick={() => onChange({ customCss: selectCardLayout(profile.customCss, id) })} aria-pressed={active} className={'rounded-xl border p-4 text-left transition ' + (active ? 'border-[#8bdcff] bg-[#8bdcff]/10' : locked ? 'border-amber-300/20 bg-[#080808] opacity-70 cursor-not-allowed' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
-                <div className={'mb-3 h-12 rounded-lg border bg-gradient-to-br from-[#171b22] to-[#08090d] ' + (id === 'aurora' ? 'border-teal-300/50 from-teal-500/30 via-cyan-500/20 to-violet-600/30' : id === 'sunset' ? 'border-rose-300/50 from-rose-500/40 via-orange-400/25 to-amber-300/30' : id === 'holographic' ? 'border-fuchsia-300/50 from-fuchsia-500/30 via-cyan-400/25 to-amber-300/30' : id === 'ruby' ? 'border-red-400/50 from-red-700/40 via-rose-600/25 to-black' : id === 'neon' ? 'border-blue-400/50 shadow-[inset_0_0_18px_rgba(59,130,246,.35)]' : id === 'luxury' ? 'border-amber-300/40' : 'border-white/10')} />
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-white">{title}</span>
-                  {premiumOnly && <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">{locked ? <Lock size={10} /> : <Crown size={10} />} PREMIUM</span>}
-                </div>
-                <div className="mt-1 text-xs text-[#9EA6B5]">{description}</div>
-              </button>
-            );
+          {([
+            { id: 'original', title: 'Original', desc: 'Keep your current profile colors.', swatch: 'from-[#171b22] to-[#08090d]' },
+            { id: 'winter', title: 'Winter Wonderland', desc: 'Icy blue glass and frosted highlights.', swatch: 'from-[#071522] via-[#17415b] to-[#8bdcff]' },
+            { id: 'aurora', title: 'Aurora Gradient', desc: 'Teal and violet atmospheric colors.', swatch: 'from-teal-500/60 via-cyan-500/40 to-violet-600/70' },
+            { id: 'sunset', title: 'Sunset Gradient', desc: 'Warm coral, rose and amber colors.', swatch: 'from-rose-500/70 via-orange-400/60 to-amber-300/70', premium: true },
+            { id: 'midnight', title: 'Midnight', desc: 'Deep navy with cool blue highlights.', swatch: 'from-[#071426] to-[#183c68]' },
+            { id: 'carbon', title: 'Carbon', desc: 'Graphite surfaces and monochrome details.', swatch: 'from-[#111318] to-[#555b66]' },
+            { id: 'holographic', title: 'Holographic', desc: 'Iridescent violet, cyan and gold.', swatch: 'from-fuchsia-500/70 via-cyan-400/60 to-amber-300/70', premium: true },
+            { id: 'ruby', title: 'Ruby', desc: 'Deep crimson with polished red highlights.', swatch: 'from-red-800/80 via-rose-600/50 to-black', premium: true },
+          ] as const).map((theme) => {
+            const marker = theme.id === 'winter' ? WINTER_THEME_MARKER : theme.id === 'original' ? '' : `/* VEXRA_PROFILE_THEME_${theme.id.toUpperCase()} */`;
+            const active = marker ? profile.customCss?.includes(marker) : !profile.customCss?.includes(WINTER_THEME_MARKER) && !/VEXRA_PROFILE_THEME_(AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY)/.test(profile.customCss || '');
+            const locked = Boolean('premium' in theme && theme.premium && !hasPremium);
+            return <button key={theme.id} type="button" disabled={locked} onClick={() => { const clean = (profile.customCss || '').replace(/\/\* VEXRA_PROFILE_THEME_(?:AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY) \*\//g, '').split(WINTER_THEME_MARKER).join('').trim(); onChange({ customCss: [marker, clean].filter(Boolean).join('\n') }); }} aria-pressed={active} className={'rounded-xl border p-4 text-left transition ' + (active ? 'border-[#8bdcff] bg-[#8bdcff]/10' : locked ? 'border-amber-300/20 bg-[#080808] opacity-70 cursor-not-allowed' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
+              <div className={'mb-3 h-12 rounded-lg border border-white/10 bg-gradient-to-r ' + theme.swatch} />
+              <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium text-white">{theme.title}</span>{'premium' in theme && theme.premium && <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">{locked ? <Lock size={10} /> : <Crown size={10} />} PREMIUM</span>}</div>
+              <div className="mt-1 text-xs text-[#9EA6B5]">{theme.desc}</div>
+            </button>;
           })}
         </div>
-      </div>
-
-
+      </section>
       {/* Intro Warning */}
       <div className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-3">
         <label className="flex cursor-pointer items-center justify-between gap-4">
