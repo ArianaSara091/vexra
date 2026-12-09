@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Image as ImageIcon,
   LayoutDashboard,
+  LayoutGrid,
   LayoutTemplate,
   Link2,
   LogOut,
@@ -34,6 +35,7 @@ import { OverviewPanel } from '../components/dashboard/OverviewPanel';
 import { ProfileEditorPanel } from '../components/dashboard/ProfileEditorPanel';
 import { AppearancePanel } from '../components/dashboard/AppearancePanel';
 import { CardsPanel } from '../components/dashboard/CardsPanel';
+import { WidgetsPanel } from '../components/dashboard/WidgetsPanel';
 import { MusicPanel } from '../components/dashboard/MusicPanel';
 import { BackgroundsPanel } from '../components/dashboard/BackgroundsPanel';
 import { CursorsPanel } from '../components/dashboard/CursorsPanel';
@@ -69,6 +71,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     { id: 'effects', label: 'Effects', icon: MousePointer, preview: true },
     { id: 'music', label: 'Music', icon: Music, preview: true },
     { id: 'links', label: 'Links', icon: Link2, preview: true },
+    { id: 'widgets', label: 'Widgets', icon: LayoutGrid, preview: false },
     { id: 'badges', label: 'Badges', icon: Award, preview: false },
   ]}},
   { label: 'Community', items: [
@@ -546,6 +549,7 @@ export function DashboardPage({ onNavigate }: Props) {
                 />
               )}
               {activeTab === 'effects' && <div className="space-y-6"><CursorsPanel profile={profile} onChange={handleProfilePatch} onUploadComplete={handleUploadComplete} /><FontsPanel profile={profile} onChange={handleProfilePatch} /></div>}
+              {activeTab === 'widgets' && <WidgetsPanel profile={profile} onChange={handleProfilePatch} />}
               {activeTab === 'links' && (
                 <SocialLinksPanel
                   socialLinks={socialLinks}
