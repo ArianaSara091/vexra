@@ -225,7 +225,7 @@ export function ClansPanel() {
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold text-white">Clan Applications</h2><p className="mt-1 text-sm text-white/45">Review requests from players who want to join.</p></div>
           {details.myRank >= 3 && <button type="button" onClick={() => void run('applications', async () => { await loadApplications(details.clan.id); })} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-4 py-2.5 text-sm font-semibold text-white/75"><RefreshCw size={15}/> Refresh</button>}
         </div>
-        {details.myRank < 3 ? <p className="mt-4 text-sm text-white/45">You need Officer rank or higher to review applications.</p>
+        {details.myRank < 5 ? <p className="mt-4 text-sm text-white/45">Only the Owner or Co-Leader can review applications.</p>
         : applications.length === 0 ? <p className="mt-5 rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-white/40">No pending applications. Tap Refresh to check for new requests.</p>
         : <div className="mt-5 space-y-3">{applications.map(application => <article key={application.id} className="rounded-2xl border border-white/[.08] bg-[#151517] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-white">{application.username}</strong><span className="text-xs text-white/40">{new Date(application.createdAt).toLocaleString()}</span></div>
