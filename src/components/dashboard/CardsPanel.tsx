@@ -48,8 +48,8 @@ export function CardsPanel({ profile, onChange, hasPremium }: { profile: Profile
   return (
     <section className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold text-white">Profile Theme</h2>
-        <p className="mt-1 text-sm leading-6 text-[#9EA6B5]">Choose a theme for your public profile card. Changes appear in the live preview and are saved with your profile.</p>
+        <h2 className="text-lg font-semibold text-white">Profile Cards</h2>
+        <p className="mt-1 text-sm leading-6 text-[#9EA6B5]">Choose a layout for your public profile card. Changes appear in the live preview and are saved with your profile.</p>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {layouts.map(({ id, title, description }) => {
