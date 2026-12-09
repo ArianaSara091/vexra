@@ -48097,6 +48097,12 @@ var SCHEMA_SQL = `
     FOREIGN KEY(profile_user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+  CREATE TABLE IF NOT EXISTS profile_dislikes (
+    profile_user_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at TEXT NOT NULL,
+    PRIMARY KEY(profile_user_id, user_id),
+    FOREIGN KEY(profile_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
   CREATE TABLE IF NOT EXISTS user_blocks (
     blocker_user_id TEXT NOT NULL, blocked_user_id TEXT NOT NULL, created_at TEXT NOT NULL,
     PRIMARY KEY(blocker_user_id, blocked_user_id),
@@ -54138,11 +54144,13 @@ function createBackendApp(options) {
     const comments = targetBlocksViewer || viewerBlocksTarget ? [] : db.prepare(
       `SELECT c.id,c.body,c.created_at AS createdAt,u.username FROM profile_comments c JOIN users u ON u.id=c.author_user_id WHERE c.profile_user_id=? ORDER BY c.created_at DESC LIMIT 50`
     ).all(target.id);
-    const likeCount = db.prepare("SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?").get(target.id).count;
+    const likeCount2 = db.prepare("SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?").get(target.id).count;
     const liked = viewer ? Boolean(db.prepare("SELECT 1 FROM profile_likes WHERE profile_user_id=? AND user_id=?").get(target.id, viewer.id)) : false;
+    const dislikeCount = db.prepare("SELECT COUNT(*) AS count FROM profile_dislikes WHERE profile_user_id=?").get(target.id).count;
+    const disliked = viewer ? Boolean(db.prepare("SELECT 1 FROM profile_dislikes WHERE profile_user_id=? AND user_id=?").get(target.id, viewer.id)) : false;
     const blocked = viewer ? Boolean(db.prepare("SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?").get(viewer.id, target.id)) : false;
     const showcase = db.prepare("SELECT id,title,description,created_at AS createdAt,snapshot_json AS snapshot FROM profile_showcase WHERE user_id=? ORDER BY created_at DESC LIMIT 12").all(target.id);
-    res.json({ comments, likeCount, liked, blocked, blockedByProfile: targetBlocksViewer, canInteract: !targetBlocksViewer && !viewerBlocksTarget, showcase: showcase.map((s2) => ({ id: s2.id, title: s2.title, description: s2.description, createdAt: s2.createdAt, snapshot: JSON.parse(s2.snapshot) })) });
+    res.json({ comments, likeCount: likeCount2, liked, dislikeCount, disliked, blocked, blockedByProfile: targetBlocksViewer, canInteract: !targetBlocksViewer && !viewerBlocksTarget, showcase: showcase.map((s2) => ({ id: s2.id, title: s2.title, description: s2.description, createdAt: s2.createdAt, snapshot: JSON.parse(s2.snapshot) })) });
   });
   app.post("/api/profiles/:username/comments", requireAuth, (req, res) => {
     const check = validateUsername(req.params.username);
@@ -54204,10 +54212,41 @@ function createBackendApp(options) {
       return;
     }
     const exists = db.prepare("SELECT 1 FROM profile_likes WHERE profile_user_id=? AND user_id=?").get(target.id, req.authUser.id);
-    if (exists) db.prepare("DELETE FROM profile_likes WHERE profile_user_id=? AND user_id=?").run(target.id, req.authUser.id);
-    else db.prepare("INSERT OR IGNORE INTO profile_likes(profile_user_id,user_id,created_at) VALUES(?,?,?)").run(target.id, req.authUser.id, (/* @__PURE__ */ new Date()).toISOString());
+    if (exists) {
+      db.prepare("DELETE FROM profile_likes WHERE profile_user_id=? AND user_id=?").run(target.id, req.authUser.id);
+    } else {
+      db.prepare("DELETE FROM profile_dislikes WHERE profile_user_id=? AND user_id=?").run(target.id, req.authUser.id);
+      db.prepare("INSERT OR IGNORE INTO profile_likes(profile_user_id,user_id,created_at) VALUES(?,?,?)").run(target.id, req.authUser.id, (/* @__PURE__ */ new Date()).toISOString());
+    }
     const count = db.prepare("SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?").get(target.id).count;
-    res.json({ liked: !exists, likeCount: count });
+    const dislikeCount = db.prepare("SELECT COUNT(*) AS count FROM profile_dislikes WHERE profile_user_id=?").get(target.id).count;
+    res.json({ liked: !exists, likeCount, dislikeCount, disliked: false });
+  });
+  app.post("/api/profiles/:username/dislike", requireAuth, (req, res) => {
+    const check = validateUsername(req.params.username);
+    if (!check.valid) {
+      res.status(404).json({ error: "Profile not found." });
+      return;
+    }
+    const target = db.prepare("SELECT id FROM users WHERE username=? AND account_status='active'").get(check.normalized);
+    if (!target) {
+      res.status(404).json({ error: "Profile not found." });
+      return;
+    }
+    if (target.id === req.authUser.id || db.prepare("SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?").get(target.id, req.authUser.id) || db.prepare("SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?").get(req.authUser.id, target.id)) {
+      res.status(403).json({ error: "You cannot react to this profile." });
+      return;
+    }
+    const exists = db.prepare("SELECT 1 FROM profile_dislikes WHERE profile_user_id=? AND user_id=?").get(target.id, req.authUser.id);
+    if (exists) {
+      db.prepare("DELETE FROM profile_dislikes WHERE profile_user_id=? AND user_id=?").run(target.id, req.authUser.id);
+    } else {
+      db.prepare("DELETE FROM profile_likes WHERE profile_user_id=? AND user_id=?").run(target.id, req.authUser.id);
+      db.prepare("INSERT OR IGNORE INTO profile_dislikes(profile_user_id,user_id,created_at) VALUES(?,?,?)").run(target.id, req.authUser.id, (/* @__PURE__ */ new Date()).toISOString());
+    }
+    const likeCount2 = db.prepare("SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?").get(target.id).count;
+    const dislikeCount = db.prepare("SELECT COUNT(*) AS count FROM profile_dislikes WHERE profile_user_id=?").get(target.id).count;
+    res.json({ disliked: !exists, dislikeCount, likeCount: likeCount2, liked: false });
   });
   app.post("/api/users/:username/block", requireAuth, (req, res) => {
     const check = validateUsername(req.params.username);
