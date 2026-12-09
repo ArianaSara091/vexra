@@ -51672,7 +51672,7 @@ function createBackendApp(options) {
   });
   app.get("/api/clans", requireAuth, (req, res) => {
     const clans = db.prepare(
-      `SELECT c.id, c.name, c.tag, c.description, c.icon_url AS iconUrl, c.banner_url AS bannerUrl, c.color, c.owner_user_id AS ownerUserId, c.created_at AS createdAt, COUNT(m.user_id) AS memberCount
+      `SELECT c.id, c.name, c.tag, c.description, c.icon_url AS iconUrl, c.banner_url AS bannerUrl, c.color, c.guild_tag_icon AS guildTagIcon, c.owner_user_id AS ownerUserId, c.created_at AS createdAt, COUNT(m.user_id) AS memberCount
        FROM clans c LEFT JOIN clan_members m ON m.clan_id = c.id GROUP BY c.id ORDER BY c.created_at DESC`
     ).all();
     const membership = db.prepare("SELECT clan_id AS clanId, role FROM clan_members WHERE user_id = ?").get(req.authUser.id);
@@ -51687,8 +51687,8 @@ function createBackendApp(options) {
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     const tag = typeof req.body?.tag === "string" ? req.body.tag.trim().toUpperCase() : "";
     const description = typeof req.body?.description === "string" ? req.body.description.trim().slice(0, 500) : "";
-    if (name.length < 3 || name.length > 32 || !/^[A-Z0-9]{3,5}$/.test(tag)) {
-      res.status(400).json({ error: "Clan name must be 3\u201332 characters and tag must be 3\u20135 letters or numbers." });
+    if (name.length < 3 || name.length > 32 || !/^(?:[A-Z]{4}|[0-9]{4})$/.test(tag)) {
+      res.status(400).json({ error: "Clan name must be 3\u201332 characters and tag must be exactly 4 letters or exactly 4 numbers." });
       return;
     }
     const existing = db.prepare("SELECT clan_id FROM clan_members WHERE user_id = ?").get(req.authUser.id);
@@ -51743,6 +51743,50 @@ function createBackendApp(options) {
     ).all(req.params.id);
     const myMembership = db.prepare("SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?").get(req.params.id, req.authUser.id);
     res.json({ clan, members, myRank: Number(myMembership?.rank || 0), canManage: Boolean(myMembership?.rank === 6) });
+  });
+  app.patch("/api/clans/:id/settings", requireAuth, (req, res) => {
+    const actor = db.prepare("SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?").get(req.params.id, req.authUser.id);
+    if (!actor || actor.rank !== 6) {
+      res.status(403).json({ error: "Only the clan Owner can edit clan settings." });
+      return;
+    }
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    const tag = typeof req.body?.tag === "string" ? req.body.tag.trim().toUpperCase() : "";
+    const description = typeof req.body?.description === "string" ? req.body.description.trim().slice(0, 500) : "";
+    const iconUrl = typeof req.body?.iconUrl === "string" ? req.body.iconUrl.trim().slice(0, 500) : "";
+    const bannerUrl = typeof req.body?.bannerUrl === "string" ? req.body.bannerUrl.trim().slice(0, 500) : "";
+    const guildTagIcon = typeof req.body?.guildTagIcon === "string" ? req.body.guildTagIcon.trim() : "";
+    const validImageUrl = (value) => {
+      if (!value) return true;
+      try {
+        const parsed = new URL(value);
+        return (parsed.protocol === "https:" || parsed.protocol === "http:") && value.length <= 500;
+      } catch {
+        return false;
+      }
+    };
+    if (name.length < 3 || name.length > 32 || !/^(?:[A-Z]{4}|[0-9]{4})$/.test(tag)) {
+      res.status(400).json({ error: "Clan name must be 3\u201332 characters and Guild Tag must be exactly 4 letters or 4 numbers." });
+      return;
+    }
+    if (!validImageUrl(iconUrl) || !validImageUrl(bannerUrl)) {
+      res.status(400).json({ error: "Clan images must use valid HTTP or HTTPS URLs." });
+      return;
+    }
+    if (guildTagIcon.length > 12 || /[<>]/.test(guildTagIcon)) {
+      res.status(400).json({ error: "Choose a valid Guild Tag icon." });
+      return;
+    }
+    try {
+      db.prepare("UPDATE clans SET name = ?, tag = ?, description = ?, icon_url = ?, banner_url = ?, guild_tag_icon = ? WHERE id = ?").run(name, tag, description, iconUrl, bannerUrl, guildTagIcon, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      if (String(error).toLowerCase().includes("unique")) {
+        res.status(409).json({ error: "That Guild Tag is already in use." });
+        return;
+      }
+      res.status(500).json({ error: "Could not save clan settings." });
+    }
   });
   app.post("/api/clans/:id/members", requireAuth, (req, res) => {
     const actor = db.prepare("SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?").get(req.params.id, req.authUser.id);
