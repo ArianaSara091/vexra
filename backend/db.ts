@@ -874,6 +874,7 @@ export function initDatabase(): Promise<void> {
 
     ensureColumns('profiles', [['custom_css', "TEXT NOT NULL DEFAULT ''"]]);
     ensureColumns('clan_members', [['rank', 'INTEGER NOT NULL DEFAULT 2']]);
+    ensureColumns('clans', [['guild_tag_icon', "TEXT NOT NULL DEFAULT ''"]]);
     rawDb.exec("UPDATE clan_members SET rank = 6 WHERE role = 'owner' AND rank = 2;");
     if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
     rawDb.exec("UPDATE clan_members SET rank = 5 WHERE role = 'co_leader' AND rank = 2;");
