@@ -102,6 +102,18 @@ export const api = {
   createClan(payload: { name: string; tag: string; description: string }) {
     return request<{ success: boolean; clanId: string; message: string }>('/api/clans', { method: 'POST', body: JSON.stringify(payload) });
   },
+  getClanDetails(clanId: string) {
+    return request<{ clan: { id: string; name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; color: string; ownerUserId: string; createdAt: string; memberCount: number }; members: Array<{ userId: string; username: string; joinedAt: string; rank: number; rankName: string }>; myRank: number; canManage: boolean }>(`/api/clans/${encodeURIComponent(clanId)}`);
+  },
+  addClanMember(clanId: string, username: string) {
+    return request<{ success: boolean; username: string }>(`/api/clans/${encodeURIComponent(clanId)}/members`, { method: 'POST', body: JSON.stringify({ username }) });
+  },
+  setClanMemberRank(clanId: string, userId: string, rank: number) {
+    return request<{ success: boolean }>(`/api/clans/${encodeURIComponent(clanId)}/members/${encodeURIComponent(userId)}`, { method: 'PATCH', body: JSON.stringify({ rank }) });
+  },
+  removeClanMember(clanId: string, userId: string) {
+    return request<{ success: boolean }>(`/api/clans/${encodeURIComponent(clanId)}/members/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+  },
   getRewards() {
     return request<{ referral: { code: string; points: number; invitedCount: number; invited: Array<{ id: string; username: string; verified: boolean; pointsAwarded: number; createdAt: string }> }; rewards: Array<{ id: string; name: string; description: string; image_url: string; points_cost: number }>; claims: Array<{ id: string; order_id: string; reward_name: string; points_cost: number; status: 'Pending' | 'Pending Delivery' | 'Completed'; created_at: string; updated_at: string }> }>('/api/rewards');
   },
