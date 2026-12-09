@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, MessageCircle, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useAuth } from '../lib/authContext';
 import { api } from '../lib/api';
 import { AwardedBadge, CustomButton, ProfileData, SocialLink } from '../types';
@@ -146,17 +146,25 @@ export function PublicProfilePage({ username, onNavigate }: Props) {
         onButtonClick={handleButtonClick}
       />
       {!isOwnerPreview && <section className="relative z-20 mx-auto w-full max-w-[1040px] px-3 pb-12 sm:px-6 lg:px-10">
-        <div className="rounded-2xl border border-white/10 bg-[#0F1116] p-5 text-white">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-semibold">Community <span className="ml-1 text-xs font-normal text-slate-400">· {community?.comments?.length || 0} comments</span></h2>
-            <div className="flex gap-2">
-              <button type="button" disabled={communityLoading || !community || !user || !community.canInteract || user.username.toLowerCase()===username.toLowerCase()} onClick={async()=>{try{const r=await api.toggleProfileLike(username);setCommunity((c:any)=>({...c,liked:r.liked,likeCount:r.likeCount}));setCommunityError('');}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to like profile.');}}} className="rounded-lg border border-white/10 px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-40" aria-label={community?.liked?'Unlike this profile':'Like this profile'}>
-                {communityLoading?'Loading…':community?.liked?'♥ Liked':'♡ Like'} · {community?.likeCount ?? 0}
-              </button>
-              {user && user.username.toLowerCase()!==username.toLowerCase() && <button type="button" onClick={async()=>{try{if(community?.blocked)await api.unblockUser(username);else await api.blockUser(username);setCommunity((c:any)=>({...c,blocked:!c.blocked}));setCommunityError('');}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to block user.');}}} className="rounded-lg border border-white/10 px-3 py-2 text-xs">{community?.blocked?'Unblock':'Block'}</button>}
-            </div>
+        <div className="flex items-center justify-between gap-4 py-4 text-white">
+          <button type="button" onClick={()=>document.getElementById('profile-community-comments')?.scrollIntoView({behavior:'smooth',block:'center'})} className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#101116] text-white shadow-[0_8px_28px_rgba(0,0,0,.45)] hover:bg-white/10" aria-label="Open comments">
+            <MessageCircle className="h-7 w-7 fill-white"/>
+          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={communityLoading || !community || !user || !community.canInteract || user.username.toLowerCase()===username.toLowerCase()} onClick={async()=>{try{const r=await api.toggleProfileLike(username);setCommunity((c:any)=>({...c,liked:r.liked,likeCount:r.likeCount}));setCommunityError('');}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to like profile.');}}} className={`flex min-w-[112px] items-center justify-center gap-3 rounded-full border px-5 py-4 text-lg transition disabled:cursor-not-allowed disabled:opacity-40 ${community?.liked?'border-white/20 bg-white/15 text-white':'border-white/10 bg-[#111114] text-white/55 hover:bg-white/10'}`} aria-label={community?.liked?'Unlike this profile':'Like this profile'}>
+              <ThumbsUp className="h-6 w-6 fill-current"/><span className="text-base font-semibold tabular-nums">{communityLoading?'…':community?.likeCount ?? 0}</span>
+            </button>
+            <button type="button" disabled title="Dislikes are not supported by the current profile community API" className="flex min-w-[76px] items-center justify-center gap-3 rounded-full px-4 py-4 text-white/45 opacity-70" aria-label="Dislikes not available yet">
+              <ThumbsDown className="h-6 w-6 fill-current"/><span className="text-base font-semibold tabular-nums">0</span>
+            </button>
           </div>
-          {communityLoading ? <p className="mt-4 text-sm text-slate-400">Loading profile interactions…</p> : community?.blockedByProfile ? <p className="mt-4 text-sm text-slate-400">This profile has restricted interactions with your account.</p> : community?.blocked ? <p className="mt-4 text-sm text-slate-400">You blocked this user.</p> : <>
+        </div>
+        <div id="profile-community-comments" className="scroll-mt-24 rounded-2xl border border-white/10 bg-[#0F1116] p-5 text-white">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-semibold">Comments <span className="ml-1 text-xs font-normal text-slate-400">· {community?.comments?.length || 0}</span></h2>
+            {user && user.username.toLowerCase()!==username.toLowerCase() && <button type="button" onClick={async()=>{try{if(community?.blocked)await api.unblockUser(username);else await api.blockUser(username);setCommunity((c:any)=>({...c,blocked:!c.blocked}));setCommunityError('');}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to block user.');}}} className="rounded-lg border border-white/10 px-3 py-2 text-xs">{community?.blocked?'Unblock':'Block'}</button>}
+          </div>
+          {communityLoading ? <p className="mt-4 text-sm text-slate-400">Loading comments…</p> : community?.blockedByProfile ? <p className="mt-4 text-sm text-slate-400">This profile has restricted interactions with your account.</p> : community?.blocked ? <p className="mt-4 text-sm text-slate-400">You blocked this user.</p> : <>
             <div className="mt-4 space-y-3">{(community?.comments||[]).map((comment:any)=><div key={comment.id} className="rounded-lg border border-white/10 p-3"><div className="flex justify-between text-xs text-blue-300">@{comment.username}{user&&(user.username.toLowerCase()===username.toLowerCase()||user.username.toLowerCase()===comment.username.toLowerCase())&&<button type="button" onClick={async()=>{try{await api.deleteProfileComment(username,comment.id);setCommunity((c:any)=>({...c,comments:c.comments.filter((x:any)=>x.id!==comment.id)}));setCommunityError('');}catch(e){setCommunityError(e instanceof Error?e.message:'Unable to delete comment.');}}} className="text-rose-400">Delete</button>}</div><p className="mt-1 whitespace-pre-wrap text-sm text-slate-200">{comment.body}</p></div>)}{!community?.comments?.length&&<p className="text-sm text-slate-500">No comments yet.</p>}</div>
             {user && user.username.toLowerCase()!==username.toLowerCase() && community?.canInteract && <form className="mt-4 flex gap-2" onSubmit={async e=>{e.preventDefault();try{const r=await api.addProfileComment(username,commentText);setCommunity((c:any)=>({...c,comments:[r.comment,...(c?.comments||[])]}));setCommentText('');setCommunityError('');}catch(err){setCommunityError(err instanceof Error?err.message:'Unable to post comment.');}}}>
               <input value={commentText} onChange={e=>setCommentText(e.target.value)} maxLength={500} disabled={!user} placeholder="Write a comment…" aria-label="Write a comment" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black px-3 py-2 text-sm text-white"/>
