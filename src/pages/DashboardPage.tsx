@@ -76,7 +76,6 @@ const NAV_GROUPS: readonly NavGroup[] = [
     { id: 'music', label: 'Music', icon: Music, preview: true },
     { id: 'links', label: 'Links', icon: Link2, preview: true },
     { id: 'widgets', label: 'Widgets', icon: LayoutGrid, preview: false },
-    { id: 'badges', label: 'Badges', icon: Award, preview: false },
   ]}},
   { label: 'Community', items: [
     { id: 'christmas-tree', label: 'Christmas Tree', icon: TreePine, preview: false },
