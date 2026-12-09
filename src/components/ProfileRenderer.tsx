@@ -556,7 +556,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
             {/* Embedded Music Player */}
             {profile.musicVisible && safeMusicUrl && (
-              <div className={`vexra-music-player ${lookMusic ? 'vexra-music-premium' : ''}` rounded-xl border border-white/10 bg-black/35 px-3 py-2.5">
+              <div className={`vexra-music-player ${lookMusic ? 'vexra-music-premium' : ''} rounded-xl border border-white/10 bg-black/35 px-3 py-2.5`}>
                 <div className="flex items-center gap-3">
                   <div className="vexra-music-cover flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#141720]">
                     {safeCoverUrl ? (
