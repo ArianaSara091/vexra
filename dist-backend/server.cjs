@@ -11701,22 +11701,22 @@ var require_crypto2 = __commonJS({
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.NodeCrypto = void 0;
-    var crypto7 = require("crypto");
+    var crypto6 = require("crypto");
     var NodeCrypto = class {
       async sha256DigestBase64(str) {
-        return crypto7.createHash("sha256").update(str).digest("base64");
+        return crypto6.createHash("sha256").update(str).digest("base64");
       }
       randomBytesBase64(count) {
-        return crypto7.randomBytes(count).toString("base64");
+        return crypto6.randomBytes(count).toString("base64");
       }
       async verify(pubkey, data, signature) {
-        const verifier = crypto7.createVerify("RSA-SHA256");
+        const verifier = crypto6.createVerify("RSA-SHA256");
         verifier.update(data);
         verifier.end();
         return verifier.verify(pubkey, signature, "base64");
       }
       async sign(privateKey, data) {
-        const signer = crypto7.createSign("RSA-SHA256");
+        const signer = crypto6.createSign("RSA-SHA256");
         signer.update(data);
         signer.end();
         return signer.sign(privateKey, "base64");
@@ -11734,7 +11734,7 @@ var require_crypto2 = __commonJS({
        *   string in hexadecimal encoding.
        */
       async sha256DigestHex(str) {
-        return crypto7.createHash("sha256").update(str).digest("hex");
+        return crypto6.createHash("sha256").update(str).digest("hex");
       }
       /**
        * Computes the HMAC hash of a message using the provided crypto key and the
@@ -11746,7 +11746,7 @@ var require_crypto2 = __commonJS({
        */
       async signWithHmacSha256(key, msg) {
         const cryptoKey = typeof key === "string" ? key : toBuffer(key);
-        return toArrayBuffer(crypto7.createHmac("sha256", cryptoKey).update(msg).digest());
+        return toArrayBuffer(crypto6.createHmac("sha256", cryptoKey).update(msg).digest());
       }
     };
     exports2.NodeCrypto = NodeCrypto;
@@ -12659,10 +12659,10 @@ var require_oauth2client = __commonJS({
        * https://github.com/googleapis/google-auth-library-nodejs/blob/main/samples/oauth2-codeVerifier.js
        */
       async generateCodeVerifierAsync() {
-        const crypto7 = (0, crypto_1.createCrypto)();
-        const randomString = crypto7.randomBytesBase64(96);
+        const crypto6 = (0, crypto_1.createCrypto)();
+        const randomString = crypto6.randomBytesBase64(96);
         const codeVerifier = randomString.replace(/\+/g, "~").replace(/=/g, "_").replace(/\//g, "-");
-        const unencodedCodeChallenge = await crypto7.sha256DigestBase64(codeVerifier);
+        const unencodedCodeChallenge = await crypto6.sha256DigestBase64(codeVerifier);
         const codeChallenge = unencodedCodeChallenge.split("=")[0].replace(/\+/g, "-").replace(/\//g, "_");
         return { codeVerifier, codeChallenge };
       }
@@ -13103,7 +13103,7 @@ var require_oauth2client = __commonJS({
        * @return Returns a promise resolving to LoginTicket on verification.
        */
       async verifySignedJwtWithCertsAsync(jwt, certs, requiredAudience, issuers, maxExpiry) {
-        const crypto7 = (0, crypto_1.createCrypto)();
+        const crypto6 = (0, crypto_1.createCrypto)();
         if (!maxExpiry) {
           maxExpiry = _OAuth2Client.DEFAULT_MAX_TOKEN_LIFETIME_SECS_;
         }
@@ -13116,7 +13116,7 @@ var require_oauth2client = __commonJS({
         let envelope;
         let payload;
         try {
-          envelope = JSON.parse(crypto7.decodeBase64StringUtf8(segments[0]));
+          envelope = JSON.parse(crypto6.decodeBase64StringUtf8(segments[0]));
         } catch (err) {
           if (err instanceof Error) {
             err.message = `Can't parse token envelope: ${segments[0]}': ${err.message}`;
@@ -13127,7 +13127,7 @@ var require_oauth2client = __commonJS({
           throw new Error("Can't parse token envelope: " + segments[0]);
         }
         try {
-          payload = JSON.parse(crypto7.decodeBase64StringUtf8(segments[1]));
+          payload = JSON.parse(crypto6.decodeBase64StringUtf8(segments[1]));
         } catch (err) {
           if (err instanceof Error) {
             err.message = `Can't parse token payload '${segments[0]}`;
@@ -13144,7 +13144,7 @@ var require_oauth2client = __commonJS({
         if (envelope.alg === "ES256") {
           signature = formatEcdsa.joseToDer(signature, "ES256").toString("base64");
         }
-        const verified = await crypto7.verify(cert, signed, signature);
+        const verified = await crypto6.verify(cert, signed, signature);
         if (!verified) {
           throw new Error("Invalid token signature: " + jwt);
         }
@@ -13519,14 +13519,14 @@ var require_buffer_equal_constant_time = __commonJS({
 var require_jwa = __commonJS({
   "node_modules/jwa/index.js"(exports2, module2) {
     var Buffer4 = require_safe_buffer().Buffer;
-    var crypto7 = require("crypto");
+    var crypto6 = require("crypto");
     var formatEcdsa = require_ecdsa_sig_formatter();
     var util = require("util");
     var MSG_INVALID_ALGORITHM = '"%s" is not a valid algorithm.\n  Supported algorithms are:\n  "HS256", "HS384", "HS512", "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512" and "none".';
     var MSG_INVALID_SECRET = "secret must be a string or buffer";
     var MSG_INVALID_VERIFIER_KEY = "key must be a string or a buffer";
     var MSG_INVALID_SIGNER_KEY = "key must be a string, a buffer or an object";
-    var supportsKeyObjects = typeof crypto7.createPublicKey === "function";
+    var supportsKeyObjects = typeof crypto6.createPublicKey === "function";
     if (supportsKeyObjects) {
       MSG_INVALID_VERIFIER_KEY += " or a KeyObject";
       MSG_INVALID_SECRET += "or a KeyObject";
@@ -13616,17 +13616,17 @@ var require_jwa = __commonJS({
       return function sign(thing, secret) {
         checkIsSecretKey(secret);
         thing = normalizeInput(thing);
-        var hmac = crypto7.createHmac("sha" + bits, secret);
+        var hmac = crypto6.createHmac("sha" + bits, secret);
         var sig = (hmac.update(thing), hmac.digest("base64"));
         return fromBase64(sig);
       };
     }
     var bufferEqual;
-    var timingSafeEqual = "timingSafeEqual" in crypto7 ? function timingSafeEqual2(a, b) {
+    var timingSafeEqual = "timingSafeEqual" in crypto6 ? function timingSafeEqual2(a, b) {
       if (a.byteLength !== b.byteLength) {
         return false;
       }
-      return crypto7.timingSafeEqual(a, b);
+      return crypto6.timingSafeEqual(a, b);
     } : function timingSafeEqual2(a, b) {
       if (!bufferEqual) {
         bufferEqual = require_buffer_equal_constant_time();
@@ -13643,7 +13643,7 @@ var require_jwa = __commonJS({
       return function sign(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto7.createSign("RSA-SHA" + bits);
+        var signer = crypto6.createSign("RSA-SHA" + bits);
         var sig = (signer.update(thing), signer.sign(privateKey, "base64"));
         return fromBase64(sig);
       };
@@ -13653,7 +13653,7 @@ var require_jwa = __commonJS({
         checkIsPublicKey(publicKey);
         thing = normalizeInput(thing);
         signature = toBase64(signature);
-        var verifier = crypto7.createVerify("RSA-SHA" + bits);
+        var verifier = crypto6.createVerify("RSA-SHA" + bits);
         verifier.update(thing);
         return verifier.verify(publicKey, signature, "base64");
       };
@@ -13662,11 +13662,11 @@ var require_jwa = __commonJS({
       return function sign(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto7.createSign("RSA-SHA" + bits);
+        var signer = crypto6.createSign("RSA-SHA" + bits);
         var sig = (signer.update(thing), signer.sign({
           key: privateKey,
-          padding: crypto7.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto7.constants.RSA_PSS_SALTLEN_DIGEST
+          padding: crypto6.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto6.constants.RSA_PSS_SALTLEN_DIGEST
         }, "base64"));
         return fromBase64(sig);
       };
@@ -13676,12 +13676,12 @@ var require_jwa = __commonJS({
         checkIsPublicKey(publicKey);
         thing = normalizeInput(thing);
         signature = toBase64(signature);
-        var verifier = crypto7.createVerify("RSA-SHA" + bits);
+        var verifier = crypto6.createVerify("RSA-SHA" + bits);
         verifier.update(thing);
         return verifier.verify({
           key: publicKey,
-          padding: crypto7.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto7.constants.RSA_PSS_SALTLEN_DIGEST
+          padding: crypto6.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto6.constants.RSA_PSS_SALTLEN_DIGEST
         }, signature, "base64");
       };
     }
@@ -16257,14 +16257,14 @@ var require_awsrequestsigner = __commonJS({
       }
     };
     exports2.AwsRequestSigner = AwsRequestSigner;
-    async function sign(crypto7, key, msg) {
-      return await crypto7.signWithHmacSha256(key, msg);
+    async function sign(crypto6, key, msg) {
+      return await crypto6.signWithHmacSha256(key, msg);
     }
-    async function getSigningKey(crypto7, key, dateStamp, region, serviceName) {
-      const kDate = await sign(crypto7, `AWS4${key}`, dateStamp);
-      const kRegion = await sign(crypto7, kDate, region);
-      const kService = await sign(crypto7, kRegion, serviceName);
-      const kSigning = await sign(crypto7, kService, "aws4_request");
+    async function getSigningKey(crypto6, key, dateStamp, region, serviceName) {
+      const kDate = await sign(crypto6, `AWS4${key}`, dateStamp);
+      const kRegion = await sign(crypto6, kDate, region);
+      const kService = await sign(crypto6, kRegion, serviceName);
+      const kSigning = await sign(crypto6, kService, "aws4_request");
       return kSigning;
     }
     async function generateAuthenticationHeaderMap(options) {
@@ -17230,7 +17230,7 @@ var require_gdchclient = __commonJS({
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.GdchClient = exports2.GDCH_SERVICE_ACCOUNT_TYPE = void 0;
-    var crypto7 = require("crypto");
+    var crypto6 = require("crypto");
     var fs6 = require("fs");
     var https2 = require("https");
     var oauth2client_1 = require_oauth2client();
@@ -17421,7 +17421,7 @@ var require_gdchclient = __commonJS({
         const encodedHeader = this.base64UrlEncode(JSON.stringify(header));
         const encodedPayload = this.base64UrlEncode(JSON.stringify(payload));
         const signingInput = `${encodedHeader}.${encodedPayload}`;
-        const signature = crypto7.sign("sha256", Buffer.from(signingInput), {
+        const signature = crypto6.sign("sha256", Buffer.from(signingInput), {
           key: this.privateKey,
           dsaEncoding: "ieee-p1363"
         });
@@ -18284,24 +18284,24 @@ var require_googleauth = __commonJS({
           const signed = await client.sign(data);
           return signed.signedBlob;
         }
-        const crypto7 = (0, crypto_1.createCrypto)();
+        const crypto6 = (0, crypto_1.createCrypto)();
         if (client instanceof jwtclient_1.JWT && client.key) {
-          const sign = await crypto7.sign(client.key, data);
+          const sign = await crypto6.sign(client.key, data);
           return sign;
         }
         const creds = await this.getCredentials();
         if (!creds.client_email) {
           throw new Error("Cannot sign data without `client_email`.");
         }
-        return this.signBlob(crypto7, creds.client_email, data, endpoint);
+        return this.signBlob(crypto6, creds.client_email, data, endpoint);
       }
-      async signBlob(crypto7, emailOrUniqueId, data, endpoint) {
+      async signBlob(crypto6, emailOrUniqueId, data, endpoint) {
         const url = new URL(endpoint + `${emailOrUniqueId}:signBlob`);
         const res = await this.request({
           method: "POST",
           url: url.href,
           data: {
-            payload: crypto7.encodeBase64StringUtf8(data)
+            payload: crypto6.encodeBase64StringUtf8(data)
           },
           retry: true,
           retryConfig: {
@@ -22463,7 +22463,7 @@ var require_websocket_server = __commonJS({
 });
 
 // backend/app.ts
-var import_crypto5 = __toESM(require("crypto"), 1);
+var import_crypto4 = __toESM(require("crypto"), 1);
 var import_fs4 = __toESM(require("fs"), 1);
 var import_express = __toESM(require("express"), 1);
 var import_cors = __toESM(require("cors"), 1);
@@ -47370,11 +47370,9 @@ function getApiKeyFromEnv() {
 }
 
 // backend/config.ts
-var import_crypto = __toESM(require("crypto"), 1);
 var import_path = __toESM(require("path"), 1);
 var import_dotenv = __toESM(require("dotenv"), 1);
 import_dotenv.default.config();
-var fallbackJwtSecret = import_crypto.default.randomBytes(32).toString("hex");
 function cleanEnv(val) {
   const trimmed = (val || "").trim();
   if (trimmed.startsWith('"') && trimmed.endsWith('"') || trimmed.startsWith("'") && trimmed.endsWith("'")) {
@@ -47431,6 +47429,9 @@ function validateEnvironment() {
       missing.push(key);
     }
   }
+  if (cleanEnv(process.env.JWT_SECRET).length < 32 && !missing.includes("JWT_SECRET")) {
+    missing.push("JWT_SECRET (minimum 32 characters)");
+  }
   return {
     valid: missing.length === 0,
     missing
@@ -47460,7 +47461,7 @@ var config = {
   frontendUrl: cleanEnv(process.env.FRONTEND_URL).replace(/\/+$/, ""),
   dbPath: import_path.default.resolve(process.cwd(), cleanEnv(process.env.DB_PATH) || "./data/vexra.db"),
   uploadDir: import_path.default.resolve(process.cwd(), cleanEnv(process.env.UPLOAD_DIR) || "./uploads"),
-  jwtSecret: cleanEnv(process.env.JWT_SECRET).length >= 16 ? cleanEnv(process.env.JWT_SECRET) : fallbackJwtSecret,
+  jwtSecret: cleanEnv(process.env.JWT_SECRET),
   get smtp() {
     return getSmtpConfig();
   },
@@ -47499,7 +47500,7 @@ var config = {
 };
 
 // backend/db.ts
-var import_crypto2 = __toESM(require("crypto"), 1);
+var import_crypto = __toESM(require("crypto"), 1);
 var import_fs2 = __toESM(require("fs"), 1);
 var import_path2 = __toESM(require("path"), 1);
 var import_sql = __toESM(require("sql.js"), 1);
@@ -48449,7 +48450,7 @@ function initDatabase() {
             "INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) VALUES (?, ?, 'owner', 'system', ?)"
           );
           try {
-            awardOwner.bind([import_crypto2.default.randomUUID(), config.ownerUserId, now]);
+            awardOwner.bind([import_crypto.default.randomUUID(), config.ownerUserId, now]);
             awardOwner.step();
             if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
           } finally {
@@ -48706,7 +48707,7 @@ This link expires in 1 hour.
 }
 
 // backend/security.ts
-var import_crypto3 = __toESM(require("crypto"), 1);
+var import_crypto2 = __toESM(require("crypto"), 1);
 var RESERVED_USERNAMES = /* @__PURE__ */ new Set([
   "login",
   "register",
@@ -48786,9 +48787,9 @@ function sanitizeUrl(raw, allowEmpty = true) {
   }
 }
 async function hashPassword(password) {
-  const salt = import_crypto3.default.randomBytes(16).toString("hex");
+  const salt = import_crypto2.default.randomBytes(16).toString("hex");
   const derivedKey = await new Promise((resolve, reject) => {
-    import_crypto3.default.scrypt(password, salt, 64, { N: 16384, r: 8, p: 1 }, (err, key) => {
+    import_crypto2.default.scrypt(password, salt, 64, { N: 16384, r: 8, p: 1 }, (err, key) => {
       if (err) reject(err);
       else resolve(key);
     });
@@ -48802,13 +48803,13 @@ async function verifyPassword(password, storedHash) {
   if (!salt || !keyHex) return false;
   const keyBuf = Buffer.from(keyHex, "hex");
   const derivedKey = await new Promise((resolve, reject) => {
-    import_crypto3.default.scrypt(password, salt, 64, { N: 16384, r: 8, p: 1 }, (err, key) => {
+    import_crypto2.default.scrypt(password, salt, 64, { N: 16384, r: 8, p: 1 }, (err, key) => {
       if (err) reject(err);
       else resolve(key);
     });
   });
   if (keyBuf.length !== derivedKey.length) return false;
-  return import_crypto3.default.timingSafeEqual(keyBuf, derivedKey);
+  return import_crypto2.default.timingSafeEqual(keyBuf, derivedKey);
 }
 function base64UrlEncode(input) {
   return Buffer.from(input).toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
@@ -48829,7 +48830,7 @@ function signSessionJwt(userId, sessionId, username, ttlSeconds = 60 * 60 * 24 *
   };
   const body = base64UrlEncode(JSON.stringify(payload));
   const signature = base64UrlEncode(
-    import_crypto3.default.createHmac("sha256", config.jwtSecret).update(`${header}.${body}`).digest()
+    import_crypto2.default.createHmac("sha256", config.jwtSecret).update(`${header}.${body}`).digest()
   );
   return `${header}.${body}.${signature}`;
 }
@@ -48839,11 +48840,11 @@ function verifySessionJwt(token) {
     if (parts.length !== 3) return null;
     const [header, body, sig] = parts;
     const expectedSig = base64UrlEncode(
-      import_crypto3.default.createHmac("sha256", config.jwtSecret).update(`${header}.${body}`).digest()
+      import_crypto2.default.createHmac("sha256", config.jwtSecret).update(`${header}.${body}`).digest()
     );
     const sigBuf = Buffer.from(sig);
     const expectedBuf = Buffer.from(expectedSig);
-    if (sigBuf.length !== expectedBuf.length || !import_crypto3.default.timingSafeEqual(sigBuf, expectedBuf)) {
+    if (sigBuf.length !== expectedBuf.length || !import_crypto2.default.timingSafeEqual(sigBuf, expectedBuf)) {
       return null;
     }
     const payload = JSON.parse(base64UrlDecode(body));
@@ -48855,10 +48856,10 @@ function verifySessionJwt(token) {
   }
 }
 function hashOpaqueToken(token) {
-  return import_crypto3.default.createHash("sha256").update(token).digest("hex");
+  return import_crypto2.default.createHash("sha256").update(token).digest("hex");
 }
 function generateOpaqueToken() {
-  return import_crypto3.default.randomBytes(32).toString("hex");
+  return import_crypto2.default.randomBytes(32).toString("hex");
 }
 function validateBadgeId(rawId) {
   if (typeof rawId !== "string") {
@@ -48916,7 +48917,7 @@ function validateAndSanitizeSvg(rawSvg) {
 }
 
 // backend/storage.ts
-var import_crypto4 = __toESM(require("crypto"), 1);
+var import_crypto3 = __toESM(require("crypto"), 1);
 var import_fs3 = __toESM(require("fs"), 1);
 var import_path3 = __toESM(require("path"), 1);
 var import_multer = __toESM(require("multer"), 1);
@@ -48981,7 +48982,7 @@ function createUploadMiddleware(category) {
     filename: (_req, file, cb) => {
       const ext = import_path3.default.extname(file.originalname).toLowerCase();
       const safeExt = rules.exts.has(ext) ? ext : "";
-      cb(null, `${import_crypto4.default.randomUUID()}${safeExt}`);
+      cb(null, `${import_crypto3.default.randomUUID()}${safeExt}`);
     }
   });
   return (0, import_multer.default)({
@@ -49078,7 +49079,7 @@ function recordAuditLog(params) {
      (id, action, actor_user_id, actor_username, actor_role, target_user_id, target_username, reason, metadata_json, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
-    import_crypto5.default.randomUUID(),
+    import_crypto4.default.randomUUID(),
     params.action,
     params.actor.id,
     params.actor.username,
@@ -49199,7 +49200,7 @@ function clearDiscordStateCookie(res, req) {
   res.append("Set-Cookie", parts.join("; "));
 }
 function signDiscordState(payload) {
-  return import_crypto5.default.createHmac("sha256", config.jwtSecret).update(payload).digest("hex");
+  return import_crypto4.default.createHmac("sha256", config.jwtSecret).update(payload).digest("hex");
 }
 function clearSessionCookie(res, req) {
   const isHttps = req.secure || req.get("x-forwarded-proto") === "https";
@@ -49565,7 +49566,7 @@ function syncAutomaticBadgesForUser(userId, awardedBy = "system") {
     const res = db.prepare(
       `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at)
          VALUES (?, ?, ?, ?, ?)`
-    ).run(import_crypto5.default.randomUUID(), userId, badge.id, awardedBy, now);
+    ).run(import_crypto4.default.randomUUID(), userId, badge.id, awardedBy, now);
     if (res.changes > 0) {
       newlyAwarded.push(badge.id);
     }
@@ -49601,13 +49602,13 @@ function fulfillShopOrder(orderId, userId, now) {
     const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId);
     const balance = Number(wallet.balance) + tokens;
     db.prepare("UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?").run(balance, now, userId);
-    db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)").run(import_crypto5.default.randomUUID(), userId, tokens, balance, `shop-reward:${order.id}`, `Shop reward: ${tokens} VEXRA Tokens`, now);
+    db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)").run(import_crypto4.default.randomUUID(), userId, tokens, balance, `shop-reward:${order.id}`, `Shop reward: ${tokens} VEXRA Tokens`, now);
   } else if (order.reward_type === "image-host") {
     db.prepare("UPDATE users SET has_image_host = 1, updated_at = ? WHERE id = ?").run(now, userId);
   } else if (order.reward_type === "badge") {
     const badgeId = typeof reward.badgeId === "string" ? reward.badgeId : "";
     if (!badgeId || !db.prepare("SELECT id FROM badges WHERE id = ?").get(badgeId)) throw new Error("The configured badge no longer exists.");
-    db.prepare("INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) VALUES (?, ?, ?, ?, ?)").run(import_crypto5.default.randomUUID(), userId, badgeId, "shop_order", now);
+    db.prepare("INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) VALUES (?, ?, ?, ?, ?)").run(import_crypto4.default.randomUUID(), userId, badgeId, "shop_order", now);
   } else {
     status = "pending_delivery";
   }
@@ -49735,7 +49736,7 @@ function fulfillConfirmedStripeSession(params) {
       db.prepare("UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?").run(balance, now, user.id);
       db.prepare(
         "INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)"
-      ).run(import_crypto5.default.randomUUID(), user.id, pack.tokens, balance, session.id, `Purchased ${pack.tokens} VEXRA Tokens`, now);
+      ).run(import_crypto4.default.randomUUID(), user.id, pack.tokens, balance, session.id, `Purchased ${pack.tokens} VEXRA Tokens`, now);
     } else if (product === "shop-product") {
       const orderId = String(session.metadata?.shopOrderId || "");
       const order = db.prepare("SELECT * FROM shop_orders WHERE id = ? AND user_id = ?").get(orderId, user.id);
@@ -49957,7 +49958,7 @@ function createBackendApp(options) {
       return;
     }
     const expires = Date.now() + 10 * 60 * 1e3;
-    const payload = JSON.stringify({ userId: req.authUser.id, expires, nonce: import_crypto5.default.randomBytes(24).toString("hex") });
+    const payload = JSON.stringify({ userId: req.authUser.id, expires, nonce: import_crypto4.default.randomBytes(24).toString("hex") });
     const encoded = Buffer.from(payload).toString("base64url");
     setDiscordStateCookie(res, req, `${encoded}.${signDiscordState(encoded)}`);
     const authorize = new URL("https://discord.com/oauth2/authorize");
@@ -49980,7 +49981,7 @@ function createBackendApp(options) {
       return;
     }
     const encoded = saved.slice(0, separator), signature = saved.slice(separator + 1), expected = signDiscordState(encoded);
-    const validSignature = signature.length === expected.length && import_crypto5.default.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+    const validSignature = signature.length === expected.length && import_crypto4.default.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
     let stateData = null;
     try {
       stateData = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
@@ -50166,11 +50167,11 @@ function createBackendApp(options) {
         return;
       }
       const passwordHash = await hashPassword(password);
-      const userId = import_crypto5.default.randomUUID();
-      const sessionId = import_crypto5.default.randomUUID();
+      const userId = import_crypto4.default.randomUUID();
+      const sessionId = import_crypto4.default.randomUUID();
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const sessionExpires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString();
-      const verificationCode = String(import_crypto5.default.randomInt(0, 1e6)).padStart(6, "0");
+      const verificationCode = String(import_crypto4.default.randomInt(0, 1e6)).padStart(6, "0");
       const verifyTokenHash = hashOpaqueToken(verificationCode);
       const verifyExpires = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
       const token = signSessionJwt(userId, sessionId, userCheck.normalized);
@@ -50181,7 +50182,7 @@ function createBackendApp(options) {
       const initialIsAdmin = initialRole === "owner" || initialRole === "admin" ? 1 : 0;
       let ownReferralCode = "";
       for (let attempt = 0; attempt < 8; attempt += 1) {
-        const candidate = import_crypto5.default.randomBytes(5).toString("hex").toUpperCase();
+        const candidate = import_crypto4.default.randomBytes(5).toString("hex").toUpperCase();
         const exists = db.prepare("SELECT 1 FROM referral_accounts WHERE code = ?").get(candidate);
         if (!exists) {
           ownReferralCode = candidate;
@@ -50196,7 +50197,7 @@ function createBackendApp(options) {
         ).run(userId, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole, now, now);
         db.prepare("INSERT INTO referral_accounts (user_id, code, points, created_at) VALUES (?, ?, 0, ?)").run(userId, ownReferralCode, now);
         if (referringAccount && referringAccount.user_id !== userId) {
-          db.prepare("INSERT INTO referrals (id, referrer_user_id, referred_user_id, referral_code, created_at) VALUES (?, ?, ?, ?, ?)").run(import_crypto5.default.randomUUID(), referringAccount.user_id, userId, referringAccount.code, now);
+          db.prepare("INSERT INTO referrals (id, referrer_user_id, referred_user_id, referral_code, created_at) VALUES (?, ?, ?, ?, ?)").run(import_crypto4.default.randomUUID(), referringAccount.user_id, userId, referringAccount.code, now);
         }
         db.prepare(
           `INSERT INTO profiles (user_id, display_name, bio, updated_at)
@@ -50205,7 +50206,7 @@ function createBackendApp(options) {
         db.prepare(
           `INSERT INTO email_tokens (id, user_id, token_hash, type, expires_at, created_at)
            VALUES (?, ?, ?, 'verify', ?, ?)`
-        ).run(import_crypto5.default.randomUUID(), userId, verifyTokenHash, verifyExpires, now);
+        ).run(import_crypto4.default.randomUUID(), userId, verifyTokenHash, verifyExpires, now);
         db.prepare(
           `INSERT INTO sessions (id, user_id, token_hash, user_agent, expires_at, created_at)
            VALUES (?, ?, ?, ?, ?, ?)`
@@ -50215,7 +50216,7 @@ function createBackendApp(options) {
           db.prepare(
             `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at)
              VALUES (?, ?, 'snow', 'system', ?)`
-          ).run(import_crypto5.default.randomUUID(), userId, now);
+          ).run(import_crypto4.default.randomUUID(), userId, now);
         }
       });
       createAccountTx();
@@ -50270,7 +50271,7 @@ function createBackendApp(options) {
         });
         return;
       }
-      const sessionId = import_crypto5.default.randomUUID();
+      const sessionId = import_crypto4.default.randomUUID();
       const token = signSessionJwt(user.id, sessionId, user.username);
       const tokenHash = hashOpaqueToken(token);
       const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -50324,7 +50325,7 @@ function createBackendApp(options) {
       });
       return;
     }
-    const verificationCode = String(import_crypto5.default.randomInt(0, 1e6)).padStart(6, "0");
+    const verificationCode = String(import_crypto4.default.randomInt(0, 1e6)).padStart(6, "0");
     const tokenHash = hashOpaqueToken(verificationCode);
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
@@ -50332,7 +50333,7 @@ function createBackendApp(options) {
     db.prepare(
       `INSERT INTO email_tokens (id, user_id, token_hash, type, expires_at, created_at)
        VALUES (?, ?, ?, 'verify', ?, ?)`
-    ).run(import_crypto5.default.randomUUID(), user.id, tokenHash, expiresAt, now);
+    ).run(import_crypto4.default.randomUUID(), user.id, tokenHash, expiresAt, now);
     const mailResult = await sendVerificationCodeEmail(user.email, user.username, verificationCode);
     if (!mailResult.configured) {
       res.status(503).json({
@@ -50375,7 +50376,7 @@ function createBackendApp(options) {
       res.status(409).json({ error: "An account with this email already exists." });
       return;
     }
-    const verificationCode = String(import_crypto5.default.randomInt(0, 1e6)).padStart(6, "0");
+    const verificationCode = String(import_crypto4.default.randomInt(0, 1e6)).padStart(6, "0");
     const tokenHash = hashOpaqueToken(verificationCode);
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
@@ -50387,7 +50388,7 @@ function createBackendApp(options) {
     db.transaction(() => {
       db.prepare("UPDATE users SET email = ?, email_verified = 0, updated_at = ? WHERE id = ?").run(emailCheck.normalized, now, user.id);
       db.prepare("DELETE FROM email_tokens WHERE user_id = ? AND type = 'verify' AND used_at IS NULL").run(user.id);
-      db.prepare("INSERT INTO email_tokens (id, user_id, token_hash, type, expires_at, created_at) VALUES (?, ?, ?, 'verify', ?, ?)").run(import_crypto5.default.randomUUID(), user.id, tokenHash, expiresAt, now);
+      db.prepare("INSERT INTO email_tokens (id, user_id, token_hash, type, expires_at, created_at) VALUES (?, ?, ?, 'verify', ?, ?)").run(import_crypto4.default.randomUUID(), user.id, tokenHash, expiresAt, now);
     })();
     res.json({ success: true, email: emailCheck.normalized, message: "A new verification code was sent." });
   });
@@ -50447,7 +50448,7 @@ function createBackendApp(options) {
       db.prepare(
         `INSERT INTO email_tokens (id, user_id, token_hash, type, expires_at, created_at)
          VALUES (?, ?, ?, 'reset', ?, ?)`
-      ).run(import_crypto5.default.randomUUID(), user.id, tokenHash, expiresAt, now);
+      ).run(import_crypto4.default.randomUUID(), user.id, tokenHash, expiresAt, now);
       const baseUrl = getFrontendBaseUrl(req);
       const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
       const mailResult = await sendPasswordResetEmail(user.email, user.username, resetUrl);
@@ -50544,7 +50545,7 @@ function createBackendApp(options) {
       const now = (/* @__PURE__ */ new Date()).toISOString();
       let code = "";
       for (let attempt = 0; attempt < 8; attempt += 1) {
-        const candidate = import_crypto5.default.randomBytes(5).toString("hex").toUpperCase();
+        const candidate = import_crypto4.default.randomBytes(5).toString("hex").toUpperCase();
         if (!db.prepare("SELECT 1 FROM referral_accounts WHERE code = ?").get(candidate)) {
           code = candidate;
           break;
@@ -50593,7 +50594,7 @@ function createBackendApp(options) {
         if (!account || account.points < reward.points_cost) throw new Error("You do not have enough points.");
         let orderId = "";
         for (let attempt = 0; attempt < 12; attempt += 1) {
-          const candidate = import_crypto5.default.randomBytes(4).toString("hex").slice(0, 5).toUpperCase();
+          const candidate = import_crypto4.default.randomBytes(4).toString("hex").slice(0, 5).toUpperCase();
           if (!db.prepare("SELECT 1 FROM reward_claims WHERE order_id = ?").get(candidate)) {
             orderId = candidate;
             break;
@@ -50604,7 +50605,7 @@ function createBackendApp(options) {
         if (!update.changes) throw new Error("You do not have enough points.");
         db.prepare(
           "INSERT INTO reward_claims (id, order_id, user_id, reward_id, reward_name, points_cost, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?)"
-        ).run(import_crypto5.default.randomUUID(), orderId, req.authUser.id, reward.id, reward.name, reward.points_cost, now, now);
+        ).run(import_crypto4.default.randomUUID(), orderId, req.authUser.id, reward.id, reward.name, reward.points_cost, now, now);
         claim = { orderId, name: reward.name };
       })();
     } catch (error) {
@@ -50633,7 +50634,7 @@ function createBackendApp(options) {
       return;
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    const id = import_crypto5.default.randomUUID();
+    const id = import_crypto4.default.randomUUID();
     db.prepare("INSERT INTO rewards (id, name, description, image_url, points_cost, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)").run(id, name.trim(), description.trim(), imageUrl.trim(), pointsCost, now, now);
     res.status(201).json({ success: true, id });
   });
@@ -50730,7 +50731,7 @@ function createBackendApp(options) {
       return;
     }
     const p = parsed.value;
-    const id = import_crypto5.default.randomUUID();
+    const id = import_crypto4.default.randomUUID();
     const now = (/* @__PURE__ */ new Date()).toISOString();
     db.prepare(
       `INSERT INTO shop_products
@@ -50808,7 +50809,7 @@ function createBackendApp(options) {
       return;
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    const orderId = import_crypto5.default.randomUUID();
+    const orderId = import_crypto4.default.randomUUID();
     try {
       db.prepare(
         `INSERT INTO shop_orders
@@ -50849,7 +50850,7 @@ function createBackendApp(options) {
     }
     const userId = req.authUser.id;
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    const orderId = import_crypto5.default.randomUUID();
+    const orderId = import_crypto4.default.randomUUID();
     try {
       const result = db.transaction(() => {
         db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(userId, now);
@@ -50863,7 +50864,7 @@ function createBackendApp(options) {
         ).run(orderId, userId, product.id, product.name, product.reward_type, product.reward_config_json, cost, now, now);
         const balance = Number(wallet.balance) - cost;
         db.prepare("UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?").run(balance, now, userId);
-        db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)").run(import_crypto5.default.randomUUID(), userId, -cost, balance, `shop-purchase:${orderId}`, `Purchased ${product.name}`, now);
+        db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)").run(import_crypto4.default.randomUUID(), userId, -cost, balance, `shop-purchase:${orderId}`, `Purchased ${product.name}`, now);
         const fulfillmentStatus = fulfillShopOrder(orderId, userId, now);
         return { balance: Number(db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId).balance), fulfillmentStatus };
       })();
@@ -50920,7 +50921,7 @@ function createBackendApp(options) {
         db.prepare("UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?").run(nextBalance, now, userId);
         db.prepare(
           "INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'admin_adjustment', ?, ?, ?)"
-        ).run(import_crypto5.default.randomUUID(), userId, amount, nextBalance, `admin-token-adjustment:${import_crypto5.default.randomUUID()}`, reason, now);
+        ).run(import_crypto4.default.randomUUID(), userId, amount, nextBalance, `admin-token-adjustment:${import_crypto4.default.randomUUID()}`, reason, now);
         recordAuditLog({
           action: "tokens_adjusted",
           actor: { id: req.authUser.id, username: req.authUser.username, role: req.authUser.role },
@@ -51167,7 +51168,7 @@ function createBackendApp(options) {
       }
       const existing = typeof item.id === "string" ? existingMap.get(item.id) : void 0;
       sanitized.push({
-        id: existing ? existing.id : import_crypto5.default.randomUUID(),
+        id: existing ? existing.id : import_crypto4.default.randomUUID(),
         platform,
         url: cleanUrl,
         label: typeof item.label === "string" ? item.label.trim().slice(0, 48) : "",
@@ -51216,7 +51217,7 @@ function createBackendApp(options) {
       const style = item.style === "solid" || item.style === "outline" ? item.style : "glass";
       const existing = typeof item.id === "string" ? existingMap.get(item.id) : void 0;
       sanitized.push({
-        id: existing ? existing.id : import_crypto5.default.randomUUID(),
+        id: existing ? existing.id : import_crypto4.default.randomUUID(),
         title,
         subtitle: typeof item.subtitle === "string" ? item.subtitle.trim().slice(0, 80) : "",
         url: cleanUrl,
@@ -51260,7 +51261,7 @@ function createBackendApp(options) {
       }
       const userId = req.authUser.id;
       const url = `/uploads/${category}/${file.filename}`;
-      const fileId = import_crypto5.default.randomUUID();
+      const fileId = import_crypto4.default.randomUUID();
       const now = (/* @__PURE__ */ new Date()).toISOString();
       db.prepare(
         `INSERT INTO uploaded_files (id, user_id, category, filename, original_name, mime_type, size_bytes, url, created_at)
@@ -51517,7 +51518,7 @@ function createBackendApp(options) {
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const requestType = product === "premium" ? "premium_purchase" : "image_host_purchase";
     const existingPending = db.prepare("SELECT id FROM badge_requests WHERE user_id = ? AND badge_id = ? AND status = 'pending'").get(userId, badgeId);
-    const requestId = existingPending?.id || import_crypto5.default.randomUUID();
+    const requestId = existingPending?.id || import_crypto4.default.randomUUID();
     try {
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
@@ -51621,7 +51622,7 @@ function createBackendApp(options) {
         const firstTime = !db.prepare(
           "SELECT id FROM christmas_tree_ornaments WHERE user_id = ? LIMIT 1"
         ).get(userId);
-        const ornamentId = import_crypto5.default.randomUUID();
+        const ornamentId = import_crypto4.default.randomUUID();
         db.prepare(
           "INSERT INTO christmas_tree_ornaments (id, user_id, username, color, event_day, created_at) VALUES (?, ?, ?, ?, ?, ?)"
         ).run(ornamentId, userId, username, color, today, now);
@@ -51631,11 +51632,11 @@ function createBackendApp(options) {
         db.prepare("UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?").run(balance, now, userId);
         db.prepare(
           "INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, 300, ?, 'admin_adjustment', ?, ?, ?)"
-        ).run(import_crypto5.default.randomUUID(), userId, balance, `christmas-tree:${userId}:${today}`, "Christmas tree daily ornament reward", now);
+        ).run(import_crypto4.default.randomUUID(), userId, balance, `christmas-tree:${userId}:${today}`, "Christmas tree daily ornament reward", now);
         if (firstTime) {
           db.prepare(
             "INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) VALUES (?, ?, 'christmas-spirit', 'christmas-tree', ?)"
-          ).run(import_crypto5.default.randomUUID(), userId, now);
+          ).run(import_crypto4.default.randomUUID(), userId, now);
         }
         return { ornament: { id: ornamentId, username, color, createdAt: now }, balance, firstTime };
       })();
@@ -51718,7 +51719,7 @@ function createBackendApp(options) {
       return;
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    const clanId = import_crypto5.default.randomUUID();
+    const clanId = import_crypto4.default.randomUUID();
     try {
       db.transaction(() => {
         db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(req.authUser.id, now);
@@ -51727,7 +51728,7 @@ function createBackendApp(options) {
         db.prepare("INSERT INTO clans (id, name, tag, description, owner_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(clanId, name, tag, description, req.authUser.id, now);
         db.prepare("INSERT INTO clan_members (clan_id, user_id, role, rank, joined_at) VALUES (?, ?, 'owner', 6, ?)").run(clanId, req.authUser.id, now);
         const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(req.authUser.id);
-        db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, -2000, ?, 'clan_create', ?, ?, ?)").run(import_crypto5.default.randomUUID(), req.authUser.id, wallet.balance, clanId, `Created clan [${tag}]`, now);
+        db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, -2000, ?, 'clan_create', ?, ?, ?)").run(import_crypto4.default.randomUUID(), req.authUser.id, wallet.balance, clanId, `Created clan [${tag}]`, now);
       })();
       res.status(201).json({ success: true, clanId, message: "Clan created. 2,000 Tokens were deducted." });
     } catch (error) {
@@ -51835,7 +51836,7 @@ function createBackendApp(options) {
       res.json({ success: true, applicationId: existing.id, status: "pending", message: "Your application has been resubmitted." });
       return;
     }
-    const id = import_crypto5.default.randomUUID();
+    const id = import_crypto4.default.randomUUID();
     db.prepare("INSERT INTO clan_applications (id, clan_id, user_id, message, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)").run(id, req.params.id, req.authUser.id, message, now);
     res.status(201).json({ success: true, applicationId: id, status: "pending", message: "Your application has been sent." });
   });
@@ -52015,7 +52016,7 @@ function createBackendApp(options) {
         db.prepare(
           `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
            VALUES (?, ?, ?, 'helper_eligibility', ?, 'pending', ?, ?)`
-        ).run(import_crypto5.default.randomUUID(), userId, badge.id, notes, now, now);
+        ).run(import_crypto4.default.randomUUID(), userId, badge.id, notes, now, now);
       }
       res.json({
         status: "pending",
@@ -52035,7 +52036,7 @@ function createBackendApp(options) {
       db.prepare(
         `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
          VALUES (?, ?, ?, 'verified_approval', ?, 'pending', ?, ?)`
-      ).run(import_crypto5.default.randomUUID(), userId, badge.id, notes, now, now);
+      ).run(import_crypto4.default.randomUUID(), userId, badge.id, notes, now, now);
       res.status(201).json({
         status: "pending",
         message: "Verification request submitted. The Verified badge will be awarded automatically after verification approval."
@@ -52052,7 +52053,7 @@ function createBackendApp(options) {
       db.prepare(
         `INSERT INTO badge_requests (id, user_id, badge_id, request_type, amount_eur, notes, status, created_at, updated_at)
          VALUES (?, ?, ?, 'donor_threshold', ?, ?, 'pending', ?, ?)`
-      ).run(import_crypto5.default.randomUUID(), userId, badge.id, amountEur, notes, now, now);
+      ).run(import_crypto4.default.randomUUID(), userId, badge.id, amountEur, notes, now, now);
       res.status(201).json({
         status: "pending",
         message: `Donation of \u20AC${amountEur.toFixed(2)} recorded and awaiting confirmation. The Donor badge is awarded automatically once confirmed donations total at least \u20AC10.`
@@ -52079,7 +52080,7 @@ function createBackendApp(options) {
       db.prepare(
         `INSERT INTO badge_requests (id, user_id, badge_id, request_type, recipient_username, gift_product, notes, status, created_at, updated_at)
          VALUES (?, ?, ?, 'gift_confirmation', ?, ?, ?, 'pending', ?, ?)`
-      ).run(import_crypto5.default.randomUUID(), userId, badge.id, recipient.username, giftProduct, notes, now, now);
+      ).run(import_crypto4.default.randomUUID(), userId, badge.id, recipient.username, giftProduct, notes, now, now);
       res.status(201).json({
         status: "pending",
         message: `Gift order for @${recipient.username} recorded and awaiting confirmation. The Gifter badge will be awarded automatically after gift confirmation.`
@@ -52096,7 +52097,7 @@ function createBackendApp(options) {
     db.prepare(
       `INSERT INTO badge_requests (id, user_id, badge_id, request_type, notes, status, created_at, updated_at)
        VALUES (?, ?, ?, 'manual', ?, 'pending', ?, ?)`
-    ).run(import_crypto5.default.randomUUID(), userId, badge.id, notes, now, now);
+    ).run(import_crypto4.default.randomUUID(), userId, badge.id, notes, now, now);
     res.status(201).json({
       status: "pending",
       message: `Request submitted for ${badge.name}.`
@@ -52111,7 +52112,7 @@ function createBackendApp(options) {
     const provided = String(req.get("x-webhook-secret") || "");
     const expectedBuf = Buffer.from(secret);
     const providedBuf = Buffer.from(provided);
-    if (expectedBuf.length !== providedBuf.length || !import_crypto5.default.timingSafeEqual(expectedBuf, providedBuf)) {
+    if (expectedBuf.length !== providedBuf.length || !import_crypto4.default.timingSafeEqual(expectedBuf, providedBuf)) {
       res.status(401).json({ error: "Invalid webhook signature." });
       return;
     }
@@ -53123,7 +53124,7 @@ function createBackendApp(options) {
       const pool = [...candidates];
       const pickCount = Math.min(requestedCount, pool.length);
       for (let i2 = 0; i2 < pickCount; i2++) {
-        const idx = import_crypto5.default.randomInt(0, pool.length);
+        const idx = import_crypto4.default.randomInt(0, pool.length);
         selectedUsers.push(pool.splice(idx, 1)[0]);
       }
     } else {
@@ -53148,7 +53149,7 @@ function createBackendApp(options) {
     const createdWinners = [];
     db.transaction(() => {
       for (const winner of selectedUsers) {
-        const winnerId = import_crypto5.default.randomUUID();
+        const winnerId = import_crypto4.default.randomUUID();
         db.prepare("UPDATE users SET has_premium = 1, premium_expires_at = ?, updated_at = ? WHERE id = ?").run(
           duration.expiresAt,
           now,
@@ -53244,7 +53245,7 @@ function createBackendApp(options) {
       res.status(400).json({ error: "Link URL must use https://, http://, or start with /." });
       return;
     }
-    const id = import_crypto5.default.randomUUID();
+    const id = import_crypto4.default.randomUUID();
     const now = (/* @__PURE__ */ new Date()).toISOString();
     db.transaction(() => {
       db.prepare(
@@ -53972,7 +53973,7 @@ function createBackendApp(options) {
         db.prepare(
           `INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at)
            VALUES (?, ?, ?, ?, ?)`
-        ).run(import_crypto5.default.randomUUID(), row.user_id, row.badge_id, req.authUser.id, now);
+        ).run(import_crypto4.default.randomUUID(), row.user_id, row.badge_id, req.authUser.id, now);
       }
       awarded = syncAutomaticBadgesForUser(row.user_id, req.authUser.id);
       const targetUser = db.prepare("SELECT username FROM users WHERE id = ?").get(row.user_id);
@@ -54048,7 +54049,7 @@ function createBackendApp(options) {
       db.prepare(
         `INSERT INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at)
          VALUES (?, ?, ?, ?, ?)`
-      ).run(import_crypto5.default.randomUUID(), targetUser.id, badge.id, req.authUser.id, now);
+      ).run(import_crypto4.default.randomUUID(), targetUser.id, badge.id, req.authUser.id, now);
       recordAuditLog({
         action: "badge_awarded",
         actor: {
@@ -54142,7 +54143,7 @@ function createBackendApp(options) {
       res.status(403).json({ error: "Comments are unavailable for this profile." });
       return;
     }
-    const id = import_crypto5.default.randomUUID(), now = (/* @__PURE__ */ new Date()).toISOString();
+    const id = import_crypto4.default.randomUUID(), now = (/* @__PURE__ */ new Date()).toISOString();
     db.prepare("INSERT INTO profile_comments (id,profile_user_id,author_user_id,body,created_at) VALUES (?,?,?,?,?)").run(id, target.id, authorId, body, now);
     res.status(201).json({ comment: { id, body, createdAt: now, username: req.authUser.username } });
   });
@@ -54283,7 +54284,7 @@ function createBackendApp(options) {
       return;
     }
     const snapshot = { backgroundType: profile.background_type, backgroundBlur: profile.background_blur, backgroundOpacity: profile.background_opacity, cursorPreset: profile.cursor_preset, fontFamily: profile.font_family, accentColor: profile.accent_color, cardOpacity: profile.card_opacity, cardBlur: profile.card_blur, cardRadius: profile.card_radius, cardBorderGlow: Boolean(profile.card_border_glow), layoutAlign: profile.layout_align, profileEffect: profile.profile_effect, customCss };
-    const id = import_crypto5.default.randomUUID(), now = (/* @__PURE__ */ new Date()).toISOString();
+    const id = import_crypto4.default.randomUUID(), now = (/* @__PURE__ */ new Date()).toISOString();
     db.prepare("INSERT INTO profile_showcase(id,user_id,title,description,snapshot_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)").run(id, userId, title, description, JSON.stringify(snapshot), now, now);
     res.status(201).json({ success: true, id });
   });
@@ -54418,7 +54419,7 @@ function createBackendApp(options) {
       return;
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    const id = import_crypto5.default.randomUUID();
+    const id = import_crypto4.default.randomUUID();
     db.prepare(
       "INSERT INTO custom_domain_requests (id, user_id, status, created_at, updated_at) VALUES (?, ?, 'pending', ?, ?)"
     ).run(id, userId, now, now);
@@ -54482,7 +54483,7 @@ function createBackendApp(options) {
     try {
       db.prepare(`INSERT INTO custom_domain_assignments (id, user_id, custom_url, assigned_by, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT(user_id) DO UPDATE SET custom_url = excluded.custom_url, assigned_by = excluded.assigned_by, updated_at = excluded.updated_at`).run(import_crypto5.default.randomUUID(), target.id, normalizedUrl, req.authUser.id, now, now);
+        ON CONFLICT(user_id) DO UPDATE SET custom_url = excluded.custom_url, assigned_by = excluded.assigned_by, updated_at = excluded.updated_at`).run(import_crypto4.default.randomUUID(), target.id, normalizedUrl, req.authUser.id, now, now);
     } catch (error) {
       res.status(409).json({ error: "This URL is already assigned to another VEXRA profile." });
       return;
@@ -54639,6 +54640,9 @@ function createBackendApp(options) {
 
 // backend/server.ts
 async function startBackend() {
+  if ((process.env.JWT_SECRET || "").trim().length < 32) {
+    throw new Error("JWT_SECRET must be configured with at least 32 characters. Refusing to start with a random or weak session secret.");
+  }
   const envCheck = validateEnvironment();
   if (!envCheck.valid) {
     console.warn(`[vexra-backend] Missing environment variables: ${envCheck.missing.join(", ")}`);
