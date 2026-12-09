@@ -1,6 +1,6 @@
 import React from 'react';
 import { Crown, Lock } from 'lucide-react';
-import { ACCENT_SWATCHES, PROFILE_EFFECTS, ProfileConfig } from '../../types/vexra';
+import { ACCENT_SWATCHES, PROFILE_EFFECTS, PROFILE_FONTS, ProfileConfig } from '../../types/vexra';
 
 const WINTER_THEME_MARKER = '/* VEXRA_WINTER_WONDERLAND */';
 const INTRO_WARNING_MARKER = '/* VEXRA_INTRO_WARNING */';
@@ -260,6 +260,37 @@ export function AppearancePanel({ profile, onChange, hasPremium }: Props) {
               </button>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* Profile Typography */}
+      <div className="rounded-xl border border-white/[0.08] bg-[#0F1116] p-5 space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold text-white">Profile Fonts</h2>
+          <p className="mt-1 text-xs text-[#9EA6B5]">Every font is loaded and can be previewed before you select it. Your choice applies across the entire public profile.</p>
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {PROFILE_FONTS.map((font) => {
+            const active = (profile.fontFamily || 'Outfit') === font.name;
+            return (
+              <button
+                key={font.name}
+                type="button"
+                onClick={() => onChange({ fontFamily: font.name })}
+                aria-pressed={active}
+                className={'rounded-xl border p-3 text-left transition-colors ' + (active ? 'border-[#8bdcff] bg-[#8bdcff]/10 ring-1 ring-[#8bdcff]/30' : 'border-white/[0.08] bg-[#080808] hover:border-white/20')}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-white">{font.label}</span>
+                  {active && <span className="rounded-full bg-[#8bdcff] px-2 py-0.5 text-[9px] font-bold uppercase text-[#071522]">Selected</span>}
+                </div>
+                <div className="mt-2 truncate text-xl text-white" style={{ fontFamily: "'"+font.name+"', sans-serif" }}>
+                  Aa Bb Cc 123
+                </div>
+                <div className="mt-1 text-[10px] text-[#9EA6B5]">{font.style}</div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
