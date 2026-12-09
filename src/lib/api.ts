@@ -124,6 +124,19 @@ export const api = {
     return request<{ success: boolean }>(`/api/admin/reward-claims/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
   },
 
+  getAdminShopProducts() {
+    return request<{ products: Array<{ id: string; name: string; description: string; imageUrl: string; category: string; rewardType: string; rewardConfigJson: string; stripeEnabled: number; stripePriceCents: number; tokenEnabled: number; tokenPrice: number; active: number; createdAt: string; updatedAt: string }> }>('/api/admin/shop/products');
+  },
+  createAdminShopProduct(payload: { name: string; description: string; imageUrl: string; category: string; rewardType: string; rewardConfig: Record<string, unknown>; stripeEnabled: boolean; stripePriceCents: number; tokenEnabled: boolean; tokenPrice: number; active: boolean }) {
+    return request<{ success: boolean; id: string }>('/api/admin/shop/products', { method: 'POST', body: JSON.stringify(payload) });
+  },
+  updateAdminShopProduct(id: string, payload: { name: string; description: string; imageUrl: string; category: string; rewardType: string; rewardConfig: Record<string, unknown>; stripeEnabled: boolean; stripePriceCents: number; tokenEnabled: boolean; tokenPrice: number; active: boolean }) {
+    return request<{ success: boolean }>(`/api/admin/shop/products/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) });
+  },
+  deleteAdminShopProduct(id: string) {
+    return request<{ success: boolean }>(`/api/admin/shop/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
   sendAdminAiChat(messages: Array<{ role: 'user' | 'model'; text: string }>) {
     return request<{ text: string }>('/api/admin/ai-chat', {
       method: 'POST',
