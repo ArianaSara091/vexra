@@ -20,14 +20,16 @@ const ORNAMENT_COLORS = [
   { color: '#F9A8D4', label: 'Pink' },
 ];
 
-const TREE_SLOTS = Array.from({ length: 42 }, (_, index) => {
-  const row = Math.floor(index / 7);
-  const column = index % 7;
-  const columnsInRow = Math.max(2, Math.min(7, row + 2));
+// 42 distinct positions keep the latest community ornaments visible without
+// stacking several baubles on the same spot.
+const TREE_SLOTS = Array.from({ length: 63 }, (_, index) => {
+  const row = Math.floor(index / 9);
+  const column = index % 9;
+  const columnsInRow = row + 3;
   const centeredColumn = column - (columnsInRow - 1) / 2;
   return {
-    left: 50 + centeredColumn * (row < 2 ? 8 : row < 4 ? 6.8 : 5.8),
-    top: 17 + row * 10.2,
+    left: 50 + centeredColumn * (row < 2 ? 7.2 : row < 4 ? 6.2 : 5.5),
+    top: 17 + row * 8.5,
     visible: column < columnsInRow,
   };
 }).filter((slot) => slot.visible);
