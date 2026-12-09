@@ -427,8 +427,12 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
 }
 
 function hasConfiguredOwnerBadge(userId: string | undefined): boolean {
-  if (!userId) return false;
-  return Boolean(db.prepare("SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = 'owner' LIMIT 1").get(userId));
+  // A stale or manually inserted Owner badge must never grant administrative access.
+  // Both the configured server identity and its reserved badge are required.
+  if (!userId || !config.ownerUserId || userId !== config.ownerUserId) return false;
+  return Boolean(
+    db.prepare("SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = 'owner' LIMIT 1").get(userId)
+  );
 }
 
 function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): void {
