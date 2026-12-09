@@ -49281,15 +49281,12 @@ function requireAuth(req, res, next) {
   next();
 }
 function hasConfiguredOwnerBadge(userId) {
-  if (!userId || !config.ownerUserId || userId !== config.ownerUserId) return false;
-  return Boolean(
-    db.prepare("SELECT id FROM user_badges WHERE user_id = ? AND badge_id = 'owner'").get(userId)
-  );
+  return Boolean(userId && config.ownerUserId && userId === config.ownerUserId);
 }
 function requireAdmin(req, res, next) {
   requireAuth(req, res, () => {
     if (!hasConfiguredOwnerBadge(req.authUser?.id)) {
-      res.status(403).json({ error: "The exclusive VEXRA Owner badge is required." });
+      res.status(403).json({ error: "Configured Owner ID required." });
       return;
     }
     next();
