@@ -47464,7 +47464,7 @@ var config = {
   get smtp() {
     return getSmtpConfig();
   },
-  ownerUserId: cleanEnv(process.env.OWNER_USER_ID) || "20e89cb3",
+  ownerUserId: cleanEnv(process.env.OWNER_USER_ID),
   adminEmails: (process.env.ADMIN_EMAILS || "").split(",").map((e2) => e2.trim().toLowerCase()).filter(Boolean),
   discordUrl: sanitizeDiscordUrl(process.env.DISCORD_URL),
   discordClientId: cleanEnv(process.env.DISCORD_CLIENT_ID),
@@ -49068,7 +49068,8 @@ function serializeAuthUser(row) {
     isAdmin: role === "owner" || role === "admin",
     role,
     accountStatus: row.account_status === "suspended" ? "suspended" : "active",
-    createdAt: row.created_at
+    createdAt: row.created_at,
+    hasOwnerBadge: Boolean(db.prepare("SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = 'owner' LIMIT 1").get(row.id))
   };
 }
 function recordAuditLog(params) {
@@ -49287,8 +49288,8 @@ function requireAuth(req, res, next) {
   next();
 }
 function hasConfiguredOwnerBadge(userId) {
-  const configuredOwnerId = config.ownerUserId || "20e89cb3";
-  return Boolean(userId && (userId === "20e89cb3" || userId === configuredOwnerId));
+  if (!userId) return false;
+  return Boolean(db.prepare("SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = 'owner' LIMIT 1").get(userId));
 }
 function requireAdmin(req, res, next) {
   requireAuth(req, res, () => {
@@ -51755,8 +51756,8 @@ function createBackendApp(options) {
     }
     const members = db.prepare(
       `SELECT u.id AS userId, u.username, u.created_at AS joinedAt, cm.rank,
-              CASE cm.rank WHEN 6 THEN 'Owner' WHEN 5 THEN 'Co-Leader'
-                WHEN 3 THEN 'First 10' WHEN 2 THEN 'Member' ELSE 'Recruit' END AS rankName
+              CASE cm.rank WHEN 6 THEN 'Owner' WHEN 5 THEN 'Co-Owner'
+                WHEN 3 THEN 'Admin' WHEN 2 THEN 'Member' ELSE 'Recruit' END AS rankName
        FROM clan_members cm JOIN users u ON u.id = cm.user_id
        WHERE cm.clan_id = ?
        ORDER BY cm.rank DESC, cm.joined_at ASC`
@@ -52222,45 +52223,12 @@ function createBackendApp(options) {
     res.json({
       isAdmin: req.authUser.isAdmin,
       role: req.authUser.role,
-      canClaimFirstAdmin
+      hasOwnerBadge: hasConfiguredOwnerBadge(req.authUser.id),
+      canClaimFirstAdmin: false
     });
   });
-  app.post("/api/admin/claim", authLimiter, requireAuth, (req, res) => {
-    if (config.adminEmails.length > 0) {
-      res.status(403).json({ error: "Administrator accounts are managed by server configuration." });
-      return;
-    }
-    let claimed = false;
-    db.transaction(() => {
-      const adminCountRow = db.prepare("SELECT COUNT(*) AS count FROM users WHERE is_admin = 1 OR role IN ('owner', 'admin')").get();
-      if (adminCountRow.count > 0) {
-        return;
-      }
-      db.prepare("UPDATE users SET is_admin = 1, role = 'owner', updated_at = ? WHERE id = ?").run(
-        (/* @__PURE__ */ new Date()).toISOString(),
-        req.authUser.id
-      );
-      recordAuditLog({
-        action: "owner_claimed",
-        actor: {
-          id: req.authUser.id,
-          username: req.authUser.username,
-          role: "owner"
-        },
-        targetUserId: req.authUser.id,
-        targetUsername: req.authUser.username,
-        reason: "Initial owner account claim"
-      });
-      claimed = true;
-    })();
-    if (!claimed && !req.authUser.isAdmin) {
-      res.status(403).json({ error: "An administrator account already exists." });
-      return;
-    }
-    const row = db.prepare("SELECT id, username, email, email_verified, is_admin, role, staff_role, account_status, created_at FROM users WHERE id = ?").get(req.authUser.id);
-    res.json({
-      user: serializeAuthUser(row)
-    });
+  app.post("/api/admin/claim", authLimiter, requireAuth, (_req, res) => {
+    res.status(403).json({ error: "Owner access requires the exclusive VEXRA Owner badge. Self-claim is disabled." });
   });
   function sanitizeContentLinkUrl(raw) {
     if (raw === void 0 || raw === null || raw === "") return "";
