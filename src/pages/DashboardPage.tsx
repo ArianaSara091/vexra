@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Image as ImageIcon,
   LayoutDashboard,
+  LayoutGrid,
   LayoutTemplate,
   Link2,
   LogOut,
@@ -34,6 +35,7 @@ import { OverviewPanel } from '../components/dashboard/OverviewPanel';
 import { ProfileEditorPanel } from '../components/dashboard/ProfileEditorPanel';
 import { AppearancePanel } from '../components/dashboard/AppearancePanel';
 import { CardsPanel } from '../components/dashboard/CardsPanel';
+import { WidgetsPanel } from '../components/dashboard/WidgetsPanel';
 import { MusicPanel } from '../components/dashboard/MusicPanel';
 import { BackgroundsPanel } from '../components/dashboard/BackgroundsPanel';
 import { CursorsPanel } from '../components/dashboard/CursorsPanel';
@@ -53,33 +55,37 @@ interface Props {
 }
 
 type NavItem = { id: string; label: string; icon: typeof LayoutDashboard; preview: boolean };
-type NavGroup = { label: string; items: readonly NavItem[]; dropdown?: { label: string; items: readonly NavItem[] } };
+type NavGroup = { label: string; items: readonly NavItem[]; dropdown?: { id: 'shop' | 'clans' | 'personalize' | 'community' | 'profile'; label: string; items: readonly NavItem[] } };
 
 const NAV_GROUPS: readonly NavGroup[] = [
   { label: 'Workspace', items: [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
   ]},
-  { label: 'Shop', items: [], dropdown: { label: 'Shop', items: [
+  { label: 'Shop', items: [], dropdown: { id: 'shop', label: 'Shop', items: [
     { id: 'shop', label: 'Shop & Tokens', icon: Coins, preview: false },
   ]}},
-  { label: 'Clans', items: [], dropdown: { label: 'Clans', items: [
+  { label: 'Clans', items: [], dropdown: { id: 'clans', label: 'Clans', items: [
     { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
   ]}},
-  { label: 'Customize', items: [], dropdown: { label: 'Personalizează', items: [
+  { label: 'Customize', items: [], dropdown: { id: 'personalize', label: 'Personalizează', items: [
     { id: 'editor', label: 'Profile', icon: UserCog, preview: true },
     { id: 'look', label: 'Look', icon: Palette, preview: true },
     { id: 'backgrounds', label: 'Background', icon: ImageIcon, preview: true },
     { id: 'effects', label: 'Effects', icon: MousePointer, preview: true },
     { id: 'music', label: 'Music', icon: Music, preview: true },
     { id: 'links', label: 'Links', icon: Link2, preview: true },
+    { id: 'widgets', label: 'Widgets', icon: LayoutGrid, preview: false },
     { id: 'badges', label: 'Badges', icon: Award, preview: false },
   ]}},
-  { label: 'Community', items: [], dropdown: { label: 'Community', items: [
+  { label: 'Community', items: [], dropdown: { id: 'community', label: 'Community', items: [
     { id: 'christmas-tree', label: 'Christmas Tree', icon: TreePine, preview: false },
   ]}},
-  { label: 'Account', items: [], dropdown: { label: 'Profile', items: [
-    { id: 'settings', label: 'Settings', icon: Settings, preview: false },
-    { id: 'custom-domains', label: 'Custom Domains', icon: Globe, preview: false },
+  { label: 'Account', items: [], dropdown: { id: 'profile', label: 'Profile', items: [
+    { id: 'analytics', label: 'Statistici', icon: BarChart3, preview: false },
+    { id: 'settings', label: 'Setări', icon: Settings, preview: false },
+    { id: 'badges', label: 'Insigne', icon: Award, preview: false },
+    { id: 'custom-domains', label: 'Domains', icon: Globe, preview: false },
+    { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
   ]}},
 ] as const;
 
@@ -373,7 +379,8 @@ export function DashboardPage({ onNavigate }: Props) {
                             className={`group flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${active ? 'bg-emerald-400/[0.10] text-emerald-200' : 'text-[#929BAD] hover:bg-white/[0.045] hover:text-white'}`}>
                             <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
                             <span>{tab.label}</span>
-                            {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-300" />}
+                            {tab.id === 'clans' && <span className="ml-auto rounded-full border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-300">NEW</span>}
+                            {active && tab.id !== 'clans' && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-300" />}
                           </button>
                         );
                       })}
@@ -385,22 +392,15 @@ export function DashboardPage({ onNavigate }: Props) {
           })}
           {(user.role === 'owner' || user.role === 'admin' || user.isAdmin) && (
             <section className="min-w-0 border-t border-white/[0.06] pt-3 lg:mt-1 lg:w-full">
-              <button
-                type="button"
-                onClick={() => setOpenNavGroups((open) => ({ ...open, Administration: !(open.Administration ?? false) }))}
+              <button type="button" onClick={() => setOpenNavGroups((open) => ({ ...open, Administration: !(open.Administration ?? false) }))}
                 aria-expanded={openNavGroups.Administration ?? false}
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397] transition hover:bg-white/[0.04]"
-              >
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397] transition hover:bg-white/[0.04]">
                 <span>Administration</span>
                 <ChevronDown className={`h-4 w-4 transition-transform ${openNavGroups.Administration ? 'rotate-180' : ''}`} />
               </button>
               {(openNavGroups.Administration ?? false) && (
-                <button
-                  type="button"
-                  data-nav-admin="true"
-                  onClick={() => { setMobileNavOpen(false); onNavigate('/admin'); }}
-                  className="flex w-full shrink-0 items-center gap-2.5 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2.5 text-xs font-medium text-emerald-200 whitespace-nowrap transition-colors hover:bg-emerald-600/[0.14] hover:text-white cursor-pointer lg:gap-3"
-                >
+                <button type="button" data-nav-admin="true" onClick={() => { setMobileNavOpen(false); onNavigate('/admin'); }}
+                  className="flex w-full shrink-0 items-center gap-2.5 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2.5 text-xs font-medium text-emerald-200 whitespace-nowrap transition-colors hover:bg-emerald-600/[0.14] hover:text-white cursor-pointer lg:gap-3">
                   <Shield className="h-4 w-4 shrink-0 text-[#F0ABFC]" />
                   <span>Admin Panel</span>
                 </button>
@@ -554,6 +554,7 @@ export function DashboardPage({ onNavigate }: Props) {
                 />
               )}
               {activeTab === 'effects' && <div className="space-y-6"><CursorsPanel profile={profile} onChange={handleProfilePatch} onUploadComplete={handleUploadComplete} /><FontsPanel profile={profile} onChange={handleProfilePatch} /></div>}
+              {activeTab === 'widgets' && <WidgetsPanel profile={profile} onChange={handleProfilePatch} />}
               {activeTab === 'links' && (
                 <SocialLinksPanel
                   socialLinks={socialLinks}
