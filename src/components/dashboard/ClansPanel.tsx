@@ -26,6 +26,12 @@ export function ClansPanel() {
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
   const [activeClanTab, setActiveClanTab] = useState('overview');
+  const [clanNameDraft, setClanNameDraft] = useState('');
+  const [clanTagDraft, setClanTagDraft] = useState('');
+  const [clanDescriptionDraft, setClanDescriptionDraft] = useState('');
+  const [clanIconDraft, setClanIconDraft] = useState('');
+  const [clanBannerDraft, setClanBannerDraft] = useState('');
+  const [guildTagIconDraft, setGuildTagIconDraft] = useState('');
   const [loading, setLoading] = useState(true);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -65,7 +71,16 @@ export function ClansPanel() {
 
   const openClan = async (clanId: string) => {
     setBusy('view:' + clanId); setNotice('');
-    try { setDetails(await api.getClanDetails(clanId)); }
+    try {
+      const loaded = await api.getClanDetails(clanId);
+      setDetails(loaded);
+      setClanNameDraft(loaded.clan.name);
+      setClanTagDraft(loaded.clan.tag);
+      setClanDescriptionDraft(loaded.clan.description || '');
+      setClanIconDraft(loaded.clan.iconUrl || '');
+      setClanBannerDraft(loaded.clan.bannerUrl || '');
+      setGuildTagIconDraft(loaded.clan.guildTagIcon || '');
+    }
     catch (e) { setNotice(e instanceof Error ? e.message : 'Could not load clan.'); }
     finally { setBusy(''); }
   };
@@ -81,8 +96,8 @@ export function ClansPanel() {
   if (details) {
     const clanColor = /^#[0-9a-fA-F]{6}$/.test(details.clan.color || '') ? details.clan.color : '#8b5cf6';
     const rankCounts = RANKS.map(rank => ({ ...rank, count: details.members.filter(member => member.rank === rank.rank).length }));
-    const tabs = ['overview', 'members', 'rules', 'roles', 'applications', 'targets'];
-    const tabLabels: Record<string, string> = { overview: 'Overview', members: 'Members', rules: 'Rules', roles: 'Roles', applications: 'Applications', targets: 'Targets' };
+    const tabs = ['overview', 'members', 'rules', 'roles', 'applications', 'targets', ...(details.myRank === 6 ? ['settings'] : [])];
+    const tabLabels: Record<string, string> = { overview: 'Overview', members: 'Members', rules: 'Rules', roles: 'Roles', applications: 'Applications', targets: 'Targets', settings: 'Clan Settings' };
     const permissions = [
       ['View applications', [6, 5, 4, 3]],
       ['Accept / reject applications', [6, 5, 4]],
@@ -114,7 +129,7 @@ export function ClansPanel() {
             </div>
             {details.myRank > 0 && <span className="rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-300"><Crown size={13} className="mr-1 inline"/> You: {RANKS.find(r => r.rank === details.myRank)?.name || 'Member'}</span>}
           </div>
-          <p className="text-sm font-bold tracking-[.22em]" style={{ color: clanColor }}>{details.clan.tag}</p>
+          <p className="inline-flex items-center gap-2 text-sm font-bold tracking-[.22em]" style={{ color: clanColor }}>{details.clan.guildTagIcon && <span>{details.clan.guildTagIcon}</span>}{details.clan.tag}</p>
           <h1 className="mt-1 break-words text-4xl font-black tracking-tight text-white sm:text-5xl">{details.clan.name}</h1>
           <p className="mt-2 max-w-2xl text-sm text-white/65">{details.clan.description || 'No clan description yet.'}</p>
           <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-white/75">
@@ -164,6 +179,21 @@ export function ClansPanel() {
         </tbody></table></div>
       </section>}
 
+      {activeClanTab === 'settings' && details.myRank === 6 && <form onSubmit={e => { e.preventDefault(); void run('clan-settings', async () => { await api.updateClanSettings(details.clan.id, { name: clanNameDraft, tag: clanTagDraft, description: clanDescriptionDraft, iconUrl: clanIconDraft, bannerUrl: clanBannerDraft, guildTagIcon: guildTagIconDraft }); setNotice('Clan settings saved.'); setDetails(await api.getClanDetails(details.clan.id)); }); }} className="space-y-5 rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8">
+        <div><h2 className="text-xl font-bold text-white">Clan Settings</h2><p className="mt-1 text-sm text-white/45">Only the Clan Owner can customize this clan.</p></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-xs text-white/60">Clan name<input required minLength={3} maxLength={32} value={clanNameDraft} onChange={e => setClanNameDraft(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white outline-none focus:border-sky-400"/></label>
+          <label className="block text-xs text-white/60">Guild Tag — exactly 4 letters or 4 digits<input required minLength={4} maxLength={4} pattern="([A-Za-z]{4}|[0-9]{4})" value={clanTagDraft} onChange={e => setClanTagDraft(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))} className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 font-mono text-sm uppercase text-white outline-none focus:border-sky-400"/></label>
+        </div>
+        <label className="block text-xs text-white/60">Description<textarea maxLength={500} value={clanDescriptionDraft} onChange={e => setClanDescriptionDraft(e.target.value)} className="mt-1 min-h-24 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white outline-none focus:border-sky-400"/></label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-xs text-white/60">Clan Icon image URL<input type="url" maxLength={500} value={clanIconDraft} onChange={e => setClanIconDraft(e.target.value)} placeholder="https://..." className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white outline-none focus:border-sky-400"/></label>
+          <label className="block text-xs text-white/60">Clan Banner image URL<input type="url" maxLength={500} value={clanBannerDraft} onChange={e => setClanBannerDraft(e.target.value)} placeholder="https://..." className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white outline-none focus:border-sky-400"/></label>
+        </div>
+        <label className="block max-w-sm text-xs text-white/60">Guild Tag Icon<select value={guildTagIconDraft} onChange={e => setGuildTagIconDraft(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-[#09090b] px-3 py-3 text-lg text-white"><option value="">No icon</option>{['⚔️','🛡️','👑','💎','🔥','⭐','🌙','☀️','🐉','🦅','🌊','❄️','☠️','🎯','🚀','❤️'].map(icon => <option key={icon} value={icon}>{icon}</option>)}</select></label>
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/[.08] bg-black/20 p-4"><div><p className="text-xs text-white/45">Guild Tag Preview</p><div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-sky-400/30 bg-sky-400/10 px-3 py-2 font-mono font-bold text-sky-200">{guildTagIconDraft} {clanTagDraft || 'TAG4'}</div></div><button type="submit" disabled={!!busy} className="rounded-xl bg-sky-500 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-50">{busy === 'clan-settings' ? 'Saving…' : 'Save Clan Settings'}</button></div>
+      </form>}
+
       {activeClanTab === 'rules' && <section className="rounded-3xl border border-white/10 bg-[#0e0e10] p-6 sm:p-8"><h2 className="text-xl font-bold text-white">Clan rules</h2><p className="mt-3 text-sm text-white/45">This clan has no rules yet.</p></section>}
 
       {activeClanTab === 'roles' && <div className="space-y-5">
@@ -195,7 +225,7 @@ export function ClansPanel() {
     {showCreate && <form onSubmit={createClan} className="space-y-4 rounded-2xl border border-white/10 bg-[#111318] p-5">
       <div><h3 className="flex items-center gap-2 font-semibold text-white"><ShieldCheck size={18}/> Create a clan</h3><p className="mt-1 text-sm text-white/45">One-time creation cost: {data.createCost.toLocaleString()} Tokens.</p></div>
       <label className="block text-xs text-white/60">Clan name<input required minLength={3} maxLength={32} value={name} onChange={e => setName(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm text-white outline-none focus:border-sky-400" placeholder="Your clan name"/></label>
-      <label className="block text-xs text-white/60">Clan Tag (3–5 letters/numbers)<input required minLength={3} maxLength={5} value={tag} onChange={e => setTag(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} className="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 font-mono text-sm uppercase text-white outline-none focus:border-sky-400" placeholder="VXR"/></label>
+      <label className="block text-xs text-white/60">Guild Tag (4 letters OR 4 digits)<input required minLength={4} maxLength={4} pattern="([A-Za-z]{4}|[0-9]{4})" value={tag} onChange={e => setTag(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))} className="mt-1 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 font-mono text-sm uppercase text-white outline-none focus:border-sky-400" placeholder="VEXR"/></label>
       <label className="block text-xs text-white/60">Description<textarea maxLength={500} value={description} onChange={e => setDescription(e.target.value)} className="mt-1 min-h-24 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm text-white outline-none focus:border-sky-400" placeholder="What is your clan about?"/></label>
       <button disabled={!!busy || !!data.membership || data.balance < data.createCost} className="w-full rounded-xl bg-sky-500 px-4 py-3 text-sm font-bold text-slate-950 disabled:opacity-40">{busy === 'create' ? 'Creating…' : data.membership ? 'Already in a clan' : 'Create clan · ' + data.createCost.toLocaleString() + ' Tokens'}</button>
       {data.balance < data.createCost && <p className="text-xs text-amber-300">You need {(data.createCost - data.balance).toLocaleString()} more Tokens. Visit Shop to top up.</p>}
@@ -207,7 +237,7 @@ export function ClansPanel() {
       <div className="space-y-3">
         {filteredClans.length ? filteredClans.map(clan => <article key={clan.id} className="grid grid-cols-[36px_auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-2xl border border-white/[.08] bg-[#151517] p-3 sm:grid-cols-[48px_auto_minmax(0,1fr)_auto_auto] sm:gap-4 sm:p-4">
           {clan.iconUrl ? <img src={clan.iconUrl} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover sm:h-12 sm:w-12"/> : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/20 bg-sky-400/[.08] text-sky-200 sm:h-12 sm:w-12"><ShieldCheck size={21}/></div>}
-          <span className="whitespace-nowrap rounded-xl border border-sky-400/30 bg-sky-400/[.08] px-2.5 py-2 text-xs font-bold tracking-wide text-sky-200 sm:px-3 sm:text-sm">{clan.tag}</span>
+          <span className="inline-flex whitespace-nowrap items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-400/[.08] px-2.5 py-2 text-xs font-bold tracking-wide text-sky-200 sm:px-3 sm:text-sm">{clan.guildTagIcon && <span>{clan.guildTagIcon}</span>}{clan.tag}</span>
           <div className="min-w-0"><h4 className="truncate text-sm font-semibold text-white sm:text-base">{clan.name}</h4>{clan.description && <p className="mt-0.5 truncate text-xs text-white/40">{clan.description}</p>}</div>
           <span className="whitespace-nowrap text-xs font-semibold text-white/45 sm:text-sm">{clan.memberCount}/50</span>
           <button type="button" disabled={!!busy} onClick={() => void openClan(clan.id)} className="inline-flex w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-sky-500 px-2.5 py-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50 sm:gap-2 sm:px-4 sm:text-sm"><Eye size={15}/>{busy === 'view:' + clan.id ? 'Loading…' : 'View clan'}</button>
