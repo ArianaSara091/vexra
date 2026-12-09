@@ -1,8 +1,59 @@
 import React from 'react';
+import { Crown, Lock } from 'lucide-react';
 import { ACCENT_SWATCHES, PROFILE_EFFECTS, ProfileConfig } from '../../types/vexra';
 
 const WINTER_THEME_MARKER = '/* VEXRA_WINTER_WONDERLAND */';
 const INTRO_WARNING_MARKER = '/* VEXRA_INTRO_WARNING */';
+const CARD_LAYOUT_MARKERS = {
+  poster: '/* VEXRA_CARD_LAYOUT_POSTER */',
+  split: '/* VEXRA_CARD_LAYOUT_SPLIT */',
+  centered: '/* VEXRA_CARD_LAYOUT_CENTERED */',
+  address: '/* VEXRA_CARD_LAYOUT_ADDRESS */',
+  minimal: '/* VEXRA_CARD_LAYOUT_MINIMAL */',
+  neon: '/* VEXRA_CARD_LAYOUT_NEON */',
+  glass: '/* VEXRA_CARD_LAYOUT_GLASS */',
+  wide: '/* VEXRA_CARD_LAYOUT_WIDE */',
+  focus: '/* VEXRA_CARD_LAYOUT_FOCUS */',
+  luxury: '/* VEXRA_CARD_LAYOUT_LUXURY */',
+  aurora: '/* VEXRA_CARD_LAYOUT_AURORA */',
+  sunset: '/* VEXRA_CARD_LAYOUT_SUNSET */',
+  midnight: '/* VEXRA_CARD_LAYOUT_MIDNIGHT */',
+  carbon: '/* VEXRA_CARD_LAYOUT_CARBON */',
+  holographic: '/* VEXRA_CARD_LAYOUT_HOLOGRAPHIC */',
+  ruby: '/* VEXRA_CARD_LAYOUT_RUBY */',
+} as const;
+type CardLayout = keyof typeof CARD_LAYOUT_MARKERS;
+const PREMIUM_LAYOUTS = new Set<CardLayout>(['neon', 'glass', 'luxury', 'sunset', 'holographic', 'ruby']);
+const CARD_LAYOUT_PATTERN = /\\/\\* VEXRA_CARD_LAYOUT_(?:POSTER|SPLIT|CENTERED|ADDRESS|MINIMAL|NEON|GLASS|WIDE|FOCUS|LUXURY|AURORA|SUNSET|MIDNIGHT|CARBON|HOLOGRAPHIC|RUBY) \\*\\//g;
+const layouts: { id: CardLayout; title: string; description: string }[] = [
+  { id: 'poster', title: 'Poster', description: 'Classic card with avatar and profile details side by side.' },
+  { id: 'split', title: 'Split', description: 'A larger image beside your profile information.' },
+  { id: 'centered', title: 'Centered', description: 'Avatar, name and details arranged in the center.' },
+  { id: 'address', title: 'Address', description: 'A minimal card that emphasizes your profile address.' },
+  { id: 'minimal', title: 'Minimal', description: 'A clean, compact layout with only the essential profile details.' },
+  { id: 'neon', title: 'Neon', description: 'Glowing neon accents and a vivid illuminated border.' },
+  { id: 'glass', title: 'Glass', description: 'A translucent glass surface with a soft blurred finish.' },
+  { id: 'wide', title: 'Wide', description: 'A wider horizontal card with a strong banner-like presence.' },
+  { id: 'focus', title: 'Focus', description: 'A large avatar takes center stage above your profile details.' },
+  { id: 'luxury', title: 'Luxury', description: 'An elegant dark layout with refined gold accents.' },
+  { id: 'aurora', title: 'Aurora Gradient', description: 'A flowing teal and violet gradient with a soft atmospheric glow.' },
+  { id: 'sunset', title: 'Sunset Gradient', description: 'A vivid coral, rose and amber gradient with warm highlights.' },
+  { id: 'midnight', title: 'Midnight', description: 'A deep navy card with crisp blue edges and a quiet glow.' },
+  { id: 'carbon', title: 'Carbon', description: 'A textured graphite look with sharp monochrome details.' },
+  { id: 'holographic', title: 'Holographic', description: 'Iridescent color shifts and a luminous rainbow edge.' },
+  { id: 'ruby', title: 'Ruby', description: 'A rich crimson surface with polished red highlights.' },
+];
+function selectedCardLayout(css: string | undefined): CardLayout {
+  return (Object.keys(CARD_LAYOUT_MARKERS) as CardLayout[]).find((key) => css?.includes(CARD_LAYOUT_MARKERS[key])) || 'poster';
+}
+function selectCardLayout(css: string | undefined, layout: CardLayout): string {
+  const withoutThemes = (css || '').replace(CARD_LAYOUT_PATTERN, '').split(WINTER_THEME_MARKER).join('').trim();
+  return [CARD_LAYOUT_MARKERS[layout], withoutThemes].filter(Boolean).join('\\n');
+}
+function selectWinterTheme(css: string | undefined, winter: boolean): string {
+  const withoutCard = (css || '').replace(CARD_LAYOUT_PATTERN, '').split(WINTER_THEME_MARKER).join('').trim();
+  return [winter ? WINTER_THEME_MARKER : '', withoutCard].filter(Boolean).join('\\n');
+}
 function updateAppearanceMarkers(
   customCss: string | undefined,
   updates: { winter?: boolean; intro?: boolean }
@@ -24,9 +75,10 @@ function updateAppearanceMarkers(
 interface Props {
   profile: ProfileConfig;
   onChange: (patch: Partial<ProfileConfig>) => void;
+  hasPremium: boolean;
 }
 
-export function AppearancePanel({ profile, onChange }: Props) {
+export function AppearancePanel({ profile, onChange, hasPremium }: Props) {
   return (
     <div className="space-y-6">
       {/* Selectable profile themes */}
@@ -36,16 +88,31 @@ export function AppearancePanel({ profile, onChange }: Props) {
           <p className="mt-1 text-xs text-[#9EA6B5]">Choose a complete visual style for your public profile. This is separate from particle effects and the site's global colors.</p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <button type="button" onClick={() => onChange({ customCss: updateAppearanceMarkers(profile.customCss, { winter: false }) })} aria-pressed={!profile.customCss?.includes(WINTER_THEME_MARKER)} className={'rounded-xl border p-4 text-left transition ' + (!profile.customCss?.includes(WINTER_THEME_MARKER) ? 'border-[#8bdcff] bg-[#8bdcff]/10' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
+          <button type="button" onClick={() => onChange({ customCss: selectCardLayout(profile.customCss, 'poster') })} aria-pressed={!profile.customCss?.includes(WINTER_THEME_MARKER) && selectedCardLayout(profile.customCss) === 'poster'} className={'rounded-xl border p-4 text-left transition ' + (!profile.customCss?.includes(WINTER_THEME_MARKER) && selectedCardLayout(profile.customCss) === 'poster' ? 'border-[#8bdcff] bg-[#8bdcff]/10' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
             <div className="mb-3 h-12 rounded-lg border border-white/10 bg-gradient-to-br from-[#171b22] to-[#08090d]" />
             <div className="text-sm font-medium text-white">Original</div>
             <div className="mt-1 text-xs text-[#9EA6B5]">Keep your current profile styling.</div>
           </button>
-          <button type="button" onClick={() => onChange({ customCss: updateAppearanceMarkers(profile.customCss, { winter: true }) })} aria-pressed={Boolean(profile.customCss?.includes(WINTER_THEME_MARKER))} className={'rounded-xl border p-4 text-left transition ' + (profile.customCss?.includes(WINTER_THEME_MARKER) ? 'border-[#8bdcff] bg-[#8bdcff]/10' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
+          <button type="button" onClick={() => onChange({ customCss: selectWinterTheme(profile.customCss, true) })} aria-pressed={Boolean(profile.customCss?.includes(WINTER_THEME_MARKER))} className={'rounded-xl border p-4 text-left transition ' + (profile.customCss?.includes(WINTER_THEME_MARKER) ? 'border-[#8bdcff] bg-[#8bdcff]/10' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
             <div className="mb-3 h-12 rounded-lg border border-sky-200/30 bg-[radial-gradient(ellipse_at_20%_20%,#8bdcff55,transparent_45%),linear-gradient(135deg,#071522,#17415b)]" />
             <div className="text-sm font-medium text-white">Winter Wonderland</div>
             <div className="mt-1 text-xs text-[#9EA6B5]">Icy glass card, snowy night backdrop and frosted buttons.</div>
           </button>
+          {layouts.filter((layout) => layout.id !== 'poster').map(({ id, title, description }) => {
+            const premiumOnly = PREMIUM_LAYOUTS.has(id);
+            const locked = premiumOnly && !hasPremium;
+            const active = !profile.customCss?.includes(WINTER_THEME_MARKER) && selectedCardLayout(profile.customCss) === id;
+            return (
+              <button key={id} type="button" disabled={locked} onClick={() => onChange({ customCss: selectCardLayout(profile.customCss, id) })} aria-pressed={active} className={'rounded-xl border p-4 text-left transition ' + (active ? 'border-[#8bdcff] bg-[#8bdcff]/10' : locked ? 'border-amber-300/20 bg-[#080808] opacity-70 cursor-not-allowed' : 'border-white/10 bg-[#080808] hover:border-white/25')}>
+                <div className={'mb-3 h-12 rounded-lg border bg-gradient-to-br from-[#171b22] to-[#08090d] ' + (id === 'aurora' ? 'border-teal-300/50 from-teal-500/30 via-cyan-500/20 to-violet-600/30' : id === 'sunset' ? 'border-rose-300/50 from-rose-500/40 via-orange-400/25 to-amber-300/30' : id === 'holographic' ? 'border-fuchsia-300/50 from-fuchsia-500/30 via-cyan-400/25 to-amber-300/30' : id === 'ruby' ? 'border-red-400/50 from-red-700/40 via-rose-600/25 to-black' : id === 'neon' ? 'border-blue-400/50 shadow-[inset_0_0_18px_rgba(59,130,246,.35)]' : id === 'luxury' ? 'border-amber-300/40' : 'border-white/10')} />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-white">{title}</span>
+                  {premiumOnly && <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">{locked ? <Lock size={10} /> : <Crown size={10} />} PREMIUM</span>}
+                </div>
+                <div className="mt-1 text-xs text-[#9EA6B5]">{description}</div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
