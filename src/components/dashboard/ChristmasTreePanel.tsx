@@ -18,6 +18,9 @@ const ORNAMENT_COLORS = [
   { color: '#34D399', label: 'Mint' },
   { color: '#C084FC', label: 'Lilac' },
   { color: '#F9A8D4', label: 'Pink' },
+  { color: '#DCEBFA', label: 'Frost' },
+  { color: '#B91C3A', label: 'Cranberry' },
+  { color: '#263B73', label: 'Midnight' },
 ];
 
 // 42 distinct positions keep the latest community ornaments visible without
@@ -116,22 +119,38 @@ export function ChristmasTreePanel() {
         <div className="relative mx-auto mt-5 flex min-h-[390px] max-w-[540px] items-center justify-center overflow-hidden rounded-3xl border border-emerald-200/10 bg-black/15 px-3 py-5">
           <div className="absolute inset-x-8 bottom-7 h-8 rounded-[50%] bg-emerald-300/[0.08] blur-xl" />
           <div className="relative h-[340px] w-[300px] max-w-full">
-            <svg viewBox="0 0 300 340" className="absolute inset-0 h-full w-full drop-shadow-[0_12px_28px_rgba(0,0,0,.35)]" aria-label="Community Christmas tree">
-              <path d="M150 14 95 92h28L72 157h42l-58 78h188l-58-78h42l-51-65h28L150 14Z" fill="#176B45" stroke="#43A878" strokeOpacity=".7" strokeWidth="2" />
-              <path d="m150 14-29 78h29l-38 65h38l-52 78h52V14Z" fill="#238456" opacity=".55" />
-              <path d="M132 235h36v66h-36z" fill="#805333" />
-              <path d="M150 22v-9m-5 4 5-7 5 7" stroke="#FBBF24" strokeWidth="3" strokeLinecap="round" fill="none" />
-              <path d="M104 119c24 17 68 17 92 0M87 184c38 23 88 23 126 0M68 242c48 24 116 24 164 0" fill="none" stroke="#F6D98A" strokeOpacity=".75" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="2 7" />
-              <path d="M122 302h56" stroke="#D5B48B" strokeOpacity=".55" strokeWidth="3" strokeLinecap="round" />
+            <svg viewBox="0 0 300 340" className="absolute inset-0 h-full w-full drop-shadow-[0_16px_30px_rgba(0,0,0,.45)]" aria-label="VEXRA handcrafted community Christmas tree">
+              <defs>
+                <linearGradient id="vexraTreeMain" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#082D22"/><stop offset=".38" stopColor="#176B45"/><stop offset=".68" stopColor="#238456"/><stop offset="1" stopColor="#071F19"/></linearGradient>
+                <linearGradient id="vexraTreeEdge" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#68C99A"/><stop offset="1" stopColor="#0B4934"/></linearGradient>
+                <linearGradient id="vexraTrunk" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#4A2A19"/><stop offset=".5" stopColor="#A66D3E"/><stop offset="1" stopColor="#422617"/></linearGradient>
+                <radialGradient id="vexraSnow"><stop stopColor="#F4FFF9" stopOpacity=".9"/><stop offset="1" stopColor="#B9E6D0" stopOpacity="0"/></radialGradient>
+              </defs>
+              <ellipse cx="150" cy="312" rx="96" ry="12" fill="#B7E9D1" opacity=".10"/>
+              <path d="M132 235h36v70h-36z" fill="url(#vexraTrunk)"/>
+              <path d="M150 14 91 103h31L66 174h45l-58 82h194l-58-82h45l-56-71h31L150 14Z" fill="url(#vexraTreeMain)" stroke="url(#vexraTreeEdge)" strokeWidth="2"/>
+              <path d="M150 20 112 102l26-2-45 72 39-2-61 80 79-2V20Z" fill="#58B985" opacity=".16"/>
+              <path d="M95 105c29 17 81 19 111 0M72 176c43 24 111 26 156 0M58 249c51 25 133 26 184 0" fill="none" stroke="#8ED6AF" strokeOpacity=".42" strokeWidth="5" strokeLinecap="round"/>
+              <path d="M101 111c28 17 70 17 98 0M79 183c40 23 102 23 142 0M64 255c48 22 124 22 172 0" fill="none" stroke="#F6D98A" strokeOpacity=".8" strokeWidth="2" strokeLinecap="round" strokeDasharray="1 9"/>
+              <path d="M150 23 146 12l4-8 4 8Z" fill="#F6D98A" stroke="#FFF1B8" strokeWidth="1.5"/>
+              <circle cx="150" cy="4" r="13" fill="url(#vexraSnow)" opacity=".5"/>
+              <path d="M122 305h56" stroke="#D5B48B" strokeOpacity=".65" strokeWidth="3" strokeLinecap="round"/>
+              <g fill="#DDF7E9" opacity=".55"><circle cx="89" cy="130" r="2"/><circle cx="205" cy="148" r="2.5"/><circle cx="115" cy="211" r="2"/><circle cx="184" cy="226" r="2.5"/><circle cx="78" cy="238" r="2"/></g>
             </svg>
             {positionedOrnaments.map((ornament, index) => (
               <span
                 key={ornament.id}
                 title={`${ornament.username}'s ornament`}
-                className="absolute z-10 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/70 shadow-[0_0_12px_rgba(255,255,255,.25)] sm:h-4 sm:w-4"
-                style={{ left: `${ornament.left}%`, top: `${ornament.top}%`, backgroundColor: ornament.color }}
+                className={`absolute z-10 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 border border-white/70 sm:h-4 sm:w-4 ${index % 5 === 0 ? 'rounded-[42%_42%_50%_50%]' : index % 4 === 0 ? 'rotate-45 rounded-[3px]' : 'rounded-full'}`}
+                style={{
+                  left: `${ornament.left}%`,
+                  top: `${ornament.top}%`,
+                  background: `radial-gradient(circle at 30% 24%, #FFFFFF 0%, ${ornament.color} 34%, ${ornament.color} 72%, #101820 145%)`,
+                  boxShadow: `0 2px 5px rgba(0,0,0,.45), 0 0 12px ${ornament.color}88, inset -2px -2px 3px rgba(0,0,0,.25), inset 1px 1px 2px rgba(255,255,255,.65)`,
+                }}
               >
-                <span className="absolute left-1/2 top-[-3px] h-1 w-1 -translate-x-1/2 rounded-t-sm bg-white/80" />
+                <span className="absolute left-1/2 top-[-4px] h-1.5 w-1.5 -translate-x-1/2 rounded-t-[2px] border border-white/50 bg-gradient-to-r from-[#9CA3AF] via-[#F8FAFC] to-[#64748B]" />
+                <span className="absolute left-1/2 top-[-6px] h-[3px] w-[5px] -translate-x-1/2 rounded-t-full border border-amber-100/70" />
               </span>
             ))}
           </div>
