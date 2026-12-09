@@ -47933,6 +47933,17 @@ var SCHEMA_SQL = `
     created_at TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS christmas_tree_ornaments (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    username TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT '#F87171',
+    event_day TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(user_id, event_day)
+  );
+  CREATE INDEX IF NOT EXISTS idx_christmas_tree_created ON christmas_tree_ornaments(created_at DESC);
+
   CREATE TABLE IF NOT EXISTS token_wallets (
     user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
@@ -48151,6 +48162,20 @@ var OFFICIAL_BADGES_SEED = [
     color: "#A78BFA",
     sort_order: 6,
     svg_icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>'
+  },
+  {
+    id: "christmas-spirit",
+    name: "Christmas Spirit",
+    description: "Decorated the VEXRA community Christmas tree for the first time.",
+    requirement: "Add your first ornament to the community Christmas tree.",
+    action_label: "",
+    action_url: "",
+    award_rule: "manual",
+    award_text: "Automatically awarded after your first Christmas tree ornament.",
+    category: "event",
+    color: "#34D399",
+    sort_order: 9,
+    svg_icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 2.5 5h-5L12 2Z"/><path d="m12 6 7 7h-5l4 5H6l4-5H5l7-7Z"/><path d="M12 18v4"/><circle cx="8" cy="12" r="1" fill="#FBBF24"/><circle cx="15" cy="15" r="1" fill="#F87171"/></svg>'
   },
   {
     id: "image-host",
@@ -51053,6 +51078,83 @@ function createBackendApp(options) {
       "SELECT id, amount, balance_after, type, description, created_at FROM token_transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 25"
     ).all(userId);
     res.json({ balance: wallet.balance, packs: TOKEN_PACKS.map((p) => ({ id: p.id, tokens: p.tokens, priceEur: p.priceCents / 100, label: p.label })), transactions });
+  });
+  app.get("/api/christmas-tree", requireAuth, (req, res) => {
+    const userId = req.authUser.id;
+    const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId);
+    const ornaments = db.prepare(
+      "SELECT id, username, color, created_at AS createdAt FROM christmas_tree_ornaments ORDER BY created_at ASC"
+    ).all();
+    const decoratedToday = Boolean(db.prepare(
+      "SELECT id FROM christmas_tree_ornaments WHERE user_id = ? AND event_day = ?"
+    ).get(userId, today));
+    const roleEarned = Boolean(db.prepare(
+      "SELECT id FROM user_badges WHERE user_id = ? AND badge_id = 'christmas-spirit'"
+    ).get(userId));
+    res.json({
+      ornaments,
+      decoratedToday,
+      balance: Number(wallet?.balance || 0),
+      totalOrnaments: ornaments.length,
+      roleEarned
+    });
+  });
+  app.post("/api/christmas-tree/ornaments", requireAuth, (req, res) => {
+    const userId = req.authUser.id;
+    const username = req.authUser.username;
+    const allowedColors = /* @__PURE__ */ new Set(["#F87171", "#FBBF24", "#60A5FA", "#34D399", "#C084FC", "#F9A8D4"]);
+    const color = typeof req.body?.color === "string" && allowedColors.has(req.body.color) ? req.body.color : "#F87171";
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const today = now.slice(0, 10);
+    const existing = db.prepare(
+      "SELECT id FROM christmas_tree_ornaments WHERE user_id = ? AND event_day = ?"
+    ).get(userId, today);
+    if (existing) {
+      res.status(409).json({ error: "You have already decorated the tree today. Come back tomorrow!" });
+      return;
+    }
+    try {
+      const result = db.transaction(() => {
+        const firstTime = !db.prepare(
+          "SELECT id FROM christmas_tree_ornaments WHERE user_id = ? LIMIT 1"
+        ).get(userId);
+        const ornamentId = import_crypto4.default.randomUUID();
+        db.prepare(
+          "INSERT INTO christmas_tree_ornaments (id, user_id, username, color, event_day, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+        ).run(ornamentId, userId, username, color, today, now);
+        db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(userId, now);
+        const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId);
+        const balance = Number(wallet.balance || 0) + 300;
+        db.prepare("UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?").run(balance, now, userId);
+        db.prepare(
+          "INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, 300, ?, 'admin_adjustment', ?, ?, ?)"
+        ).run(import_crypto4.default.randomUUID(), userId, balance, `christmas-tree:${userId}:${today}`, "Christmas tree daily ornament reward", now);
+        if (firstTime) {
+          db.prepare(
+            "INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) VALUES (?, ?, 'christmas-spirit', 'christmas-tree', ?)"
+          ).run(import_crypto4.default.randomUUID(), userId, now);
+        }
+        return { ornament: { id: ornamentId, username, color, createdAt: now }, balance, firstTime };
+      })();
+      res.status(201).json({
+        success: true,
+        ornament: result.ornament,
+        balance: result.balance,
+        awardedTokens: 300,
+        roleEarned: result.firstTime,
+        firstTime: result.firstTime
+      });
+    } catch (error) {
+      const duplicate = db.prepare(
+        "SELECT id FROM christmas_tree_ornaments WHERE user_id = ? AND event_day = ?"
+      ).get(userId, today);
+      if (duplicate) {
+        res.status(409).json({ error: "You have already decorated the tree today. Come back tomorrow!" });
+        return;
+      }
+      res.status(500).json({ error: "Unable to add your ornament. Please try again." });
+    }
   });
   app.post("/api/shop/tokens/checkout", checkoutLimiter, requireAuth, async (req, res) => {
     if (!tokenPacksConfigured) {
