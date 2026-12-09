@@ -49289,8 +49289,10 @@ function requireAuth(req, res, next) {
   next();
 }
 function hasConfiguredOwnerBadge(userId) {
-  if (!userId) return false;
-  return Boolean(db.prepare("SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = 'owner' LIMIT 1").get(userId));
+  if (!userId || !config.ownerUserId || userId !== config.ownerUserId) return false;
+  return Boolean(
+    db.prepare("SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = 'owner' LIMIT 1").get(userId)
+  );
 }
 function requireAdmin(req, res, next) {
   requireAuth(req, res, () => {
