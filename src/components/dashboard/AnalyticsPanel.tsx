@@ -9,7 +9,7 @@ export function AnalyticsPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadAnalytics = async (selectedRange: '7d' | '30d' | 'all') => {
+  const loadAnalytics = async (selectedRange: '7d' | '14d' | '30d') => {
     setLoading(true);
     setError('');
     try {
@@ -73,7 +73,7 @@ export function AnalyticsPanel() {
             {([
               { id: '7d', label: '7 Days' },
               { id: '30d', label: '30 Days' },
-              { id: 'all', label: '90 Days' },
+              { id: '14d', label: '14 Days' },
             ] as const).map((item) => (
               <button
                 key={item.id}
