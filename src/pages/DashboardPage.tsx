@@ -88,7 +88,7 @@ const NAV_ICON_MAP: Record<string, typeof LayoutDashboard> = {
 const getNavGroups = (saved: Array<{id:string;label:string;dropdownLabel?:string;items:Array<{id:string;label:string;icon:string;visible:boolean}>}> | null): NavGroup[] => {
   if (!saved?.length) return DEFAULT_NAV_GROUPS;
   const defaults = new Map(DEFAULT_NAV_GROUPS.map(group => [group.id, group]));
-  const mapped = saved.map(group => {
+  const mapped: NavGroup[] = saved.map(group => {
     const fallback = defaults.get(group.id);
     const items = group.items.map(item => ({ ...item, preview: fallback?.items.concat(fallback.dropdown?.items ?? []).find(x => x.id === item.id)?.preview ?? false }));
     return { id: group.id, label: group.label, items: fallback?.dropdown ? [] : items.filter(item => item.visible), dropdown: fallback?.dropdown ? { id: fallback.dropdown.id, label: group.dropdownLabel || fallback.dropdown.label, items: items.filter(item => item.visible) } : undefined };
