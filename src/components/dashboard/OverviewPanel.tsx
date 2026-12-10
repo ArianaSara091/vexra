@@ -55,7 +55,7 @@ export function OverviewPanel({ user, profile, socialLinks, customButtons, onNav
   const statCards = [
     { label: 'USERNAME', value: `@${user.username}`, icon: UserRound, accent: 'neutral' },
     { label: 'ACCOUNT TYPE', value: hasPremium ? 'Premium' : 'Free', icon: Crown, accent: 'premium' },
-    { label: 'ID UTILIZATOR', value: `#${user.id.slice(0, 8).toUpperCase()}`, icon: Hash, accent: 'neutral' },
+    { label: 'ID UTILIZATOR', value: user.accountNumber ? `#${user.accountNumber.toLocaleString()}` : '—', icon: Hash, accent: 'neutral' },
     { label: 'TOTAL VIZUALIZĂRI', value: profile.viewsCount.toLocaleString(), icon: Eye, accent: 'neutral' },
   ];
 
