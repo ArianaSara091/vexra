@@ -48351,16 +48351,6 @@ function initDatabase() {
       }
     };
     ensureColumns("profiles", [["custom_css", "TEXT NOT NULL DEFAULT ''"]]);
-    rawDb.exec(`UPDATE users AS target SET account_number = (SELECT COUNT(*) FROM users AS prior WHERE prior.created_at < target.created_at OR (prior.created_at = target.created_at AND prior.rowid <= target.rowid)) WHERE target.account_number IS NULL;`);
-    rawDb.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_account_number ON users(account_number);");
-    ensureColumns("clan_members", [["rank", "INTEGER NOT NULL DEFAULT 2"]]);
-    ensureColumns("clans", [["guild_tag_icon", "TEXT NOT NULL DEFAULT ''"]]);
-    rawDb.exec("UPDATE clan_members SET rank = 6 WHERE role = 'owner' AND rank = 2;");
-    if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
-    rawDb.exec("UPDATE clan_members SET rank = 2 WHERE rank = 4;");
-    if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
-    rawDb.exec("UPDATE clan_members SET rank = 5 WHERE role = 'co_leader' AND rank = 2;");
-    if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
     ensureColumns("users", [
       ["account_number", "INTEGER"],
       ["is_admin", "INTEGER NOT NULL DEFAULT 0"],
@@ -48378,6 +48368,38 @@ function initDatabase() {
       ["discord_id", "TEXT"],
       ["discord_username", "TEXT NOT NULL DEFAULT ''"]
     ]);
+    const missingAccountNumbers = rawDb.exec(
+      "SELECT id FROM users WHERE account_number IS NULL ORDER BY created_at ASC, rowid ASC;"
+    );
+    const maxAccountNumber = rawDb.exec(
+      "SELECT COALESCE(MAX(account_number), 0) FROM users;"
+    );
+    let nextAccountNumber = Number(maxAccountNumber[0]?.values?.[0]?.[0] || 0) + 1;
+    const missingUsers = missingAccountNumbers[0]?.values || [];
+    if (missingUsers.length) {
+      const assignAccountNumber = rawDb.prepare(
+        "UPDATE users SET account_number = ? WHERE id = ? AND account_number IS NULL;"
+      );
+      try {
+        for (const [userId] of missingUsers) {
+          assignAccountNumber.bind([nextAccountNumber++, userId]);
+          assignAccountNumber.step();
+          assignAccountNumber.reset();
+        }
+      } finally {
+        assignAccountNumber.free();
+      }
+      needsInitialPersist = true;
+    }
+    rawDb.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_account_number ON users(account_number);");
+    ensureColumns("clan_members", [["rank", "INTEGER NOT NULL DEFAULT 2"]]);
+    ensureColumns("clans", [["guild_tag_icon", "TEXT NOT NULL DEFAULT ''"]]);
+    rawDb.exec("UPDATE clan_members SET rank = 6 WHERE role = 'owner' AND rank = 2;");
+    if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
+    rawDb.exec("UPDATE clan_members SET rank = 2 WHERE rank = 4;");
+    if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
+    rawDb.exec("UPDATE clan_members SET rank = 5 WHERE role = 'co_leader' AND rank = 2;");
+    if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
     rawDb.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_discord_id ON users(discord_id) WHERE discord_id IS NOT NULL;");
     const ownerRes = rawDb.exec("SELECT id FROM users WHERE role = 'owner' LIMIT 1;");
     const hasOwner = Boolean(ownerRes[0]?.values?.length);
