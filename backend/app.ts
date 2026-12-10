@@ -5483,7 +5483,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   app.put('/api/admin/navigation', requireOwner, (req: AuthedRequest, res) => {
     const groups = req.body?.groups;
     if (!Array.isArray(groups) || groups.length > 20) { res.status(400).json({ error: 'Invalid navigation configuration.' }); return; }
-    const allowed = new Set(['overview','admin-panel','shop','clans','editor','look','backgrounds','effects','music','links','widgets','christmas-tree','lucky-wheel','analytics','settings','badges','custom-domains']);
+    const allowed = new Set(['overview','admin-panel','shop','clans','friends','editor','look','backgrounds','effects','music','links','widgets','christmas-tree','lucky-wheel','analytics','settings','badges','custom-domains']);
     const seen = new Set<string>();
     for (const group of groups) {
       if (!group || typeof group.id !== 'string' || typeof group.label !== 'string' || !group.label.trim() || group.label.length > 40 || !Array.isArray(group.items) || group.items.length > 30) { res.status(400).json({ error: 'Invalid category details.' }); return; }
