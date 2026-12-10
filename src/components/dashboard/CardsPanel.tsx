@@ -70,7 +70,7 @@ export function CardsPanel({ profile, onChange, hasPremium }: { profile: Profile
                 ) : id === 'minimal' ? (
                   <div className="flex w-full items-center gap-2"><div className="h-8 w-8 rounded-full bg-slate-300/60" /><div className="flex-1 space-y-2"><div className="h-2 w-20 rounded-full bg-white/70" /><div className="h-1.5 w-28 rounded-full bg-white/20" /></div></div>
                 ) : (
-                  <><div className={'h-12 w-12 shrink-0 rounded-full bg-slate-300/60 ' + (id === 'luxury' ? 'ring-2 ring-amber-300/50' : '') + (id === 'ruby' ? 'ring-2 ring-red-400/60' : '')} /><div className="space-y-3"><div className={'h-2.5 w-20 rounded-full ' + (id === 'luxury' ? 'bg-amber-200/80' : 'bg-white/70')} /><div className="h-2 w-28 rounded-full bg-white/20" /></div></>
+                  <><div className={'h-12 w-12 shrink-0 rounded-full bg-slate-300/60 ' + (id === 'luxury' ? 'ring-2 ring-amber-300/50' : '')} /><div className="space-y-3"><div className={'h-2.5 w-20 rounded-full ' + (id === 'luxury' ? 'bg-amber-200/80' : 'bg-white/70')} /><div className="h-2 w-28 rounded-full bg-white/20" /></div></>
                 )}
               </div>
               <div className="flex items-center justify-between gap-3">
