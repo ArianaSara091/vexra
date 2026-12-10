@@ -49975,8 +49975,9 @@ function createBackendApp(options) {
     const history = db.prepare(
       "SELECT reward_key AS rewardKey, reward_label AS rewardLabel, reward_status AS status, created_at AS createdAt FROM lucky_wheel_spins WHERE user_id = ? ORDER BY created_at DESC LIMIT 10"
     ).all(req.authUser.id);
-    const alreadySpun = Boolean(db.prepare("SELECT id FROM lucky_wheel_spins WHERE user_id = ? AND spin_date = ?").get(req.authUser.id, today));
-    res.json({ eligible: !alreadySpun, nextSpinAt: alreadySpun ? new Date(Date.now() + Math.max(0, 864e5 - Date.now() % 864e5)).toISOString() : null, latest: latest || null, history });
+    const cooldownEndsAt = latest ? new Date(new Date(latest.created_at).getTime() + 864e5) : null;
+    const eligible = !cooldownEndsAt || cooldownEndsAt.getTime() <= Date.now();
+    res.json({ eligible, nextSpinAt: eligible ? null : cooldownEndsAt.toISOString(), latest: latest || null, history });
   });
   app.post("/api/lucky-wheel/spin", requireAuth, (req, res) => {
     const userId = req.authUser.id;
@@ -50002,6 +50003,10 @@ function createBackendApp(options) {
     let rewardStatus = "pending_delivery";
     try {
       db.transaction(() => {
+        const previousSpin = db.prepare("SELECT created_at FROM lucky_wheel_spins WHERE user_id = ? ORDER BY created_at DESC LIMIT 1").get(userId);
+        if (previousSpin && Date.now() - new Date(previousSpin.created_at).getTime() < 864e5) {
+          throw new Error("Your next free spin will be available 24 hours after your previous spin.");
+        }
         if (db.prepare("SELECT id FROM lucky_wheel_spins WHERE user_id = ? AND spin_date = ?").get(userId, today)) {
           throw new Error("You have already used your free spin today.");
         }
@@ -50018,7 +50023,7 @@ function createBackendApp(options) {
           refreshExpiredPremiumIfNeeded(userId);
           const row = db.prepare("SELECT has_premium, premium_expires_at FROM users WHERE id = ?").get(userId);
           const currentExpiry = row.has_premium && row.premium_expires_at ? new Date(row.premium_expires_at).getTime() : 0;
-          const expiry = new Date(Math.max(Date.now(), currentExpiry) + 7 * 864e5).toISOString();
+          const expiry = row.has_premium && !row.premium_expires_at ? null : new Date(Math.max(Date.now(), currentExpiry) + 7 * 864e5).toISOString();
           db.prepare("UPDATE users SET has_premium = 1, premium_expires_at = ?, updated_at = ? WHERE id = ?").run(expiry, now, userId);
           db.prepare("INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) SELECT ?, ?, 'premium', 'lucky-wheel', ? WHERE EXISTS (SELECT 1 FROM badges WHERE id = 'premium')").run(import_crypto4.default.randomUUID(), userId, now);
           rewardStatus = "delivered";
