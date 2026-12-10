@@ -11,6 +11,7 @@ const DEFAULTS: NavigationGroupConfig[] = [
   { id: 'workspace', label: 'Workspace', items: [{ id: 'overview', label: 'Overview', icon: 'LayoutDashboard', visible: true }] },
   { id: 'shop', label: 'Shop', items: [{ id: 'shop', label: 'Shop', icon: 'Coins', visible: true }] },
   { id: 'clans', label: 'Clans', items: [{ id: 'clans', label: 'Clans', icon: 'ShieldCheck', visible: true }] },
+  { id: 'social-hub', label: 'Social Hub', items: [{ id: 'friends', label: 'Friends', icon: 'Users', visible: true }] },
   { id: 'customize', label: 'Customize', dropdownLabel: 'Personalizează', items: [
     { id: 'editor', label: 'Profile', icon: 'UserCog', visible: true }, { id: 'look', label: 'Look', icon: 'Palette', visible: true },
     { id: 'backgrounds', label: 'Background', icon: 'Image', visible: true }, { id: 'effects', label: 'Effects', icon: 'MousePointer', visible: true },
@@ -34,7 +35,7 @@ export function OwnerNavigationManagerSection() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
-  useEffect(() => { api.getNavigationConfig().then(r => setGroups(r.groups || DEFAULTS)).catch(() => setGroups(DEFAULTS)).finally(() => setLoading(false)); }, []);
+  useEffect(() => { api.getNavigationConfig().then(r => setGroups(r.groups ? [...r.groups, ...DEFAULTS.filter(g => !r.groups!.some(saved => saved.id === g.id))] : DEFAULTS)).catch(() => setGroups(DEFAULTS)).finally(() => setLoading(false)); }, []);
   const updateGroup = (index: number, patch: Partial<NavigationGroupConfig>) => setGroups(prev => prev.map((g,i)=>i===index?{...g,...patch}:g));
   const moveGroup = (index:number, delta:number) => setGroups(prev => { const next=[...prev]; const target=index+delta; if(target<0||target>=next.length)return prev; [next[index],next[target]]=[next[target],next[index]]; return next; });
   const updateItem = (gi:number, ii:number, patch:Partial<NavigationItemConfig>) => setGroups(prev=>prev.map((g,i)=>i===gi?{...g,items:g.items.map((item,j)=>j===ii?{...item,...patch}:item)}:g));
@@ -52,7 +53,7 @@ export function OwnerNavigationManagerSection() {
       {group.dropdownLabel!==undefined&&<input aria-label="Dropdown name" className={inputClass} value={group.dropdownLabel} maxLength={40} placeholder="Dropdown label" onChange={e=>updateGroup(gi,{dropdownLabel:e.target.value})}/>}
       {group.items.map((item,ii)=><div key={item.id} className="grid grid-cols-1 gap-2 rounded-lg border border-white/[0.06] bg-black/20 p-3 md:grid-cols-[1fr_130px_auto_auto_auto] md:items-center">
         <input aria-label={item.id+' label'} className={inputClass} value={item.label} maxLength={40} onChange={e=>updateItem(gi,ii,{label:e.target.value})}/>
-        <select aria-label="Move to category" className={inputClass} value={group.id} onChange={e=>moveItemToGroup(gi,ii,e.target.value)}>{groups.map(g=><option key={g.id} value={g.id}>In: {g.label}</option>)}</select><select aria-label="Icon" className={inputClass} value={item.icon} onChange={e=>updateItem(gi,ii,{icon:e.target.value})}>{['LayoutDashboard','Coins','Shield','ShieldCheck','UserCog','Palette','Image','MousePointer','Music','Link2','LayoutGrid','TreePine','Gift','BarChart3','Settings','Award','Globe'].map(icon=><option key={icon} value={icon}>{icon}</option>)}</select>
+        <select aria-label="Move to category" className={inputClass} value={group.id} onChange={e=>moveItemToGroup(gi,ii,e.target.value)}>{groups.map(g=><option key={g.id} value={g.id}>In: {g.label}</option>)}</select><select aria-label="Icon" className={inputClass} value={item.icon} onChange={e=>updateItem(gi,ii,{icon:e.target.value})}>{['LayoutDashboard','Coins','Shield','ShieldCheck','Users','UserCog','Palette','Image','MousePointer','Music','Link2','LayoutGrid','TreePine','Gift','BarChart3','Settings','Award','Globe'].map(icon=><option key={icon} value={icon}>{icon}</option>)}</select>
         <label className="flex items-center gap-2 text-xs text-[#C4C9D4]"><input type="checkbox" checked={item.visible} onChange={e=>updateItem(gi,ii,{visible:e.target.checked})}/> Visible</label>
         <button type="button" title="Move item up" onClick={()=>moveItem(gi,ii,-1)} className="rounded-lg border border-white/10 p-2 text-white"><ArrowUp size={15}/></button>
         <button type="button" title="Move item down" onClick={()=>moveItem(gi,ii,1)} className="rounded-lg border border-white/10 p-2 text-white"><ArrowDown size={15}/></button>
