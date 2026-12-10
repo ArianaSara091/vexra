@@ -258,6 +258,7 @@ export function DashboardPage({ onNavigate }: Props) {
   };
 
   const currentTabMeta = visibleTabs.find((t) => t.id === activeTab) || visibleTabs[0];
+  const CurrentTabIcon = NAV_ICON_MAP[currentTabMeta.icon] || LayoutDashboard;
 
   if (loading) {
     return (
@@ -378,7 +379,7 @@ export function DashboardPage({ onNavigate }: Props) {
                         <ChevronDown className={`h-4 w-4 text-[#8993A5] transition-transform ${(openNavGroups[group.label] ?? group.label === 'Customize') ? 'rotate-180' : ''}`} />
                       </button>
                       {((openNavGroups[group.label] ?? group.label === 'Customize') || navSearch.trim()) && group.dropdown.items.map((tab) => {
-                        const Icon = tab.icon;
+                        const Icon = NAV_ICON_MAP[tab.icon] || LayoutDashboard;
                         const active = activeTab === tab.id;
                         return (
                           <button key={`${group.label}-${tab.id}`} type="button" data-tab-id={tab.id}
@@ -462,7 +463,7 @@ export function DashboardPage({ onNavigate }: Props) {
                 <div className="dashboard-category-heading mb-6">
                   <div className="flex items-center gap-3">
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.09] text-emerald-200 shadow-[0_8px_28px_rgba(16,185,129,0.08)]">
-                      <currentTabMeta.icon className="h-5 w-5" />
+                      <CurrentTabIcon className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
                       <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300/80">VEXRA WORKSPACE</p>
