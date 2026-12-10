@@ -6,6 +6,7 @@ import {
   BarChart3,
   Coins,
   ShieldCheck,
+  Users,
   Image as ImageIcon,
   LayoutDashboard,
   LayoutGrid,
@@ -49,6 +50,7 @@ import { TemplatesPanel } from '../components/dashboard/TemplatesPanel';
 import { RewardsPanel } from '../components/dashboard/RewardsPanel';
 import { ShopPanel } from '../components/dashboard/ShopPanel';
 import { ClansPanel } from '../components/dashboard/ClansPanel';
+import { FriendsPanel } from '../components/dashboard/FriendsPanel';
 import { ChristmasTreePanel } from '../components/dashboard/ChristmasTreePanel';
 import { LuckyWheelPanel } from '../components/dashboard/LuckyWheelPanel';
 
@@ -62,6 +64,7 @@ const DEFAULT_NAV_GROUPS: NavGroup[] = [
   { id: 'workspace', label: 'Workspace', items: [{ id: 'overview', label: 'Overview', icon: 'LayoutDashboard', preview: false, visible: true }] },
   { id: 'shop', label: 'Shop', items: [{ id: 'shop', label: 'Shop', icon: 'Coins', preview: false, visible: true }] },
   { id: 'clans', label: 'Clans', items: [{ id: 'clans', label: 'Clans', icon: 'ShieldCheck', preview: false, visible: true }] },
+  { id: 'social-hub', label: 'Social Hub', items: [{ id: 'friends', label: 'Friends', icon: 'Users', preview: false, visible: true }] },
   { id: 'customize', label: 'Customize', items: [], dropdown: { id: 'personalize', label: 'Personalizează', items: [
     { id: 'editor', label: 'Profile', icon: 'UserCog', preview: true, visible: true }, { id: 'look', label: 'Look', icon: 'Palette', preview: true, visible: true },
     { id: 'backgrounds', label: 'Background', icon: 'Image', preview: true, visible: true }, { id: 'effects', label: 'Effects', icon: 'MousePointer', preview: true, visible: true },
@@ -80,16 +83,23 @@ const DEFAULT_NAV_GROUPS: NavGroup[] = [
   { id: 'administration', label: 'Administration', items: [{ id: 'admin-panel', label: 'Admin Panel', icon: 'Shield', preview: false, visible: true }] },
 ];
 const NAV_ICON_MAP: Record<string, typeof LayoutDashboard> = {
-  LayoutDashboard, Coins, Shield, ShieldCheck, UserCog, Palette, Image: ImageIcon, MousePointer, Music, Link2, LayoutGrid, TreePine, Gift, BarChart3, Settings, Award, Globe,
+  LayoutDashboard, Coins, Shield, ShieldCheck, Users, UserCog, Palette, Image: ImageIcon, MousePointer, Music, Link2, LayoutGrid, TreePine, Gift, BarChart3, Settings, Award, Globe,
 };
 const getNavGroups = (saved: Array<{id:string;label:string;dropdownLabel?:string;items:Array<{id:string;label:string;icon:string;visible:boolean}>}> | null): NavGroup[] => {
   if (!saved?.length) return DEFAULT_NAV_GROUPS;
   const defaults = new Map(DEFAULT_NAV_GROUPS.map(group => [group.id, group]));
-  return saved.map(group => {
+  const mapped = saved.map(group => {
     const fallback = defaults.get(group.id);
     const items = group.items.map(item => ({ ...item, preview: fallback?.items.concat(fallback.dropdown?.items ?? []).find(x => x.id === item.id)?.preview ?? false }));
     return { id: group.id, label: group.label, items: fallback?.dropdown ? [] : items.filter(item => item.visible), dropdown: fallback?.dropdown ? { id: fallback.dropdown.id, label: group.dropdownLabel || fallback.dropdown.label, items: items.filter(item => item.visible) } : undefined };
   });
+  for (const defaultGroup of DEFAULT_NAV_GROUPS) {
+    if (!mapped.some(group => group.id === defaultGroup.id)) {
+      const insertAt = defaultGroup.id === 'social-hub' ? mapped.findIndex(group => group.id === 'clans') + 1 : mapped.length;
+      mapped.splice(insertAt > 0 ? insertAt : mapped.length, 0, defaultGroup);
+    }
+  }
+  return mapped;
 };
 const TABS = DEFAULT_NAV_GROUPS.flatMap(group => [...group.items, ...(group.dropdown?.items ?? [])]);
 type TabId = string;
@@ -515,6 +525,7 @@ export function DashboardPage({ onNavigate }: Props) {
               {activeTab === 'rewards' && <RewardsPanel />}
               {activeTab === 'shop' && <ShopPanel section="shop" />}
               {activeTab === 'clans' && <ClansPanel />}
+              {activeTab === 'friends' && <FriendsPanel />}
               {activeTab === 'overview' && (
                 <OverviewPanel
                   user={user}
