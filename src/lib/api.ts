@@ -169,6 +169,9 @@ export const api = {
   adjustAdminUserTokens(userId: string, amount: number, reason: string) {
     return request<{ success: boolean; balance: number; message: string }>(`/api/admin/tokens/users/${encodeURIComponent(userId)}`, { method: 'POST', body: JSON.stringify({ amount, reason }) });
   },
+  addAdminTokensToAllUsers(amount: number, reason: string) {
+    return request<{ success: boolean; updatedUsers: number; totalTokensAdded: number; message: string }>('/api/admin/tokens/all', { method: 'POST', body: JSON.stringify({ amount, reason }) });
+  },
   getAdminShopProducts() {
     return request<{ products: Array<{ id: string; name: string; description: string; imageUrl: string; category: string; rewardType: string; rewardConfigJson: string; stripeEnabled: number; stripePriceCents: number; tokenEnabled: number; tokenPrice: number; active: number; createdAt: string; updatedAt: string }> }>('/api/admin/shop/products');
   },
