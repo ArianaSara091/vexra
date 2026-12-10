@@ -51421,7 +51421,7 @@ function createBackendApp(options) {
   app.get("/api/dashboard/analytics", requireAuth, (req, res) => {
     const userId = req.authUser.id;
     const rangeParam = String(req.query.range || "7d");
-    const days = rangeParam === "30d" ? 30 : rangeParam === "all" ? 90 : 7;
+    const days = rangeParam === "30d" ? 30 : rangeParam === "14d" ? 14 : rangeParam === "all" ? 90 : 7;
     const sinceDate = new Date(Date.now() - (days - 1) * 24 * 60 * 60 * 1e3);
     sinceDate.setUTCHours(0, 0, 0, 0);
     const sinceIso = sinceDate.toISOString();
