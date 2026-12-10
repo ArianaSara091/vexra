@@ -4,12 +4,12 @@ import { api } from '../lib/api';
 import { AnalyticsResponse } from '../types';
 
 export const AnalyticsView: React.FC = () => {
-  const [range, setRange] = useState<'7d' | '30d' | 'all'>('7d');
+  const [range, setRange] = useState<'7d' | '14d' | '30d'>('7d');
   const [data, setData] = useState<AnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadAnalytics = (selectedRange: '7d' | '30d' | 'all') => {
+  const loadAnalytics = (selectedRange: '7d' | '14d' | '30d') => {
     setLoading(true);
     setError('');
     api
@@ -40,7 +40,7 @@ export const AnalyticsView: React.FC = () => {
 
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#0D0F14] p-1">
-            {(['7d', '30d', 'all'] as const).map((r) => (
+            {(['7d', '14d', '30d'] as const).map((r) => (
               <button
                 key={r}
                 type="button"
@@ -49,7 +49,7 @@ export const AnalyticsView: React.FC = () => {
                   range === r ? 'bg-[#168BFF] text-white' : 'text-[#A1A7B3] hover:text-white'
                 }`}
               >
-                {r === 'all' ? '90d' : r}
+                {r}
               </button>
             ))}
           </div>
