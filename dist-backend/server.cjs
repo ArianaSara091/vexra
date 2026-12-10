@@ -54226,13 +54226,13 @@ function createBackendApp(options) {
     const comments = targetBlocksViewer || viewerBlocksTarget ? [] : db.prepare(
       `SELECT c.id,c.body,c.created_at AS createdAt,u.username FROM profile_comments c JOIN users u ON u.id=c.author_user_id WHERE c.profile_user_id=? ORDER BY c.created_at DESC LIMIT 50`
     ).all(target.id);
-    const likeCount2 = db.prepare("SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?").get(target.id).count;
+    const likeCount = db.prepare("SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?").get(target.id).count;
     const liked = viewer ? Boolean(db.prepare("SELECT 1 FROM profile_likes WHERE profile_user_id=? AND user_id=?").get(target.id, viewer.id)) : false;
     const dislikeCount = db.prepare("SELECT COUNT(*) AS count FROM profile_dislikes WHERE profile_user_id=?").get(target.id).count;
     const disliked = viewer ? Boolean(db.prepare("SELECT 1 FROM profile_dislikes WHERE profile_user_id=? AND user_id=?").get(target.id, viewer.id)) : false;
     const blocked = viewer ? Boolean(db.prepare("SELECT 1 FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=?").get(viewer.id, target.id)) : false;
     const showcase = db.prepare("SELECT id,title,description,created_at AS createdAt,snapshot_json AS snapshot FROM profile_showcase WHERE user_id=? ORDER BY created_at DESC LIMIT 12").all(target.id);
-    res.json({ comments, likeCount: likeCount2, liked, dislikeCount, disliked, blocked, blockedByProfile: targetBlocksViewer, canInteract: !targetBlocksViewer && !viewerBlocksTarget, showcase: showcase.map((s2) => ({ id: s2.id, title: s2.title, description: s2.description, createdAt: s2.createdAt, snapshot: JSON.parse(s2.snapshot) })) });
+    res.json({ comments, likeCount, liked, dislikeCount, disliked, blocked, blockedByProfile: targetBlocksViewer, canInteract: !targetBlocksViewer && !viewerBlocksTarget, showcase: showcase.map((s2) => ({ id: s2.id, title: s2.title, description: s2.description, createdAt: s2.createdAt, snapshot: JSON.parse(s2.snapshot) })) });
   });
   app.post("/api/profiles/:username/comments", requireAuth, (req, res) => {
     const check = validateUsername(req.params.username);
@@ -54300,7 +54300,7 @@ function createBackendApp(options) {
       db.prepare("DELETE FROM profile_dislikes WHERE profile_user_id=? AND user_id=?").run(target.id, req.authUser.id);
       db.prepare("INSERT OR IGNORE INTO profile_likes(profile_user_id,user_id,created_at) VALUES(?,?,?)").run(target.id, req.authUser.id, (/* @__PURE__ */ new Date()).toISOString());
     }
-    const count = db.prepare("SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?").get(target.id).count;
+    const likeCount = db.prepare("SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?").get(target.id).count;
     const dislikeCount = db.prepare("SELECT COUNT(*) AS count FROM profile_dislikes WHERE profile_user_id=?").get(target.id).count;
     res.json({ liked: !exists, likeCount, dislikeCount, disliked: false });
   });
@@ -54326,9 +54326,9 @@ function createBackendApp(options) {
       db.prepare("DELETE FROM profile_likes WHERE profile_user_id=? AND user_id=?").run(target.id, req.authUser.id);
       db.prepare("INSERT OR IGNORE INTO profile_dislikes(profile_user_id,user_id,created_at) VALUES(?,?,?)").run(target.id, req.authUser.id, (/* @__PURE__ */ new Date()).toISOString());
     }
-    const likeCount2 = db.prepare("SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?").get(target.id).count;
+    const likeCount = db.prepare("SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?").get(target.id).count;
     const dislikeCount = db.prepare("SELECT COUNT(*) AS count FROM profile_dislikes WHERE profile_user_id=?").get(target.id).count;
-    res.json({ disliked: !exists, dislikeCount, likeCount: likeCount2, liked: false });
+    res.json({ disliked: !exists, dislikeCount, likeCount, liked: false });
   });
   app.post("/api/users/:username/block", requireAuth, (req, res) => {
     const check = validateUsername(req.params.username);
