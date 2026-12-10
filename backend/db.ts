@@ -1059,6 +1059,7 @@ export type AccountStatus = 'active' | 'suspended';
 
 export interface UserRow {
   id: string;
+  account_number?: number;
   username: string;
   email: string;
   password_hash: string;
