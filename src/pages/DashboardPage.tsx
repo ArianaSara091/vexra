@@ -56,43 +56,42 @@ interface Props {
   onNavigate: (path: string) => void;
 }
 
-type NavItem = { id: string; label: string; icon: typeof LayoutDashboard; preview: boolean };
-type NavGroup = { label: string; items: readonly NavItem[]; dropdown?: { id: 'personalize' | 'profile'; label: string; items: readonly NavItem[] } };
-
-const NAV_GROUPS: readonly NavGroup[] = [
-  { label: 'Workspace', items: [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard, preview: false },
-  ]},
-  { label: 'Shop', items: [
-    { id: 'shop', label: 'Shop', icon: Coins, preview: false },
-  ]},
-  { label: 'Clans', items: [
-    { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
-  ]},
-  { label: 'Customize', items: [], dropdown: { id: 'personalize', label: 'Personalizează', items: [
-    { id: 'editor', label: 'Profile', icon: UserCog, preview: true },
-    { id: 'look', label: 'Look', icon: Palette, preview: true },
-    { id: 'backgrounds', label: 'Background', icon: ImageIcon, preview: true },
-    { id: 'effects', label: 'Effects', icon: MousePointer, preview: true },
-    { id: 'music', label: 'Music', icon: Music, preview: true },
-    { id: 'links', label: 'Links', icon: Link2, preview: true },
-    { id: 'widgets', label: 'Widgets', icon: LayoutGrid, preview: false },
+type NavItem = { id: string; label: string; icon: string; preview: boolean; visible: boolean };
+type NavGroup = { id: string; label: string; items: NavItem[]; dropdown?: { id: 'personalize' | 'profile'; label: string; items: NavItem[] } };
+const DEFAULT_NAV_GROUPS: NavGroup[] = [
+  { id: 'workspace', label: 'Workspace', items: [{ id: 'overview', label: 'Overview', icon: 'LayoutDashboard', preview: false, visible: true }] },
+  { id: 'shop', label: 'Shop', items: [{ id: 'shop', label: 'Shop', icon: 'Coins', preview: false, visible: true }] },
+  { id: 'clans', label: 'Clans', items: [{ id: 'clans', label: 'Clans', icon: 'ShieldCheck', preview: false, visible: true }] },
+  { id: 'customize', label: 'Customize', items: [], dropdown: { id: 'personalize', label: 'Personalizează', items: [
+    { id: 'editor', label: 'Profile', icon: 'UserCog', preview: true, visible: true }, { id: 'look', label: 'Look', icon: 'Palette', preview: true, visible: true },
+    { id: 'backgrounds', label: 'Background', icon: 'Image', preview: true, visible: true }, { id: 'effects', label: 'Effects', icon: 'MousePointer', preview: true, visible: true },
+    { id: 'music', label: 'Music', icon: 'Music', preview: true, visible: true }, { id: 'links', label: 'Links', icon: 'Link2', preview: true, visible: true },
+    { id: 'widgets', label: 'Widgets', icon: 'LayoutGrid', preview: false, visible: true },
   ]}},
-  { label: 'Community', items: [
-    { id: 'christmas-tree', label: 'Christmas Tree', icon: TreePine, preview: false },
-    { id: 'lucky-wheel', label: 'Lucky Wheel', icon: Gift, preview: false },
+  { id: 'community', label: 'Community', items: [
+    { id: 'christmas-tree', label: 'Christmas Tree', icon: 'TreePine', preview: false, visible: true },
+    { id: 'lucky-wheel', label: 'Lucky Wheel', icon: 'Gift', preview: false, visible: true },
   ]},
-  { label: 'Account', items: [], dropdown: { id: 'profile', label: 'Setări', items: [
-    { id: 'analytics', label: 'Statistici', icon: BarChart3, preview: false },
-    { id: 'settings', label: 'Account Settings', icon: Settings, preview: false },
-    { id: 'badges', label: 'Insigne', icon: Award, preview: false },
-    { id: 'custom-domains', label: 'Domains', icon: Globe, preview: false },
-    { id: 'clans', label: 'Clans', icon: ShieldCheck, preview: false },
+  { id: 'account', label: 'Account', items: [], dropdown: { id: 'profile', label: 'Setări', items: [
+    { id: 'analytics', label: 'Statistici', icon: 'BarChart3', preview: false, visible: true }, { id: 'settings', label: 'Account Settings', icon: 'Settings', preview: false, visible: true },
+    { id: 'badges', label: 'Insigne', icon: 'Award', preview: false, visible: true }, { id: 'custom-domains', label: 'Domains', icon: 'Globe', preview: false, visible: true },
+    { id: 'clans', label: 'Clans', icon: 'ShieldCheck', preview: false, visible: true },
   ]}},
-] as const;
-
-const TABS = NAV_GROUPS.flatMap((group) => [...group.items, ...(group.dropdown?.items ?? [])]);
-type TabId = (typeof TABS)[number]['id'];
+];
+const NAV_ICON_MAP: Record<string, typeof LayoutDashboard> = {
+  LayoutDashboard, Coins, ShieldCheck, UserCog, Palette, Image: ImageIcon, MousePointer, Music, Link2, LayoutGrid, TreePine, Gift, BarChart3, Settings, Award, Globe,
+};
+const getNavGroups = (saved: Array<{id:string;label:string;dropdownLabel?:string;items:Array<{id:string;label:string;icon:string;visible:boolean}>}> | null): NavGroup[] => {
+  if (!saved?.length) return DEFAULT_NAV_GROUPS;
+  const defaults = new Map(DEFAULT_NAV_GROUPS.map(group => [group.id, group]));
+  return saved.map(group => {
+    const fallback = defaults.get(group.id);
+    const items = group.items.map(item => ({ ...item, preview: fallback?.items.concat(fallback.dropdown?.items ?? []).find(x => x.id === item.id)?.preview ?? false }));
+    return { id: group.id, label: group.label, items: fallback?.dropdown ? [] : items.filter(item => item.visible), dropdown: fallback?.dropdown ? { id: fallback.dropdown.id, label: group.dropdownLabel || fallback.dropdown.label, items: items.filter(item => item.visible) } : undefined };
+  });
+};
+const TABS = DEFAULT_NAV_GROUPS.flatMap(group => [...group.items, ...(group.dropdown?.items ?? [])]);
+type TabId = string;
 
 export function DashboardPage({ onNavigate }: Props) {
   const { user, logout, setUserDirect } = useAuth();
@@ -101,6 +100,7 @@ export function DashboardPage({ onNavigate }: Props) {
     const requestedTab = params.get('tab');
     return !requestedTab && !params.has('checkout');
   });
+  const [navGroups, setNavGroups] = useState<NavGroup[]>(DEFAULT_NAV_GROUPS);
   const [activeTab, setActiveTab] = useState<TabId>(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get('tab');
@@ -204,10 +204,11 @@ export function DashboardPage({ onNavigate }: Props) {
   useEffect(() => {
     loadDashboard();
     api.getCustomDomainStatus().then(setCustomDomainStatus).catch(() => undefined);
+    api.getNavigationConfig().then(result => setNavGroups(getNavGroups(result.groups))).catch(() => undefined);
   }, [loadDashboard]);
 
-  const visibleTabs = useMemo(() => [...TABS], []);
-  const filteredNavGroups = useMemo(() => NAV_GROUPS.map((group) => ({
+  const visibleTabs = useMemo(() => navGroups.flatMap(group => [...group.items, ...(group.dropdown?.items ?? [])]), [navGroups]);
+  const filteredNavGroups = useMemo(() => navGroups.map((group) => ({
     ...group,
     items: group.items.filter((item) =>
       `${group.label} ${item.label}`.toLowerCase().includes(navSearch.trim().toLowerCase())
@@ -218,7 +219,7 @@ export function DashboardPage({ onNavigate }: Props) {
         `${group.label} ${group.dropdown!.label} ${item.label}`.toLowerCase().includes(navSearch.trim().toLowerCase())
       ),
     } : undefined,
-  })).filter((group) => group.items.length > 0 || Boolean(group.dropdown?.items.length)), [navSearch]);
+  })).filter((group) => group.items.length > 0 || Boolean(group.dropdown?.items.length)), [navGroups, navSearch]);
 
   const handleProfilePatch = (patch: Partial<ProfileConfig>) => {
     setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -355,7 +356,7 @@ export function DashboardPage({ onNavigate }: Props) {
                 )}
                 <div className="flex w-full flex-col items-stretch gap-1.5">
                   {group.items.map((tab) => {
-                    const Icon = tab.icon;
+                    const Icon = NAV_ICON_MAP[tab.icon] || LayoutDashboard;
                     const active = activeTab === tab.id;
                     return (
                       <button key={`${group.label}-${tab.id}-${tab.label}`} type="button" data-tab-id={tab.id}
