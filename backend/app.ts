@@ -1387,6 +1387,14 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     message: { error: 'Too many authentication attempts. Please try again shortly.' },
   });
 
+  const socialActionLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 90,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many Social Hub actions. Please try again later.' },
+  });
+
   const checkoutLimiter = rateLimit({
     windowMs: 10 * 60 * 1000,
     max: 20,
@@ -3388,6 +3396,123 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     } catch {
       res.status(502).json({ error: 'Unable to create Tokens checkout session.' });
     }
+  });
+
+  // Social Hub: friendship requests, friends, blocks and session-based presence.
+  app.get('/api/friends', requireAuth, (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const friends = db.prepare(
+      `SELECT u.id AS userId, u.username, f.created_at AS friendsSince,
+              CASE WHEN EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) THEN 1 ELSE 0 END AS online
+       FROM friendships f
+       JOIN users u ON u.id = CASE WHEN f.requester_user_id = ? THEN f.addressee_user_id ELSE f.requester_user_id END
+       WHERE f.status = 'accepted' AND (f.requester_user_id = ? OR f.addressee_user_id = ?)
+         AND u.account_status = 'active'
+         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = ?))
+       ORDER BY online DESC, u.username COLLATE NOCASE ASC`
+    ).all(new Date().toISOString(), userId, userId, userId, userId, userId);
+    const incoming = db.prepare(
+      `SELECT f.id, u.id AS userId, u.username, f.created_at AS createdAt
+       FROM friendships f JOIN users u ON u.id = f.requester_user_id
+       WHERE f.addressee_user_id = ? AND f.status = 'pending'
+         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = ?))
+       ORDER BY f.created_at DESC`
+    ).all(userId, userId, userId);
+    const outgoing = db.prepare(
+      `SELECT f.id, u.id AS userId, u.username, f.created_at AS createdAt
+       FROM friendships f JOIN users u ON u.id = f.addressee_user_id
+       WHERE f.requester_user_id = ? AND f.status = 'pending'
+         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = ?))
+       ORDER BY f.created_at DESC`
+    ).all(userId, userId, userId);
+    const blocked = db.prepare(
+      'SELECT u.id AS userId, u.username, b.created_at AS blockedAt FROM user_blocks b JOIN users u ON u.id = b.blocked_user_id WHERE b.blocker_user_id = ? ORDER BY b.created_at DESC'
+    ).all(userId);
+    res.json({ friends, incoming, outgoing, blocked });
+  });
+
+  app.get('/api/friends/search', requireAuth, socialActionLimiter, (req: AuthedRequest, res) => {
+    const query = typeof req.query.q === 'string' ? req.query.q.trim().replace(/^@/, '') : '';
+    if (query.length < 2 || query.length > 32 || !/^[a-zA-Z0-9_.-]+$/.test(query)) {
+      res.status(400).json({ error: 'Enter at least 2 valid username characters.' }); return;
+    }
+    const pattern = `%${query}%`;
+    const users = db.prepare(
+      `SELECT u.id AS userId, u.username,
+              CASE WHEN EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) THEN 1 ELSE 0 END AS online,
+              CASE WHEN EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'accepted' AND ((f.requester_user_id = ? AND f.addressee_user_id = u.id) OR (f.addressee_user_id = ? AND f.requester_user_id = u.id))) THEN 1 ELSE 0 END AS isFriend,
+              CASE WHEN EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'pending' AND f.requester_user_id = ? AND f.addressee_user_id = u.id) THEN 1 ELSE 0 END AS requestSent,
+              CASE WHEN EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'pending' AND f.requester_user_id = u.id AND f.addressee_user_id = ?) THEN 1 ELSE 0 END AS requestReceived
+       FROM users u
+       WHERE u.id != ? AND u.account_status = 'active' AND u.username LIKE ? COLLATE NOCASE
+         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = ?))
+       ORDER BY CASE WHEN u.username = ? COLLATE NOCASE THEN 0 ELSE 1 END, u.username COLLATE NOCASE ASC LIMIT 15`
+    ).all(new Date().toISOString(), req.authUser!.id, req.authUser!.id, req.authUser!.id, req.authUser!.id, req.authUser!.id, pattern, req.authUser!.id, req.authUser!.id, query);
+    res.json({ users });
+  });
+
+  app.post('/api/friends/requests', requireAuth, socialActionLimiter, (req: AuthedRequest, res) => {
+    const targetId = typeof req.body?.userId === 'string' ? req.body.userId.trim() : '';
+    if (!targetId || targetId === req.authUser!.id) { res.status(400).json({ error: 'Choose another VEXRA user.' }); return; }
+    const target = db.prepare("SELECT id, username FROM users WHERE id = ? AND account_status = 'active'").get(targetId) as { id: string; username: string } | undefined;
+    if (!target) { res.status(404).json({ error: 'User not found.' }); return; }
+    const blocked = db.prepare('SELECT 1 FROM user_blocks WHERE (blocker_user_id = ? AND blocked_user_id = ?) OR (blocker_user_id = ? AND blocked_user_id = ?) LIMIT 1').get(req.authUser!.id, targetId, targetId, req.authUser!.id);
+    if (blocked) { res.status(409).json({ error: 'Friend requests are unavailable for this user.' }); return; }
+    const existing = db.prepare(
+      'SELECT id, requester_user_id AS requesterId, addressee_user_id AS addresseeId, status FROM friendships WHERE (requester_user_id = ? AND addressee_user_id = ?) OR (requester_user_id = ? AND addressee_user_id = ?) LIMIT 1'
+    ).get(req.authUser!.id, targetId, targetId, req.authUser!.id) as { id: string; requesterId: string; addresseeId: string; status: string } | undefined;
+    if (existing?.status === 'accepted') { res.status(409).json({ error: 'You are already friends.' }); return; }
+    if (existing?.status === 'pending') {
+      res.status(409).json({ error: existing.requesterId === req.authUser!.id ? 'Friend request already sent.' : 'This user has already sent you a request. Accept it in Incoming Requests.' }); return;
+    }
+    const now = new Date().toISOString();
+    if (existing) {
+      db.prepare("UPDATE friendships SET requester_user_id = ?, addressee_user_id = ?, status = 'pending', created_at = ?, updated_at = ? WHERE id = ?")
+        .run(req.authUser!.id, targetId, now, now, existing.id);
+    } else {
+      db.prepare("INSERT INTO friendships (id, requester_user_id, addressee_user_id, status, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?)")
+        .run(crypto.randomUUID(), req.authUser!.id, targetId, now, now);
+    }
+    res.status(201).json({ success: true, username: target.username });
+  });
+
+  app.patch('/api/friends/requests/:requestId', requireAuth, socialActionLimiter, (req: AuthedRequest, res) => {
+    const decision = req.body?.decision;
+    if (decision !== 'accepted' && decision !== 'rejected') { res.status(400).json({ error: 'Choose accept or reject.' }); return; }
+    const request = db.prepare(
+      "SELECT id, requester_user_id AS requesterId FROM friendships WHERE id = ? AND addressee_user_id = ? AND status = 'pending'"
+    ).get(req.params.requestId, req.authUser!.id) as { id: string; requesterId: string } | undefined;
+    if (!request) { res.status(404).json({ error: 'Incoming request not found.' }); return; }
+    const blocked = db.prepare('SELECT 1 FROM user_blocks WHERE (blocker_user_id = ? AND blocked_user_id = ?) OR (blocker_user_id = ? AND blocked_user_id = ?) LIMIT 1').get(req.authUser!.id, request.requesterId, request.requesterId, req.authUser!.id);
+    if (blocked) { res.status(409).json({ error: 'This request is no longer available.' }); return; }
+    db.prepare('UPDATE friendships SET status = ?, updated_at = ? WHERE id = ? AND addressee_user_id = ?')
+      .run(decision, new Date().toISOString(), request.id, req.authUser!.id);
+    res.json({ success: true, status: decision });
+  });
+
+  app.delete('/api/friends/:userId', requireAuth, socialActionLimiter, (req: AuthedRequest, res) => {
+    const otherId = req.params.userId;
+    db.prepare("DELETE FROM friendships WHERE status = 'accepted' AND ((requester_user_id = ? AND addressee_user_id = ?) OR (requester_user_id = ? AND addressee_user_id = ?))")
+      .run(req.authUser!.id, otherId, otherId, req.authUser!.id);
+    res.json({ success: true });
+  });
+
+  app.post('/api/friends/blocks/:userId', requireAuth, socialActionLimiter, (req: AuthedRequest, res) => {
+    const otherId = req.params.userId;
+    if (!otherId || otherId === req.authUser!.id) { res.status(400).json({ error: 'You cannot block this user.' }); return; }
+    const target = db.prepare('SELECT id FROM users WHERE id = ?').get(otherId);
+    if (!target) { res.status(404).json({ error: 'User not found.' }); return; }
+    const now = new Date().toISOString();
+    db.transaction(() => {
+      db.prepare('INSERT OR IGNORE INTO user_blocks (blocker_user_id, blocked_user_id, created_at) VALUES (?, ?, ?)').run(req.authUser!.id, otherId, now);
+      db.prepare('DELETE FROM friendships WHERE (requester_user_id = ? AND addressee_user_id = ?) OR (requester_user_id = ? AND addressee_user_id = ?)').run(req.authUser!.id, otherId, otherId, req.authUser!.id);
+    })();
+    res.json({ success: true });
+  });
+
+  app.delete('/api/friends/blocks/:userId', requireAuth, socialActionLimiter, (req: AuthedRequest, res) => {
+    db.prepare('DELETE FROM user_blocks WHERE blocker_user_id = ? AND blocked_user_id = ?').run(req.authUser!.id, req.params.userId);
+    res.json({ success: true });
   });
 
   app.get('/api/clans', requireAuth, (req: AuthedRequest, res) => {
