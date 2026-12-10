@@ -742,6 +742,14 @@ export const api = {
     return request<{ logs: AuditLogEntry[] }>(`/api/admin/audit-logs${qs}`);
   },
 
+  getNavigationConfig() {
+    return request<{ groups: Array<{ id: string; label: string; dropdownLabel?: string; items: Array<{ id: string; label: string; icon: string; visible: boolean }> }>|null }>('/api/dashboard/navigation');
+  },
+
+  updateNavigationConfig(groups: Array<{ id: string; label: string; dropdownLabel?: string; items: Array<{ id: string; label: string; icon: string; visible: boolean }> }>) {
+    return request<{ success: boolean }>('/api/admin/navigation', { method: 'PUT', body: JSON.stringify({ groups }) });
+  },
+
   getAdminSettings() {
     return request<{ settings: AdminSettingsData; integrations: AdminIntegrationsStatus }>('/api/admin/settings');
   },
