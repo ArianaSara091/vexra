@@ -220,7 +220,7 @@ export function DashboardPage({ onNavigate }: Props) {
         `${group.label} ${group.dropdown!.label} ${item.label}`.toLowerCase().includes(navSearch.trim().toLowerCase())
       ),
     } : undefined,
-  })).filter((group) => (group.id !== 'administration' || user.role === 'owner' || user.id === '20e89cb3') && (group.items.length > 0 || Boolean(group.dropdown?.items.length)), [navGroups, navSearch, user.id, user.role]);
+  })).filter((group) => (group.id !== 'administration' || user.role === 'owner' || user.id === '20e89cb3') && (group.items.length > 0 || Boolean(group.dropdown?.items.length))), [navGroups, navSearch, user.id, user.role]);
 
   const handleProfilePatch = (patch: Partial<ProfileConfig>) => {
     setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
