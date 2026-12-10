@@ -138,6 +138,7 @@ function isProtectedAdminIdentity(row: {
 
 function serializeAuthUser(row: {
   id: string;
+  account_number?: number;
   username: string;
   email: string;
   email_verified: number;
@@ -150,6 +151,7 @@ function serializeAuthUser(row: {
   const role = resolveUserRole(row);
   return {
     id: row.id,
+    accountNumber: row.account_number ?? null,
     username: row.username,
     email: row.email,
     emailVerified: Boolean(row.email_verified),
@@ -1582,10 +1584,11 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       if (!ownReferralCode) throw new Error('Unable to allocate a referral code.');
 
       const createAccountTx = db.transaction(() => {
+        const nextAccountNumber = Number((db.prepare('SELECT COALESCE(MAX(account_number), 0) + 1 AS next_id FROM users').get() as { next_id: number }).next_id);
         db.prepare(
-          `INSERT INTO users (id, username, email, password_hash, email_verified, is_admin, role, account_status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 0, ?, ?, 'active', ?, ?)`
-        ).run(userId, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole, now, now);
+          `INSERT INTO users (id, account_number, username, email, password_hash, email_verified, is_admin, role, account_status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 0, ?, ?, 'active', ?, ?)`
+        ).run(userId, nextAccountNumber, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole, now, now);
         db.prepare('INSERT INTO referral_accounts (user_id, code, points, created_at) VALUES (?, ?, 0, ?)')
           .run(userId, ownReferralCode, now);
         if (referringAccount && referringAccount.user_id !== userId) {
