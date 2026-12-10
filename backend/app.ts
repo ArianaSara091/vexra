@@ -5347,6 +5347,35 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     });
   });
 
+  // Workspace navigation: readable by signed-in users; editable by the configured Owner only.
+  app.get('/api/dashboard/navigation', requireAuth, (_req: AuthedRequest, res) => {
+    const row = db.prepare("SELECT navigation_json FROM admin_settings WHERE id = 'global'").get() as { navigation_json?: string } | undefined;
+    if (!row?.navigation_json) { res.json({ groups: null }); return; }
+    try { res.json({ groups: JSON.parse(row.navigation_json) }); }
+    catch { res.json({ groups: null }); }
+  });
+
+  app.put('/api/admin/navigation', requireOwner, (req: AuthedRequest, res) => {
+    const groups = req.body?.groups;
+    if (!Array.isArray(groups) || groups.length > 20) { res.status(400).json({ error: 'Invalid navigation configuration.' }); return; }
+    const allowed = new Set(['overview','shop','clans','editor','look','backgrounds','effects','music','links','widgets','christmas-tree','lucky-wheel','analytics','settings','badges','custom-domains']);
+    const seen = new Set<string>();
+    for (const group of groups) {
+      if (!group || typeof group.id !== 'string' || typeof group.label !== 'string' || !group.label.trim() || group.label.length > 40 || !Array.isArray(group.items) || group.items.length > 30) { res.status(400).json({ error: 'Invalid category details.' }); return; }
+      if (group.dropdownLabel !== undefined && (typeof group.dropdownLabel !== 'string' || group.dropdownLabel.length > 40)) { res.status(400).json({ error: 'Invalid dropdown label.' }); return; }
+      for (const item of group.items) {
+        if (!item || !allowed.has(item.id) || typeof item.label !== 'string' || !item.label.trim() || item.label.length > 40 || typeof item.icon !== 'string' || item.icon.length > 40 || typeof item.visible !== 'boolean') { res.status(400).json({ error: 'Invalid or duplicate navigation item.' }); return; }
+        seen.add(item.id);
+      }
+    }
+    const now = new Date().toISOString();
+    db.prepare("UPDATE admin_settings SET navigation_json = ?, updated_by = ?, updated_at = ? WHERE id = 'global'")
+      .run(JSON.stringify(groups), req.authUser!.id, now);
+    db.prepare("INSERT INTO audit_logs (id, action, actor_user_id, actor_username, actor_role, reason, metadata_json, created_at) VALUES (?, 'navigation_updated', ?, ?, ?, 'Updated workspace sidebar navigation', ?, ?)")
+      .run(crypto.randomUUID(), req.authUser!.id, req.authUser!.username, req.authUser!.role || 'owner', JSON.stringify({ groupCount: groups.length, itemCount: seen.size }), now);
+    res.json({ success: true });
+  });
+
   // Admin: Settings (Read for Owner/Admin; Write for Owner only — never returns secrets or env values)
   app.get('/api/admin/settings', requireAdmin, (_req: AuthedRequest, res) => {
     const s = getAdminSettings();
