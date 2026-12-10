@@ -6299,7 +6299,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       db.prepare('DELETE FROM profile_dislikes WHERE profile_user_id=? AND user_id=?').run(target.id,req.authUser!.id);
       db.prepare('INSERT OR IGNORE INTO profile_likes(profile_user_id,user_id,created_at) VALUES(?,?,?)').run(target.id,req.authUser!.id,new Date().toISOString());
     }
-    const count=(db.prepare('SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?').get(target.id) as {count:number}).count;
+    const likeCount=(db.prepare('SELECT COUNT(*) AS count FROM profile_likes WHERE profile_user_id=?').get(target.id) as {count:number}).count;
     const dislikeCount=(db.prepare('SELECT COUNT(*) AS count FROM profile_dislikes WHERE profile_user_id=?').get(target.id) as {count:number}).count;
     res.json({liked:!exists,likeCount,dislikeCount,disliked:false});
   });

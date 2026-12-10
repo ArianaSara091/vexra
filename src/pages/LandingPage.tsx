@@ -5,7 +5,7 @@ import { useAuth } from '../lib/authContext';
 import {
   HERO_BACKDROP_IMAGE,
 } from '../lib/constants';
-import { AwardedBadge, CustomButton, FeaturedProfile, ProfileData, SocialLink } from '../types/vexra';
+import { AwardedBadge, CustomButton, FeaturedProfile, ProfileConfig, SocialLink } from '../types/vexra';
 import { ProfileRenderer } from '../components/ProfileRenderer';
 import { SiteNoticesBar } from '../components/SiteNoticesBar';
 
@@ -23,7 +23,7 @@ export function LandingPage({ onNavigate }: Props) {
   }>({ checking: false });
   const [featured, setFeatured] = useState<FeaturedProfile[]>([]);
   const [loadingFeatured, setLoadingFeatured] = useState(true);
-  const [ownerProfiles, setOwnerProfiles] = useState<Array<{ username: string; profile: ProfileData; socialLinks: SocialLink[]; customButtons: CustomButton[]; badges: AwardedBadge[] }>>([]);
+  const [ownerProfiles, setOwnerProfiles] = useState<Array<{ username: string; profile: ProfileConfig; socialLinks: SocialLink[]; customButtons: CustomButton[]; badges: AwardedBadge[] }>>([]);
   const [ownersVisible, setOwnersVisible] = useState(false);
   const ownersSectionRef = useRef<HTMLElement | null>(null);
 
