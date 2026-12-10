@@ -2357,6 +2357,46 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     }
   });
 
+  app.post('/api/admin/tokens/all', requireOwner, (req: AuthedRequest, res) => {
+    const amount = Number(req.body?.amount);
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000) {
+      res.status(400).json({ error: 'Enter a whole number between 1 and 1,000,000,000 Tokens per user.' }); return;
+    }
+    if (!reason) { res.status(400).json({ error: 'A reason is required for this bulk token adjustment.' }); return; }
+    const now = new Date().toISOString();
+    try {
+      const result = db.transaction(() => {
+        const users = db.prepare('SELECT id, username FROM users ORDER BY created_at ASC').all() as Array<{ id: string; username: string }>;
+        const insertWallet = db.prepare('INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)');
+        const readWallet = db.prepare('SELECT balance FROM token_wallets WHERE user_id = ?');
+        const updateWallet = db.prepare('UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?');
+        const insertTransaction = db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'admin_adjustment', ?, ?, ?)");
+        for (const target of users) {
+          insertWallet.run(target.id, now);
+          const wallet = readWallet.get(target.id) as { balance: number };
+          const nextBalance = Number(wallet.balance || 0) + amount;
+          if (!Number.isSafeInteger(nextBalance)) throw new Error('TOKEN_BALANCE_OVERFLOW');
+          updateWallet.run(nextBalance, now, target.id);
+          insertTransaction.run(crypto.randomUUID(), target.id, amount, nextBalance, `admin-token-bulk:${crypto.randomUUID()}`, reason, now);
+        }
+        recordAuditLog({
+          action: 'tokens_bulk_adjusted',
+          actor: { id: req.authUser!.id, username: req.authUser!.username, role: req.authUser!.role },
+          reason,
+          metadata: { amountPerUser: amount, updatedUsers: users.length, totalTokensAdded: amount * users.length },
+        });
+        return { updatedUsers: users.length, totalTokensAdded: amount * users.length };
+      })();
+      res.json({ success: true, ...result, message: `Added ${amount.toLocaleString()} Tokens to ${result.updatedUsers.toLocaleString()} users.` });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'TOKEN_BALANCE_OVERFLOW') {
+        res.status(400).json({ error: 'A user balance would exceed the supported safe integer range.' }); return;
+      }
+      res.status(500).json({ error: 'Unable to apply the bulk token adjustment.' });
+    }
+  });
+
   app.get('/api/admin/shop/orders', requireOwner, (_req: AuthedRequest, res) => {
     const orders = db.prepare(
       `SELECT o.id, o.user_id AS userId, u.username, u.email, o.product_name AS productName,
