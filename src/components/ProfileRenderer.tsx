@@ -203,7 +203,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       {useCrimsonGlass && <style>{CRIMSON_GLASS_PROFILE_CSS}</style>}
       {lookMusic && <style>{LOOK_MUSIC_PROFILE_CSS}</style>}
       {lookRain && !isPreview && <div className="vexra-rain-layer" aria-hidden="true" />}
-      <style>{".vexra-profile-root, .vexra-profile-root * { box-sizing: border-box; }\n.vexra-profile-root { width: 100%; min-width: 0; overflow-x: clip; }\n.vexra-profile-viewport { width: 100%; min-width: 0; }\n.vexra-profile-card { min-width: 0; }\n.vexra-profile-card img, .vexra-profile-card video { max-width: 100%; }\n.vexra-profile-card a, .vexra-profile-card p { overflow-wrap: anywhere; }\n@media (min-width: 1024px) { .vexra-profile-card { width: min(100%, 760px); } .vexra-profile-card[data-card-layout=wide] { width: min(100%, 1040px); } }\n@media (max-width: 640px) {\n  .vexra-profile-viewport { align-items: flex-start; }\n  .vexra-profile-card { width: 100%; }\n  .vexra-profile-card .vexra-card-identity { flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }\n  .vexra-profile-card .vexra-card-details { width: 100%; flex: none; text-align: center; }\n  .vexra-profile-card .vexra-card-details > div:first-child { width: 100%; }\n  .vexra-profile-card .vexra-card-details h1 { overflow-wrap: anywhere; }\n  .vexra-profile-card .vexra-card-details > div:first-child > div:first-child { justify-content: center; flex-wrap: nowrap; gap: 5px; width: 100%; }\n  .vexra-profile-card .vexra-card-details > div:first-child > div:first-child h1 { flex: 0 1 auto; min-width: 0; font-size: clamp(18px, 5vw, 23px); }\n  .vexra-profile-card .vexra-badge-showcase { flex: 0 1 auto; display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 3px; padding: 4px 7px; border: 1px solid rgba(244,213,141,.42); border-radius: 999px; background: rgba(8,10,16,.48); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }\n  .vexra-profile-card .vexra-badge-showcase button { width: 24px; height: 24px; min-width: 24px; justify-content: center; gap: 0; padding: 3px; border-radius: 999px; }\n  .vexra-profile-card .vexra-badge-showcase button svg { width: 16px; height: 16px; }\n  .vexra-profile-card .vexra-badge-showcase button span { display: none; }\n}"}</style>\n
+      <style>{".vexra-profile-root, .vexra-profile-root * { box-sizing: border-box; }\n.vexra-profile-root { width: 100%; min-width: 0; overflow-x: clip; }\n.vexra-profile-viewport { width: 100%; min-width: 0; }\n.vexra-profile-card { min-width: 0; }\n.vexra-profile-card img, .vexra-profile-card video { max-width: 100%; }\n.vexra-profile-card a, .vexra-profile-card p { overflow-wrap: anywhere; }\n@media (min-width: 1024px) { .vexra-profile-card { width: min(100%, 760px); } .vexra-profile-card[data-card-layout=wide] { width: min(100%, 1040px); } }\n@media (max-width: 640px) {\n  .vexra-profile-viewport { align-items: flex-start; }\n  .vexra-profile-card { width: 100%; }\n  .vexra-profile-card .vexra-card-identity { flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }\n  .vexra-profile-card .vexra-card-details { width: 100%; flex: none; text-align: center; }\n  .vexra-profile-card .vexra-card-details > div:first-child { width: 100%; }\n  .vexra-profile-card .vexra-card-details h1 { overflow-wrap: anywhere; }\n  .vexra-profile-card .vexra-card-details > div:first-child > div:first-child { justify-content: center; width: 100%; }\n  .vexra-profile-card .vexra-card-details > div:first-child > div:first-child h1 { min-width: 0; font-size: clamp(18px, 5vw, 23px); }\n  .vexra-profile-card .vexra-badge-showcase { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px; margin: 7px auto 0; padding: 4px 7px; border: 1px solid rgba(244,213,141,.42); border-radius: 999px; background: rgba(8,10,16,.48); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }\n  .vexra-profile-card .vexra-badge-showcase button { width: 24px; height: 24px; min-width: 24px; justify-content: center; gap: 0; padding: 3px; border-radius: 999px; }\n  .vexra-profile-card .vexra-badge-showcase button svg { width: 16px; height: 16px; }\n  .vexra-profile-card .vexra-badge-showcase button span { display: none; }\n}"}</style>\n
       {showIntroWarning && (
         <div
           aria-hidden="true"
@@ -408,42 +408,42 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
               <div className={`vexra-card-details min-w-0 ${cardLayout === 'centered' ? 'w-full flex-none space-y-2' : 'flex-1 space-y-2'}`}>
               <div className="min-w-0 max-w-full">
-                <div className={`flex min-w-0 flex-row flex-wrap items-center gap-2 ${isCentered ? 'justify-center' : 'justify-start'}`}>
+                <div className={`flex min-w-0 items-center ${isCentered ? 'justify-center' : 'justify-start'}`}>
                   <h1 className="max-w-full truncate text-2xl sm:text-3xl font-semibold tracking-tight" style={{ color: accent }}>
                     {profile.displayName || profile.username}
                   </h1>
-
-                  {lookBadges && badges.length > 0 && (
-                    <div className="vexra-badge-showcase flex max-w-full flex-wrap items-center justify-center gap-1 border-0 bg-transparent p-0 shadow-none">
-                      {badges.map((badge) => {
-                        const isVexraOwner = badge.id === 'owner';
-                        const badgeColor = isVexraOwner ? '#F4D58D' : (/^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent);
-                        const isSelected = selectedBadge?.id === badge.id;
-                        return (
-                          <span key={badge.id} className="relative inline-flex">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))}
-                              title={badge.name}
-                              aria-label={badge.name + ' badge'}
-                              aria-pressed={isSelected}
-                              className="flex items-center gap-1 rounded-full px-1.5 py-0.5 transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 cursor-pointer"
-                              style={{ color: badgeColor, ['--tw-ring-color' as string]: badgeColor }}
-                            >
-                              <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-3 w-3" />
-                              <span className="text-[9px] font-semibold text-white/85">{badge.name}</span>
-                            </button>
-                            {isSelected && (
-                              <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#17191f]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">
-                                {badge.name}
-                              </span>
-                            )}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
+
+                {lookBadges && badges.length > 0 && (
+                  <div className={`vexra-badge-showcase mt-2 flex w-fit max-w-full flex-wrap items-center gap-1 border-0 bg-transparent p-0 shadow-none ${isCentered ? 'mx-auto justify-center' : 'justify-start'}`}>
+                    {badges.map((badge) => {
+                      const isVexraOwner = badge.id === 'owner';
+                      const badgeColor = isVexraOwner ? '#F4D58D' : (/^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent);
+                      const isSelected = selectedBadge?.id === badge.id;
+                      return (
+                        <span key={badge.id} className="relative inline-flex">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))}
+                            title={badge.name}
+                            aria-label={badge.name + ' badge'}
+                            aria-pressed={isSelected}
+                            className="flex items-center gap-1 rounded-full px-1.5 py-0.5 transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 cursor-pointer"
+                            style={{ color: badgeColor, ['--tw-ring-color' as string]: badgeColor }}
+                          >
+                            <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-3 w-3" />
+                            <span className="text-[9px] font-semibold text-white/85">{badge.name}</span>
+                          </button>
+                          {isSelected && (
+                            <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#17191f]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">
+                              {badge.name}
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <div
                   className={`mt-1 flex flex-wrap items-center gap-2 text-xs text-[#A1A7B3] ${
