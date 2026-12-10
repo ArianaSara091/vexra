@@ -88,7 +88,7 @@ interface AuthedRequest extends Request {
 }
 
 function resolveUserRole(row: { id?: string; email: string; role?: string; is_admin?: number; staff_role?: number }): UserRole {
-  if (row.id && config.ownerUserId && row.id === config.ownerUserId) return 'owner';
+  if (row.id && config.ownerUserIds.includes(row.id)) return 'owner';
   const emailLower = (row.email || '').toLowerCase();
   const adminIdx = config.adminEmails.indexOf(emailLower);
   if (adminIdx === 0) return 'owner';
@@ -429,7 +429,7 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
 function hasConfiguredOwnerBadge(userId: string | undefined): boolean {
   // A stale or manually inserted Owner badge must never grant administrative access.
   // Both the configured server identity and its reserved badge are required.
-  if (!userId || !config.ownerUserId || userId !== config.ownerUserId) return false;
+  if (!userId || !config.ownerUserIds.includes(userId)) return false;
   return Boolean(
     db.prepare("SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = 'owner' LIMIT 1").get(userId)
   );
