@@ -26,6 +26,7 @@ const DEFAULTS: NavigationGroupConfig[] = [
     { id: 'badges', label: 'Insigne', icon: 'Award', visible: true }, { id: 'custom-domains', label: 'Domains', icon: 'Globe', visible: true },
     { id: 'clans', label: 'Clans', icon: 'ShieldCheck', visible: true },
   ]},
+  { id: 'administration', label: 'Administration', items: [{ id: 'admin-panel', label: 'Admin Panel', icon: 'Shield', visible: true }] },
 ];
 const inputClass = 'w-full rounded-lg border border-white/10 bg-[#0B0D12] px-3 py-2 text-sm text-white outline-none focus:border-sky-400/50';
 export function OwnerNavigationManagerSection() {
@@ -51,7 +52,7 @@ export function OwnerNavigationManagerSection() {
       {group.dropdownLabel!==undefined&&<input aria-label="Dropdown name" className={inputClass} value={group.dropdownLabel} maxLength={40} placeholder="Dropdown label" onChange={e=>updateGroup(gi,{dropdownLabel:e.target.value})}/>}
       {group.items.map((item,ii)=><div key={item.id} className="grid grid-cols-1 gap-2 rounded-lg border border-white/[0.06] bg-black/20 p-3 md:grid-cols-[1fr_130px_auto_auto_auto] md:items-center">
         <input aria-label={item.id+' label'} className={inputClass} value={item.label} maxLength={40} onChange={e=>updateItem(gi,ii,{label:e.target.value})}/>
-        <select aria-label="Move to category" className={inputClass} value={group.id} onChange={e=>moveItemToGroup(gi,ii,e.target.value)}>{groups.map(g=><option key={g.id} value={g.id}>In: {g.label}</option>)}</select><select aria-label="Icon" className={inputClass} value={item.icon} onChange={e=>updateItem(gi,ii,{icon:e.target.value})}>{['LayoutDashboard','Coins','ShieldCheck','UserCog','Palette','Image','MousePointer','Music','Link2','LayoutGrid','TreePine','Gift','BarChart3','Settings','Award','Globe'].map(icon=><option key={icon} value={icon}>{icon}</option>)}</select>
+        <select aria-label="Move to category" className={inputClass} value={group.id} onChange={e=>moveItemToGroup(gi,ii,e.target.value)}>{groups.map(g=><option key={g.id} value={g.id}>In: {g.label}</option>)}</select><select aria-label="Icon" className={inputClass} value={item.icon} onChange={e=>updateItem(gi,ii,{icon:e.target.value})}>{['LayoutDashboard','Coins','Shield','ShieldCheck','UserCog','Palette','Image','MousePointer','Music','Link2','LayoutGrid','TreePine','Gift','BarChart3','Settings','Award','Globe'].map(icon=><option key={icon} value={icon}>{icon}</option>)}</select>
         <label className="flex items-center gap-2 text-xs text-[#C4C9D4]"><input type="checkbox" checked={item.visible} onChange={e=>updateItem(gi,ii,{visible:e.target.checked})}/> Visible</label>
         <button type="button" title="Move item up" onClick={()=>moveItem(gi,ii,-1)} className="rounded-lg border border-white/10 p-2 text-white"><ArrowUp size={15}/></button>
         <button type="button" title="Move item down" onClick={()=>moveItem(gi,ii,1)} className="rounded-lg border border-white/10 p-2 text-white"><ArrowDown size={15}/></button>
