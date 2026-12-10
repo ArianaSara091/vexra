@@ -4,7 +4,7 @@ import { api } from '../../lib/api';
 import { AnalyticsResponse } from '../../types';
 
 export function AnalyticsPanel() {
-  const [range, setRange] = useState<'7d' | '30d' | 'all'>('7d');
+  const [range, setRange] = useState<'7d' | '14d' | '30d'>('7d');
   const [data, setData] = useState<AnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
