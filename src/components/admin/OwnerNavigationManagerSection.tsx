@@ -33,7 +33,7 @@ export function OwnerNavigationManagerSection() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
-  useEffect(() => { api.getNavigationConfig().then(r => setGroups(r.groups)).catch(() => setGroups(DEFAULTS)).finally(() => setLoading(false)); }, []);
+  useEffect(() => { api.getNavigationConfig().then(r => setGroups(r.groups || DEFAULTS)).catch(() => setGroups(DEFAULTS)).finally(() => setLoading(false)); }, []);
   const updateGroup = (index: number, patch: Partial<NavigationGroupConfig>) => setGroups(prev => prev.map((g,i)=>i===index?{...g,...patch}:g));
   const moveGroup = (index:number, delta:number) => setGroups(prev => { const next=[...prev]; const target=index+delta; if(target<0||target>=next.length)return prev; [next[index],next[target]]=[next[target],next[index]]; return next; });
   const updateItem = (gi:number, ii:number, patch:Partial<NavigationItemConfig>) => setGroups(prev=>prev.map((g,i)=>i===gi?{...g,items:g.items.map((item,j)=>j===ii?{...item,...patch}:item)}:g));
