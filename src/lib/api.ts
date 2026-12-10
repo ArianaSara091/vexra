@@ -102,6 +102,27 @@ export const api = {
       body: JSON.stringify({ color }),
     });
   },
+  getFriends() {
+    return request<{ friends: Array<{ userId: string; username: string; friendsSince: string; online: boolean | number }>; incoming: Array<{ id: string; userId: string; username: string; createdAt: string }>; outgoing: Array<{ id: string; userId: string; username: string; createdAt: string }>; blocked: Array<{ userId: string; username: string; blockedAt: string }> }>('/api/friends');
+  },
+  searchFriendsUsers(query: string) {
+    return request<{ users: Array<{ userId: string; username: string; online: boolean | number; isFriend: boolean | number; requestSent: boolean | number; requestReceived: boolean | number }> }>(`/api/friends/search?q=${encodeURIComponent(query)}`);
+  },
+  sendFriendRequest(userId: string) {
+    return request<{ success: boolean; username: string }>('/api/friends/requests', { method: 'POST', body: JSON.stringify({ userId }) });
+  },
+  respondFriendRequest(requestId: string, decision: 'accepted' | 'rejected') {
+    return request<{ success: boolean; status: string }>(`/api/friends/requests/${encodeURIComponent(requestId)}`, { method: 'PATCH', body: JSON.stringify({ decision }) });
+  },
+  removeFriend(userId: string) {
+    return request<{ success: boolean }>(`/api/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+  },
+  blockFriendUser(userId: string) {
+    return request<{ success: boolean }>(`/api/friends/blocks/${encodeURIComponent(userId)}`, { method: 'POST', body: JSON.stringify({}) });
+  },
+  unblockFriendUser(userId: string) {
+    return request<{ success: boolean }>(`/api/friends/blocks/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+  },
   getClans() {
     return request<{ clans: Array<{ id: string; name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; color: string; guildTagIcon: string; ownerUserId: string; createdAt: string; memberCount: number }>; membership: { clanId: string; role: string } | null; balance: number; createCost: number }>('/api/clans');
   },
