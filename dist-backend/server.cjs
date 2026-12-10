@@ -48118,6 +48118,21 @@ var SCHEMA_SQL = `
     FOREIGN KEY(blocker_user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY(blocked_user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+  CREATE TABLE IF NOT EXISTS friendships (
+    id TEXT PRIMARY KEY,
+    requester_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    addressee_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK (requester_user_id != addressee_user_id)
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_friendships_pair ON friendships(
+    CASE WHEN requester_user_id < addressee_user_id THEN requester_user_id ELSE addressee_user_id END,
+    CASE WHEN requester_user_id < addressee_user_id THEN addressee_user_id ELSE requester_user_id END
+  );
+  CREATE INDEX IF NOT EXISTS idx_friendships_addressee_status ON friendships(addressee_user_id, status, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_friendships_requester_status ON friendships(requester_user_id, status, created_at DESC);
   CREATE TABLE IF NOT EXISTS profile_showcase (
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '', snapshot_json TEXT NOT NULL,
@@ -50152,6 +50167,13 @@ function createBackendApp(options) {
     legacyHeaders: false,
     message: { error: "Too many authentication attempts. Please try again shortly." }
   });
+  const socialActionLimiter = (0, import_express_rate_limit.default)({
+    windowMs: 15 * 60 * 1e3,
+    max: 90,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many Social Hub actions. Please try again later." }
+  });
   const checkoutLimiter = (0, import_express_rate_limit.default)({
     windowMs: 10 * 60 * 1e3,
     max: 20,
@@ -51862,6 +51884,140 @@ function createBackendApp(options) {
     } catch {
       res.status(502).json({ error: "Unable to create Tokens checkout session." });
     }
+  });
+  app.get("/api/friends", requireAuth, (req, res) => {
+    const userId = req.authUser.id;
+    const friends = db.prepare(
+      `SELECT u.id AS userId, u.username, f.created_at AS friendsSince,
+              CASE WHEN EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) THEN 1 ELSE 0 END AS online
+       FROM friendships f
+       JOIN users u ON u.id = CASE WHEN f.requester_user_id = ? THEN f.addressee_user_id ELSE f.requester_user_id END
+       WHERE f.status = 'accepted' AND (f.requester_user_id = ? OR f.addressee_user_id = ?)
+         AND u.account_status = 'active'
+         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = ?))
+       ORDER BY online DESC, u.username COLLATE NOCASE ASC`
+    ).all((/* @__PURE__ */ new Date()).toISOString(), userId, userId, userId, userId, userId);
+    const incoming = db.prepare(
+      `SELECT f.id, u.id AS userId, u.username, f.created_at AS createdAt
+       FROM friendships f JOIN users u ON u.id = f.requester_user_id
+       WHERE f.addressee_user_id = ? AND f.status = 'pending'
+         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = ?))
+       ORDER BY f.created_at DESC`
+    ).all(userId, userId, userId);
+    const outgoing = db.prepare(
+      `SELECT f.id, u.id AS userId, u.username, f.created_at AS createdAt
+       FROM friendships f JOIN users u ON u.id = f.addressee_user_id
+       WHERE f.requester_user_id = ? AND f.status = 'pending'
+         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = ?))
+       ORDER BY f.created_at DESC`
+    ).all(userId, userId, userId);
+    const blocked = db.prepare(
+      "SELECT u.id AS userId, u.username, b.created_at AS blockedAt FROM user_blocks b JOIN users u ON u.id = b.blocked_user_id WHERE b.blocker_user_id = ? ORDER BY b.created_at DESC"
+    ).all(userId);
+    res.json({ friends, incoming, outgoing, blocked });
+  });
+  app.get("/api/friends/search", requireAuth, socialActionLimiter, (req, res) => {
+    const query = typeof req.query.q === "string" ? req.query.q.trim().replace(/^@/, "") : "";
+    if (query.length < 2 || query.length > 32 || !/^[a-zA-Z0-9_.-]+$/.test(query)) {
+      res.status(400).json({ error: "Enter at least 2 valid username characters." });
+      return;
+    }
+    const pattern = `%${query}%`;
+    const users = db.prepare(
+      `SELECT u.id AS userId, u.username,
+              CASE WHEN EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) THEN 1 ELSE 0 END AS online,
+              CASE WHEN EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'accepted' AND ((f.requester_user_id = ? AND f.addressee_user_id = u.id) OR (f.addressee_user_id = ? AND f.requester_user_id = u.id))) THEN 1 ELSE 0 END AS isFriend,
+              CASE WHEN EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'pending' AND f.requester_user_id = ? AND f.addressee_user_id = u.id) THEN 1 ELSE 0 END AS requestSent,
+              CASE WHEN EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'pending' AND f.requester_user_id = u.id AND f.addressee_user_id = ?) THEN 1 ELSE 0 END AS requestReceived
+       FROM users u
+       WHERE u.id != ? AND u.account_status = 'active' AND u.username LIKE ? COLLATE NOCASE
+         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = ?))
+       ORDER BY CASE WHEN u.username = ? COLLATE NOCASE THEN 0 ELSE 1 END, u.username COLLATE NOCASE ASC LIMIT 15`
+    ).all((/* @__PURE__ */ new Date()).toISOString(), req.authUser.id, req.authUser.id, req.authUser.id, req.authUser.id, req.authUser.id, pattern, req.authUser.id, req.authUser.id, query);
+    res.json({ users });
+  });
+  app.post("/api/friends/requests", requireAuth, socialActionLimiter, (req, res) => {
+    const targetId = typeof req.body?.userId === "string" ? req.body.userId.trim() : "";
+    if (!targetId || targetId === req.authUser.id) {
+      res.status(400).json({ error: "Choose another VEXRA user." });
+      return;
+    }
+    const target = db.prepare("SELECT id, username FROM users WHERE id = ? AND account_status = 'active'").get(targetId);
+    if (!target) {
+      res.status(404).json({ error: "User not found." });
+      return;
+    }
+    const blocked = db.prepare("SELECT 1 FROM user_blocks WHERE (blocker_user_id = ? AND blocked_user_id = ?) OR (blocker_user_id = ? AND blocked_user_id = ?) LIMIT 1").get(req.authUser.id, targetId, targetId, req.authUser.id);
+    if (blocked) {
+      res.status(409).json({ error: "Friend requests are unavailable for this user." });
+      return;
+    }
+    const existing = db.prepare(
+      "SELECT id, requester_user_id AS requesterId, addressee_user_id AS addresseeId, status FROM friendships WHERE (requester_user_id = ? AND addressee_user_id = ?) OR (requester_user_id = ? AND addressee_user_id = ?) LIMIT 1"
+    ).get(req.authUser.id, targetId, targetId, req.authUser.id);
+    if (existing?.status === "accepted") {
+      res.status(409).json({ error: "You are already friends." });
+      return;
+    }
+    if (existing?.status === "pending") {
+      res.status(409).json({ error: existing.requesterId === req.authUser.id ? "Friend request already sent." : "This user has already sent you a request. Accept it in Incoming Requests." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    if (existing) {
+      db.prepare("UPDATE friendships SET requester_user_id = ?, addressee_user_id = ?, status = 'pending', created_at = ?, updated_at = ? WHERE id = ?").run(req.authUser.id, targetId, now, now, existing.id);
+    } else {
+      db.prepare("INSERT INTO friendships (id, requester_user_id, addressee_user_id, status, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?)").run(import_crypto4.default.randomUUID(), req.authUser.id, targetId, now, now);
+    }
+    res.status(201).json({ success: true, username: target.username });
+  });
+  app.patch("/api/friends/requests/:requestId", requireAuth, socialActionLimiter, (req, res) => {
+    const decision = req.body?.decision;
+    if (decision !== "accepted" && decision !== "rejected") {
+      res.status(400).json({ error: "Choose accept or reject." });
+      return;
+    }
+    const request = db.prepare(
+      "SELECT id, requester_user_id AS requesterId FROM friendships WHERE id = ? AND addressee_user_id = ? AND status = 'pending'"
+    ).get(req.params.requestId, req.authUser.id);
+    if (!request) {
+      res.status(404).json({ error: "Incoming request not found." });
+      return;
+    }
+    const blocked = db.prepare("SELECT 1 FROM user_blocks WHERE (blocker_user_id = ? AND blocked_user_id = ?) OR (blocker_user_id = ? AND blocked_user_id = ?) LIMIT 1").get(req.authUser.id, request.requesterId, request.requesterId, req.authUser.id);
+    if (blocked) {
+      res.status(409).json({ error: "This request is no longer available." });
+      return;
+    }
+    db.prepare("UPDATE friendships SET status = ?, updated_at = ? WHERE id = ? AND addressee_user_id = ?").run(decision, (/* @__PURE__ */ new Date()).toISOString(), request.id, req.authUser.id);
+    res.json({ success: true, status: decision });
+  });
+  app.delete("/api/friends/:userId", requireAuth, socialActionLimiter, (req, res) => {
+    const otherId = req.params.userId;
+    db.prepare("DELETE FROM friendships WHERE status = 'accepted' AND ((requester_user_id = ? AND addressee_user_id = ?) OR (requester_user_id = ? AND addressee_user_id = ?))").run(req.authUser.id, otherId, otherId, req.authUser.id);
+    res.json({ success: true });
+  });
+  app.post("/api/friends/blocks/:userId", requireAuth, socialActionLimiter, (req, res) => {
+    const otherId = req.params.userId;
+    if (!otherId || otherId === req.authUser.id) {
+      res.status(400).json({ error: "You cannot block this user." });
+      return;
+    }
+    const target = db.prepare("SELECT id FROM users WHERE id = ?").get(otherId);
+    if (!target) {
+      res.status(404).json({ error: "User not found." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    db.transaction(() => {
+      db.prepare("INSERT OR IGNORE INTO user_blocks (blocker_user_id, blocked_user_id, created_at) VALUES (?, ?, ?)").run(req.authUser.id, otherId, now);
+      db.prepare("DELETE FROM friendships WHERE (requester_user_id = ? AND addressee_user_id = ?) OR (requester_user_id = ? AND addressee_user_id = ?)").run(req.authUser.id, otherId, otherId, req.authUser.id);
+    })();
+    res.json({ success: true });
+  });
+  app.delete("/api/friends/blocks/:userId", requireAuth, socialActionLimiter, (req, res) => {
+    db.prepare("DELETE FROM user_blocks WHERE blocker_user_id = ? AND blocked_user_id = ?").run(req.authUser.id, req.params.userId);
+    res.json({ success: true });
   });
   app.get("/api/clans", requireAuth, (req, res) => {
     const clans = db.prepare(
@@ -53579,7 +53735,7 @@ function createBackendApp(options) {
       res.status(400).json({ error: "Invalid navigation configuration." });
       return;
     }
-    const allowed = /* @__PURE__ */ new Set(["overview", "admin-panel", "shop", "clans", "editor", "look", "backgrounds", "effects", "music", "links", "widgets", "christmas-tree", "lucky-wheel", "analytics", "settings", "badges", "custom-domains"]);
+    const allowed = /* @__PURE__ */ new Set(["overview", "admin-panel", "shop", "clans", "friends", "editor", "look", "backgrounds", "effects", "music", "links", "widgets", "christmas-tree", "lucky-wheel", "analytics", "settings", "badges", "custom-domains"]);
     const seen = /* @__PURE__ */ new Set();
     for (const group of groups) {
       if (!group || typeof group.id !== "string" || typeof group.label !== "string" || !group.label.trim() || group.label.length > 40 || !Array.isArray(group.items) || group.items.length > 30) {
