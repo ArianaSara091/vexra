@@ -1007,23 +1007,15 @@ export function AdminPage({ onNavigate }: Props) {
                       <span className="text-[11px] font-medium text-emerald-200">Owner session verified</span>
                     </div>
                   </div>
-                  <div className="relative mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                  <div className="relative mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
                     {[
                       { id: 'users', label: 'Users', detail: 'Accounts & access', icon: Users, tint: 'text-sky-300' },
-                      { id: 'staff', label: 'Team & Roles', detail: 'Staff permissions', icon: ShieldCheck, tint: 'text-emerald-300' },
-                      { id: 'premium', label: 'Premium', detail: 'Plans & memberships', icon: Crown, tint: 'text-amber-300' },
-                      { id: 'shop-management', label: 'Shop', detail: 'Products, prices & orders', icon: Gift, tint: 'text-fuchsia-300' },
-                      { id: 'token-management', label: 'Tokens', detail: 'Balances & economy', icon: Sparkles, tint: 'text-violet-300' },
-                      { id: 'reward-management', label: 'Rewards', detail: 'Catalog & claims', icon: Gift, tint: 'text-orange-300' },
+                      { id: 'premium', label: 'Premium', detail: 'Memberships', icon: Crown, tint: 'text-amber-300' },
+                      { id: 'shop-management', label: 'Shop', detail: 'Products & orders', icon: Gift, tint: 'text-fuchsia-300' },
+                      { id: 'token-management', label: 'Tokens', detail: 'Balances & packs', icon: Sparkles, tint: 'text-violet-300' },
                       { id: 'badge-management', label: 'Badges', detail: 'Catalog & awards', icon: ShieldCheck, tint: 'text-emerald-300' },
-                      { id: 'giveaways', label: 'Giveaways', detail: 'Winners & grants', icon: Gift, tint: 'text-pink-300' },
-                      { id: 'content', label: 'Website Content', detail: 'Announcements & banners', icon: Megaphone, tint: 'text-cyan-300' },
-                      { id: 'custom-domains', label: 'Custom Domains', detail: 'Requests & URLs', icon: Globe, tint: 'text-sky-300' },
-                      { id: 'settings', label: 'Platform Settings', detail: 'Global configuration', icon: Settings, tint: 'text-[#9EA6B5]' },
-                      { id: 'audit', label: 'Security & Logs', detail: 'Administrative history', icon: ScrollText, tint: 'text-rose-300' },
-                      { id: 'investigation', label: 'Diagnostics', detail: 'Premium investigations', icon: ShieldAlert, tint: 'text-amber-300' },
-                      { id: 'ai-studio', label: 'AI Studio', detail: 'Owner assistant', icon: Sparkles, tint: 'text-violet-300' },
-                    ].filter((item) => visibleTabs.some((tab) => tab.id === item.id)).map((item) => {
+                      { id: 'settings', label: 'Settings', detail: 'Platform controls', icon: Settings, tint: 'text-[#9EA6B5]' },
+                    ].map((item) => {
                       const Icon = item.icon;
                       return (
                         <button key={item.id} type="button" onClick={() => handleTabSelect(item.id as AdminTabId)} className="group flex min-w-0 items-center gap-2.5 rounded-xl border border-white/[0.08] bg-black/20 px-3 py-3 text-left transition hover:-translate-y-0.5 hover:border-[#168BFF]/40 hover:bg-[#168BFF]/[0.08]">
