@@ -1250,21 +1250,42 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
 
   app.use(express.json({ limit: '1mb' }));
   app.get('/api/lucky-wheel/status', requireAuth, (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    refreshExpiredPremiumIfNeeded(userId);
+    const now = Date.now();
     const today = new Date().toISOString().slice(0, 10);
+    const user = db.prepare('SELECT has_premium, premium_expires_at FROM users WHERE id = ?').get(userId) as
+      | { has_premium: number; premium_expires_at: string | null }
+      | undefined;
+    const isPremium = Boolean(user?.has_premium && (!user.premium_expires_at || new Date(user.premium_expires_at).getTime() > now));
+    const latestFree = db.prepare(
+      "SELECT id, reward_key, reward_label, reward_status, created_at FROM lucky_wheel_spins WHERE user_id = ? AND spin_date NOT LIKE ? ORDER BY created_at DESC LIMIT 1"
+    ).get(userId, '%:premium') as { id: string; reward_key: string; reward_label: string; reward_status: string; created_at: string } | undefined;
+    const latestPremium = db.prepare(
+      "SELECT id, reward_key, reward_label, reward_status, created_at FROM lucky_wheel_spins WHERE user_id = ? AND spin_date LIKE ? ORDER BY created_at DESC LIMIT 1"
+    ).get(userId, '%:premium') as { id: string; reward_key: string; reward_label: string; reward_status: string; created_at: string } | undefined;
+    const freeSpinAvailable = !latestFree || now - new Date(latestFree.created_at).getTime() >= 86400000;
+    const premiumSpinAvailable = isPremium && (!latestPremium || now - new Date(latestPremium.created_at).getTime() >= 86400000);
     const latest = db.prepare(
       'SELECT id, reward_key, reward_label, reward_status, created_at FROM lucky_wheel_spins WHERE user_id = ? ORDER BY created_at DESC LIMIT 1'
-    ).get(req.authUser!.id) as { id: string; reward_key: string; reward_label: string; reward_status: string; created_at: string } | undefined;
+    ).get(userId) as { id: string; reward_key: string; reward_label: string; reward_status: string; created_at: string } | undefined;
     const history = db.prepare(
       'SELECT reward_key AS rewardKey, reward_label AS rewardLabel, reward_status AS status, created_at AS createdAt FROM lucky_wheel_spins WHERE user_id = ? ORDER BY created_at DESC LIMIT 10'
-    ).all(req.authUser!.id);
-    const cooldownEndsAt = latest ? new Date(new Date(latest.created_at).getTime() + 86400000) : null;
-    const eligible = !cooldownEndsAt || cooldownEndsAt.getTime() <= Date.now();
-    res.json({ eligible, nextSpinAt: eligible ? null : cooldownEndsAt!.toISOString(), latest: latest || null, history });
+    ).all(userId);
+    res.json({
+      eligible: freeSpinAvailable || premiumSpinAvailable,
+      freeSpinAvailable,
+      premiumSpinAvailable,
+      isPremium,
+      latest: latest || null,
+      history,
+    });
   });
 
   app.post('/api/lucky-wheel/spin', requireAuth, (req: AuthedRequest, res) => {
     const userId = req.authUser!.id;
     const now = new Date().toISOString();
+    const nowMs = Date.now();
     const today = now.slice(0, 10);
     const rewards = [
       { key: 'premium', label: 'Premium — 7 days', chance: 5 },
@@ -1281,15 +1302,32 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     let spinId = '';
     let balance: number | null = null;
     let rewardStatus = 'pending_delivery';
+    let spinType: 'free' | 'premium' = 'free';
     try {
       db.transaction(() => {
-        const previousSpin = db.prepare('SELECT created_at FROM lucky_wheel_spins WHERE user_id = ? ORDER BY created_at DESC LIMIT 1').get(userId) as { created_at: string } | undefined;
-        if (previousSpin && Date.now() - new Date(previousSpin.created_at).getTime() < 86400000) {
-          throw new Error('Your next free spin will be available 24 hours after your previous spin.');
+        refreshExpiredPremiumIfNeeded(userId);
+        const user = db.prepare('SELECT has_premium, premium_expires_at FROM users WHERE id = ?').get(userId) as
+          | { has_premium: number; premium_expires_at: string | null }
+          | undefined;
+        const isPremium = Boolean(user?.has_premium && (!user.premium_expires_at || new Date(user.premium_expires_at).getTime() > nowMs));
+        const latestFree = db.prepare(
+          "SELECT created_at FROM lucky_wheel_spins WHERE user_id = ? AND spin_date NOT LIKE ? ORDER BY created_at DESC LIMIT 1"
+        ).get(userId, '%:premium') as { created_at: string } | undefined;
+        const latestPremium = db.prepare(
+          "SELECT created_at FROM lucky_wheel_spins WHERE user_id = ? AND spin_date LIKE ? ORDER BY created_at DESC LIMIT 1"
+        ).get(userId, '%:premium') as { created_at: string } | undefined;
+        const freeAvailable = !latestFree || nowMs - new Date(latestFree.created_at).getTime() >= 86400000;
+        const premiumAvailable = isPremium && (!latestPremium || nowMs - new Date(latestPremium.created_at).getTime() >= 86400000);
+        if (freeAvailable) {
+          spinType = 'free';
+        } else if (premiumAvailable) {
+          spinType = 'premium';
+        } else if (!isPremium) {
+          throw new Error('Your free spin is on cooldown. Upgrade to Premium for one extra spin every 24 hours.');
+        } else {
+          throw new Error('You have used both your free and Premium spins. Come back after the 24-hour cooldown.');
         }
-        if (db.prepare('SELECT id FROM lucky_wheel_spins WHERE user_id = ? AND spin_date = ?').get(userId, today)) {
-          throw new Error('You have already used your free spin today.');
-        }
+        const spinDate = spinType === 'premium' ? today + ':premium' : today;
         if (reward.key.startsWith('tokens_')) {
           const amount = Number(reward.key.slice(7));
           db.prepare('INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)').run(userId, now);
@@ -1313,15 +1351,14 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
         }
         spinId = spinId || crypto.randomUUID();
         db.prepare('INSERT INTO lucky_wheel_spins (id, user_id, spin_date, reward_key, reward_label, reward_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .run(spinId, userId, today, reward.key, reward.label, rewardStatus, now);
+          .run(spinId, userId, spinDate, reward.key, reward.label, rewardStatus, now);
       })();
     } catch (error) {
       res.status(409).json({ error: error instanceof Error ? error.message : 'Unable to spin the wheel.' });
       return;
     }
-    res.json({ success: true, reward: { key: reward.key, label: reward.label, status: rewardStatus }, balance, eligible: false });
+    res.json({ success: true, reward: { key: reward.key, label: reward.label, status: rewardStatus }, balance, spinType });
   });
-
 
   app.get('/api/auth/discord/status', requireAuth, (req: AuthedRequest, res) => {
     const row = db.prepare('SELECT discord_id, discord_username FROM users WHERE id = ?').get(req.authUser!.id) as
