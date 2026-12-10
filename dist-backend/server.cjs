@@ -50290,8 +50290,10 @@ function createBackendApp(options) {
         }
       }
       if (!ownReferralCode) throw new Error("Unable to allocate a referral code.");
+      let assignedAccountNumber = 0;
       const createAccountTx = db.transaction(() => {
         const nextAccountNumber = Number(db.prepare("SELECT COALESCE(MAX(account_number), 0) + 1 AS next_id FROM users").get().next_id);
+        assignedAccountNumber = nextAccountNumber;
         db.prepare(
           `INSERT INTO users (id, account_number, username, email, password_hash, email_verified, is_admin, role, account_status, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, 0, ?, ?, 'active', ?, ?)`
@@ -50327,6 +50329,7 @@ function createBackendApp(options) {
         token,
         user: serializeAuthUser({
           id: userId,
+          account_number: assignedAccountNumber,
           username: userCheck.normalized,
           email: emailCheck.normalized,
           email_verified: 0,
@@ -50397,7 +50400,7 @@ function createBackendApp(options) {
       res.status(401).json({ error: "Not authenticated." });
       return;
     }
-    const row = db.prepare("SELECT id, username, email, email_verified, is_admin, role, staff_role, account_status, created_at FROM users WHERE id = ?").get(user.id);
+    const row = db.prepare("SELECT id, account_number, username, email, email_verified, is_admin, role, staff_role, account_status, created_at FROM users WHERE id = ?").get(user.id);
     if (!row || row.account_status === "suspended") {
       res.status(401).json({ error: "Session invalid." });
       return;
