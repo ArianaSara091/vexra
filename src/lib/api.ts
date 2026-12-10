@@ -398,7 +398,7 @@ export const api = {
     });
   },
 
-  getAnalytics(range: '7d' | '30d' | 'all' = '7d') {
+  getAnalytics(range: '7d' | '14d' | '30d' = '7d') {
     return request<AnalyticsResponse>(`/api/dashboard/analytics?range=${range}`);
   },
 
