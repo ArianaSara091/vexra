@@ -50,6 +50,7 @@ import { RewardsPanel } from '../components/dashboard/RewardsPanel';
 import { ShopPanel } from '../components/dashboard/ShopPanel';
 import { ClansPanel } from '../components/dashboard/ClansPanel';
 import { ChristmasTreePanel } from '../components/dashboard/ChristmasTreePanel';
+import { LuckyWheelPanel } from '../components/dashboard/LuckyWheelPanel';
 
 interface Props {
   onNavigate: (path: string) => void;
@@ -79,6 +80,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
   ]}},
   { label: 'Community', items: [
     { id: 'christmas-tree', label: 'Christmas Tree', icon: TreePine, preview: false },
+    { id: 'lucky-wheel', label: 'Lucky Wheel', icon: Gift, preview: false },
   ]},
   { label: 'Account', items: [], dropdown: { id: 'profile', label: 'Setări', items: [
     { id: 'analytics', label: 'Statistici', icon: BarChart3, preview: false },
@@ -511,6 +513,7 @@ export function DashboardPage({ onNavigate }: Props) {
               )}
               {activeTab === 'templates' && <TemplatesPanel onApply={handleProfilePatch} />}
               {activeTab === 'christmas-tree' && <ChristmasTreePanel />}
+              {activeTab === 'lucky-wheel' && <LuckyWheelPanel />}
               {activeTab === 'rewards' && <RewardsPanel />}
               {activeTab === 'shop' && <ShopPanel section="shop" />}
               {activeTab === 'clans' && <ClansPanel />}
