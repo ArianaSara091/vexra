@@ -47682,6 +47682,7 @@ var db = {
 var SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
+    account_number INTEGER UNIQUE,
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
@@ -48350,6 +48351,8 @@ function initDatabase() {
       }
     };
     ensureColumns("profiles", [["custom_css", "TEXT NOT NULL DEFAULT ''"]]);
+    rawDb.exec(`UPDATE users AS target SET account_number = (SELECT COUNT(*) FROM users AS prior WHERE prior.created_at < target.created_at OR (prior.created_at = target.created_at AND prior.rowid <= target.rowid)) WHERE target.account_number IS NULL;`);
+    rawDb.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_account_number ON users(account_number);");
     ensureColumns("clan_members", [["rank", "INTEGER NOT NULL DEFAULT 2"]]);
     ensureColumns("clans", [["guild_tag_icon", "TEXT NOT NULL DEFAULT ''"]]);
     rawDb.exec("UPDATE clan_members SET rank = 6 WHERE role = 'owner' AND rank = 2;");
@@ -48359,6 +48362,7 @@ function initDatabase() {
     rawDb.exec("UPDATE clan_members SET rank = 5 WHERE role = 'co_leader' AND rank = 2;");
     if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
     ensureColumns("users", [
+      ["account_number", "INTEGER"],
       ["is_admin", "INTEGER NOT NULL DEFAULT 0"],
       ["role", "TEXT NOT NULL DEFAULT 'user'"],
       ["account_status", "TEXT NOT NULL DEFAULT 'active'"],
@@ -49069,6 +49073,7 @@ function serializeAuthUser(row) {
   const role = resolveUserRole(row);
   return {
     id: row.id,
+    accountNumber: row.account_number ?? null,
     username: row.username,
     email: row.email,
     emailVerified: Boolean(row.email_verified),
@@ -50286,10 +50291,11 @@ function createBackendApp(options) {
       }
       if (!ownReferralCode) throw new Error("Unable to allocate a referral code.");
       const createAccountTx = db.transaction(() => {
+        const nextAccountNumber = Number(db.prepare("SELECT COALESCE(MAX(account_number), 0) + 1 AS next_id FROM users").get().next_id);
         db.prepare(
-          `INSERT INTO users (id, username, email, password_hash, email_verified, is_admin, role, account_status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 0, ?, ?, 'active', ?, ?)`
-        ).run(userId, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole, now, now);
+          `INSERT INTO users (id, account_number, username, email, password_hash, email_verified, is_admin, role, account_status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 0, ?, ?, 'active', ?, ?)`
+        ).run(userId, nextAccountNumber, userCheck.normalized, emailCheck.normalized, passwordHash, initialIsAdmin, initialRole, now, now);
         db.prepare("INSERT INTO referral_accounts (user_id, code, points, created_at) VALUES (?, ?, 0, ?)").run(userId, ownReferralCode, now);
         if (referringAccount && referringAccount.user_id !== userId) {
           db.prepare("INSERT INTO referrals (id, referrer_user_id, referred_user_id, referral_code, created_at) VALUES (?, ?, ?, ?, ?)").run(import_crypto4.default.randomUUID(), referringAccount.user_id, userId, referringAccount.code, now);
