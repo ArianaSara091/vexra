@@ -1259,11 +1259,11 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       | undefined;
     const isPremium = Boolean(user?.has_premium && (!user.premium_expires_at || new Date(user.premium_expires_at).getTime() > now));
     const latestFree = db.prepare(
-      "SELECT id, reward_key, reward_label, reward_status, created_at FROM lucky_wheel_spins WHERE user_id = ? AND spin_date = ? ORDER BY created_at DESC LIMIT 1"
-    ).get(userId, today) as { id: string; reward_key: string; reward_label: string; reward_status: string; created_at: string } | undefined;
+      "SELECT id, reward_key, reward_label, reward_status, created_at FROM lucky_wheel_spins WHERE user_id = ? AND spin_date NOT LIKE ? ORDER BY created_at DESC LIMIT 1"
+    ).get(userId, '%:premium') as { id: string; reward_key: string; reward_label: string; reward_status: string; created_at: string } | undefined;
     const latestPremium = db.prepare(
-      "SELECT id, reward_key, reward_label, reward_status, created_at FROM lucky_wheel_spins WHERE user_id = ? AND spin_date = ? ORDER BY created_at DESC LIMIT 1"
-    ).get(userId, today + ':premium') as { id: string; reward_key: string; reward_label: string; reward_status: string; created_at: string } | undefined;
+      "SELECT id, reward_key, reward_label, reward_status, created_at FROM lucky_wheel_spins WHERE user_id = ? AND spin_date LIKE ? ORDER BY created_at DESC LIMIT 1"
+    ).get(userId, '%:premium') as { id: string; reward_key: string; reward_label: string; reward_status: string; created_at: string } | undefined;
     const freeSpinAvailable = !latestFree || now - new Date(latestFree.created_at).getTime() >= 86400000;
     const premiumSpinAvailable = isPremium && (!latestPremium || now - new Date(latestPremium.created_at).getTime() >= 86400000);
     const latest = db.prepare(
@@ -1311,11 +1311,11 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
           | undefined;
         const isPremium = Boolean(user?.has_premium && (!user.premium_expires_at || new Date(user.premium_expires_at).getTime() > nowMs));
         const latestFree = db.prepare(
-          "SELECT created_at FROM lucky_wheel_spins WHERE user_id = ? AND spin_date = ? ORDER BY created_at DESC LIMIT 1"
-        ).get(userId, today) as { created_at: string } | undefined;
+          "SELECT created_at FROM lucky_wheel_spins WHERE user_id = ? AND spin_date NOT LIKE ? ORDER BY created_at DESC LIMIT 1"
+        ).get(userId, '%:premium') as { created_at: string } | undefined;
         const latestPremium = db.prepare(
-          "SELECT created_at FROM lucky_wheel_spins WHERE user_id = ? AND spin_date = ? ORDER BY created_at DESC LIMIT 1"
-        ).get(userId, today + ':premium') as { created_at: string } | undefined;
+          "SELECT created_at FROM lucky_wheel_spins WHERE user_id = ? AND spin_date LIKE ? ORDER BY created_at DESC LIMIT 1"
+        ).get(userId, '%:premium') as { created_at: string } | undefined;
         const freeAvailable = !latestFree || nowMs - new Date(latestFree.created_at).getTime() >= 86400000;
         const premiumAvailable = isPremium && (!latestPremium || nowMs - new Date(latestPremium.created_at).getTime() >= 86400000);
         if (freeAvailable) {
