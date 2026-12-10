@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Coins, Search, Plus, Minus, RefreshCw, History } from 'lucide-react';
+import { Coins, Search, Plus, Minus, RefreshCw, History, Users } from 'lucide-react';
 import { api } from '../../lib/api';
 
 type TokenUser = { id: string; username: string; email: string; balance: number };
@@ -15,6 +15,9 @@ export function OwnerTokenManagementSection() {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [allAmount, setAllAmount] = useState('100');
+  const [allReason, setAllReason] = useState('');
+  const [allBusy, setAllBusy] = useState(false);
 
   const searchUser = async (event?: React.FormEvent) => {
     event?.preventDefault();
@@ -27,6 +30,27 @@ export function OwnerTokenManagementSection() {
       setUser(null); setTransactions([]);
       setFeedback({ ok: false, text: error instanceof Error ? error.message : 'Unable to find user.' });
     } finally { setLoading(false); }
+  };
+
+  const submitAllTokens = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const parsed = Number(allAmount);
+    if (!Number.isSafeInteger(parsed) || parsed <= 0 || parsed > 1000000000) {
+      setFeedback({ ok: false, text: 'Enter a whole number between 1 and 1,000,000,000.' }); return;
+    }
+    if (!allReason.trim()) {
+      setFeedback({ ok: false, text: 'Add a reason before confirming this bulk adjustment.' }); return;
+    }
+    const confirmed = window.confirm(`Add ${parsed.toLocaleString()} Tokens to EVERY registered account? This cannot be undone automatically.`);
+    if (!confirmed) return;
+    setAllBusy(true); setFeedback(null);
+    try {
+      const result = await api.addAdminTokensToAllUsers(parsed, allReason.trim());
+      setAllReason('');
+      setFeedback({ ok: true, text: `Successfully added ${parsed.toLocaleString()} Tokens to ${result.updatedUsers.toLocaleString()} users.` });
+    } catch (error) {
+      setFeedback({ ok: false, text: error instanceof Error ? error.message : 'Unable to add Tokens to all users.' });
+    } finally { setAllBusy(false); }
   };
 
   const submitAdjustment = async (event: React.FormEvent) => {
@@ -57,6 +81,15 @@ export function OwnerTokenManagementSection() {
         <h2 className="mt-2 text-2xl font-bold text-white">Token Management</h2>
         <p className="mt-1 text-sm text-[#8D96A8]">Search a member and manually adjust their VEXRA Tokens balance.</p>
       </div>
+      <form onSubmit={submitAllTokens} className="space-y-4 rounded-2xl border border-[#168BFF]/20 bg-[#0D1420] p-5">
+        <div className="flex items-center gap-2 text-white"><Users className="h-4 w-4 text-[#168BFF]" /><h3 className="text-sm font-semibold">Add Tokens to All Users</h3></div>
+        <p className="text-xs text-[#8D96A8]">Adds the specified amount to every registered account, including existing balances. Each account receives a transaction record.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-2 text-xs font-medium text-[#9BA5B5]">Tokens per user<input type="number" min="1" max="1000000000" step="1" value={allAmount} onChange={e => setAllAmount(e.target.value)} className="w-full rounded-xl border border-white/10 bg-[#080B10] px-3 py-3 text-sm text-white outline-none focus:border-[#168BFF]/60" /></label>
+          <label className="space-y-2 text-xs font-medium text-[#9BA5B5]">Reason (required)<input value={allReason} onChange={e => setAllReason(e.target.value)} maxLength={300} placeholder="e.g. Community-wide bonus" className="w-full rounded-xl border border-white/10 bg-[#080B10] px-3 py-3 text-sm text-white outline-none focus:border-[#168BFF]/60" /></label>
+        </div>
+        <button disabled={allBusy || !allReason.trim()} className="inline-flex items-center gap-2 rounded-xl bg-[#168BFF] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{allBusy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}{allBusy ? 'Applying to all users…' : 'Add Tokens to All Users'}</button>
+      </form>
       <form onSubmit={searchUser} className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#0D1016] p-4 sm:flex-row">
         <div className="relative min-w-0 flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#687386]" />
