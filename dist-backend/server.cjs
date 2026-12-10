@@ -53579,7 +53579,7 @@ function createBackendApp(options) {
       res.status(400).json({ error: "Invalid navigation configuration." });
       return;
     }
-    const allowed = /* @__PURE__ */ new Set(["overview", "shop", "clans", "editor", "look", "backgrounds", "effects", "music", "links", "widgets", "christmas-tree", "lucky-wheel", "analytics", "settings", "badges", "custom-domains"]);
+    const allowed = /* @__PURE__ */ new Set(["overview", "admin-panel", "shop", "clans", "editor", "look", "backgrounds", "effects", "music", "links", "widgets", "christmas-tree", "lucky-wheel", "analytics", "settings", "badges", "custom-domains"]);
     const seen = /* @__PURE__ */ new Set();
     for (const group of groups) {
       if (!group || typeof group.id !== "string" || typeof group.label !== "string" || !group.label.trim() || group.label.length > 40 || !Array.isArray(group.items) || group.items.length > 30) {
