@@ -61,11 +61,13 @@ interface Props {
 type NavItem = { id: string; label: string; icon: string; preview: boolean; visible: boolean };
 type NavGroup = { id: string; label: string; items: NavItem[]; dropdown?: { id: 'personalize' | 'profile'; label: string; items: NavItem[] } };
 const DEFAULT_NAV_GROUPS: NavGroup[] = [
-  { id: 'workspace', label: 'Workspace', items: [{ id: 'overview', label: 'Overview', icon: 'LayoutDashboard', preview: false, visible: true }] },
-  { id: 'shop', label: 'Shop', items: [{ id: 'shop', label: 'Shop', icon: 'Coins', preview: false, visible: true }] },
-  { id: 'clans', label: 'Clans', items: [{ id: 'clans', label: 'Clans', icon: 'ShieldCheck', preview: false, visible: true }] },
-  { id: 'social-hub', label: 'Social Hub', items: [{ id: 'friends', label: 'Friends', icon: 'Users', preview: false, visible: true }] },
-  { id: 'customize', label: 'Customize', items: [], dropdown: { id: 'personalize', label: 'Personalizează', items: [
+  { id: 'workspace', label: 'Main', items: [{ id: 'overview', label: 'Overview', icon: 'LayoutDashboard', preview: false, visible: true }] },
+  { id: 'discover', label: 'Discover', items: [
+    { id: 'shop', label: 'Shop', icon: 'Coins', preview: false, visible: true },
+    { id: 'friends', label: 'Friends', icon: 'Users', preview: false, visible: true },
+    { id: 'clans', label: 'Clans', icon: 'ShieldCheck', preview: false, visible: true },
+  ] },
+  { id: 'customize', label: 'Personalization', items: [], dropdown: { id: 'personalize', label: 'Personalizează', items: [
     { id: 'editor', label: 'Profile', icon: 'UserCog', preview: true, visible: true }, { id: 'look', label: 'Look', icon: 'Palette', preview: true, visible: true },
     { id: 'backgrounds', label: 'Background', icon: 'Image', preview: true, visible: true }, { id: 'effects', label: 'Effects', icon: 'MousePointer', preview: true, visible: true },
     { id: 'music', label: 'Music', icon: 'Music', preview: true, visible: true }, { id: 'links', label: 'Links', icon: 'Link2', preview: true, visible: true },
@@ -78,7 +80,6 @@ const DEFAULT_NAV_GROUPS: NavGroup[] = [
   { id: 'account', label: 'Account', items: [], dropdown: { id: 'profile', label: 'Setări', items: [
     { id: 'analytics', label: 'Statistici', icon: 'BarChart3', preview: false, visible: true }, { id: 'settings', label: 'Account Settings', icon: 'Settings', preview: false, visible: true },
     { id: 'badges', label: 'Insigne', icon: 'Award', preview: false, visible: true }, { id: 'custom-domains', label: 'Domains', icon: 'Globe', preview: false, visible: true },
-    { id: 'clans', label: 'Clans', icon: 'ShieldCheck', preview: false, visible: true },
   ]}},
   { id: 'administration', label: 'Administration', items: [{ id: 'admin-panel', label: 'Admin Panel', icon: 'Shield', preview: false, visible: true }] },
 ];
@@ -88,16 +89,36 @@ const NAV_ICON_MAP: Record<string, typeof LayoutDashboard> = {
 const getNavGroups = (saved: Array<{id:string;label:string;dropdownLabel?:string;items:Array<{id:string;label:string;icon:string;visible:boolean}>}> | null): NavGroup[] => {
   if (!saved?.length) return DEFAULT_NAV_GROUPS;
   const defaults = new Map(DEFAULT_NAV_GROUPS.map(group => [group.id, group]));
-  const mapped: NavGroup[] = saved.map(group => {
-    const fallback = defaults.get(group.id);
-    const items = group.items.map(item => ({ ...item, preview: fallback?.items.concat(fallback.dropdown?.items ?? []).find(x => x.id === item.id)?.preview ?? false }));
-    return { id: group.id, label: group.label, items: fallback?.dropdown ? [] : items.filter(item => item.visible), dropdown: fallback?.dropdown ? { id: fallback.dropdown.id, label: group.dropdownLabel || fallback.dropdown.label, items: items.filter(item => item.visible) } : undefined };
-  });
-  for (const defaultGroup of DEFAULT_NAV_GROUPS) {
-    if (!mapped.some(group => group.id === defaultGroup.id)) {
-      const insertAt = defaultGroup.id === 'social-hub' ? mapped.findIndex(group => group.id === 'clans') + 1 : mapped.length;
-      mapped.splice(insertAt > 0 ? insertAt : mapped.length, 0, defaultGroup);
+  const discoverDefault = defaults.get('discover')!;
+  const discoverSource = saved.flatMap(group => ['discover', 'shop', 'social-hub', 'clans'].includes(group.id) ? group.items : []);
+  const discoverItems = discoverDefault.items.map(item => {
+    const savedItem = discoverSource.find(candidate => candidate.id === item.id);
+    return { ...item, ...(savedItem ?? {}), preview: item.preview };
+  }).filter(item => item.visible);
+  const mapped: NavGroup[] = [];
+  let discoverAdded = false;
+  for (const group of saved) {
+    if (['social-hub', 'clans'].includes(group.id)) continue;
+    if (group.id === 'shop' || group.id === 'discover') {
+      if (!discoverAdded) {
+        const savedDiscover = saved.find(candidate => candidate.id === 'discover');
+        mapped.push({ ...discoverDefault, label: savedDiscover?.label || (group.id === 'discover' ? group.label : 'Discover'), items: discoverItems });
+        discoverAdded = true;
+      }
+      continue;
     }
+    const fallback = defaults.get(group.id);
+    const items = group.items
+      .filter(item => !(group.id === 'account' && item.id === 'clans'))
+      .map(item => ({ ...item, preview: fallback?.items.concat(fallback.dropdown?.items ?? []).find(x => x.id === item.id)?.preview ?? false }));
+    mapped.push({ id: group.id, label: group.label, items: fallback?.dropdown ? [] : items.filter(item => item.visible), dropdown: fallback?.dropdown ? { id: fallback.dropdown.id, label: group.dropdownLabel || fallback.dropdown.label, items: items.filter(item => item.visible) } : undefined });
+  }
+  if (!discoverAdded) {
+    const workspaceIndex = mapped.findIndex(group => group.id === 'workspace');
+    mapped.splice(workspaceIndex >= 0 ? workspaceIndex + 1 : mapped.length, 0, { ...discoverDefault, items: discoverItems });
+  }
+  for (const defaultGroup of DEFAULT_NAV_GROUPS) {
+    if (!mapped.some(group => group.id === defaultGroup.id)) mapped.push(defaultGroup);
   }
   return mapped;
 };

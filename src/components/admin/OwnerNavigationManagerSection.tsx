@@ -8,11 +8,13 @@ export type NavigationGroupConfig = {
   items: NavigationItemConfig[];
 };
 const DEFAULTS: NavigationGroupConfig[] = [
-  { id: 'workspace', label: 'Workspace', items: [{ id: 'overview', label: 'Overview', icon: 'LayoutDashboard', visible: true }] },
-  { id: 'shop', label: 'Shop', items: [{ id: 'shop', label: 'Shop', icon: 'Coins', visible: true }] },
-  { id: 'clans', label: 'Clans', items: [{ id: 'clans', label: 'Clans', icon: 'ShieldCheck', visible: true }] },
-  { id: 'social-hub', label: 'Social Hub', items: [{ id: 'friends', label: 'Friends', icon: 'Users', visible: true }] },
-  { id: 'customize', label: 'Customize', dropdownLabel: 'Personalizează', items: [
+  { id: 'workspace', label: 'Main', items: [{ id: 'overview', label: 'Overview', icon: 'LayoutDashboard', visible: true }] },
+  { id: 'discover', label: 'Discover', items: [
+    { id: 'shop', label: 'Shop', icon: 'Coins', visible: true },
+    { id: 'friends', label: 'Friends', icon: 'Users', visible: true },
+    { id: 'clans', label: 'Clans', icon: 'ShieldCheck', visible: true },
+  ] },
+  { id: 'customize', label: 'Personalization', dropdownLabel: 'Personalizează', items: [
     { id: 'editor', label: 'Profile', icon: 'UserCog', visible: true }, { id: 'look', label: 'Look', icon: 'Palette', visible: true },
     { id: 'backgrounds', label: 'Background', icon: 'Image', visible: true }, { id: 'effects', label: 'Effects', icon: 'MousePointer', visible: true },
     { id: 'music', label: 'Music', icon: 'Music', visible: true }, { id: 'links', label: 'Links', icon: 'Link2', visible: true },
@@ -25,18 +27,33 @@ const DEFAULTS: NavigationGroupConfig[] = [
   { id: 'account', label: 'Account', dropdownLabel: 'Setări', items: [
     { id: 'analytics', label: 'Statistici', icon: 'BarChart3', visible: true }, { id: 'settings', label: 'Account Settings', icon: 'Settings', visible: true },
     { id: 'badges', label: 'Insigne', icon: 'Award', visible: true }, { id: 'custom-domains', label: 'Domains', icon: 'Globe', visible: true },
-    { id: 'clans', label: 'Clans', icon: 'ShieldCheck', visible: true },
   ]},
   { id: 'administration', label: 'Administration', items: [{ id: 'admin-panel', label: 'Admin Panel', icon: 'Shield', visible: true }] },
 ];
 const mergeNavigationGroups = (saved: NavigationGroupConfig[] | null): NavigationGroupConfig[] => {
   if (!saved?.length) return DEFAULTS;
-  const merged = [...saved];
-  for (const group of DEFAULTS) {
-    if (merged.some(item => item.id === group.id)) continue;
-    const insertAt = group.id === 'social-hub' ? merged.findIndex(item => item.id === 'clans') + 1 : merged.length;
-    merged.splice(insertAt > 0 ? insertAt : merged.length, 0, group);
+  const discoverDefault = DEFAULTS.find(group => group.id === 'discover')!;
+  const discoverSource = saved.flatMap(group => ['discover', 'shop', 'social-hub', 'clans'].includes(group.id) ? group.items : []);
+  const discoverItems = discoverDefault.items.map(item => ({ ...item, ...(discoverSource.find(candidate => candidate.id === item.id) ?? {}) }));
+  const merged: NavigationGroupConfig[] = [];
+  let discoverAdded = false;
+  for (const group of saved) {
+    if (['social-hub', 'clans'].includes(group.id)) continue;
+    if (group.id === 'shop' || group.id === 'discover') {
+      if (!discoverAdded) {
+        const savedDiscover = saved.find(candidate => candidate.id === 'discover');
+        merged.push({ ...discoverDefault, label: savedDiscover?.label || (group.id === 'discover' ? group.label : 'Discover'), items: discoverItems });
+        discoverAdded = true;
+      }
+      continue;
+    }
+    merged.push(group.id === 'account' ? { ...group, items: group.items.filter(item => item.id !== 'clans') } : group);
   }
+  if (!discoverAdded) {
+    const workspaceIndex = merged.findIndex(group => group.id === 'workspace');
+    merged.splice(workspaceIndex >= 0 ? workspaceIndex + 1 : merged.length, 0, { ...discoverDefault, items: discoverItems });
+  }
+  for (const group of DEFAULTS) if (!merged.some(item => item.id === group.id)) merged.push(group);
   return merged;
 };
 const inputClass = 'w-full rounded-lg border border-white/10 bg-[#0B0D12] px-3 py-2 text-sm text-white outline-none focus:border-sky-400/50';
