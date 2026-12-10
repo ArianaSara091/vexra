@@ -47417,7 +47417,6 @@ var REQUIRED_ENV_VARS = [
   "DISCORD_URL",
   "FRONTEND_URL",
   "JWT_SECRET",
-  "OWNER_USER_ID",
   "DB_PATH",
   "UPLOAD_DIR"
 ];
@@ -47428,6 +47427,9 @@ function validateEnvironment() {
     if (!val) {
       missing.push(key);
     }
+  }
+  if (!cleanEnv(process.env.OWNER_USER_ID) && !cleanEnv(process.env.OWNER_USER_IDS)) {
+    missing.push("OWNER_USER_ID or OWNER_USER_IDS");
   }
   if (cleanEnv(process.env.JWT_SECRET).length < 32 && !missing.includes("JWT_SECRET")) {
     missing.push("JWT_SECRET (minimum 32 characters)");
@@ -47465,7 +47467,11 @@ var config = {
   get smtp() {
     return getSmtpConfig();
   },
-  ownerUserId: cleanEnv(process.env.OWNER_USER_ID),
+  ownerUserIds: Array.from(new Set([
+    cleanEnv(process.env.OWNER_USER_ID),
+    ...cleanEnv(process.env.OWNER_USER_IDS).split(",")
+  ].map((id) => id.trim()).filter(Boolean))),
+  ownerUserId: cleanEnv(process.env.OWNER_USER_ID) || cleanEnv(process.env.OWNER_USER_IDS).split(",").map((id) => id.trim()).filter(Boolean)[0] || "",
   adminEmails: (process.env.ADMIN_EMAILS || "").split(",").map((e2) => e2.trim().toLowerCase()).filter(Boolean),
   discordUrl: sanitizeDiscordUrl(process.env.DISCORD_URL),
   discordClientId: cleanEnv(process.env.DISCORD_CLIENT_ID),
@@ -49028,7 +49034,7 @@ var ALLOWED_PLATFORMS = /* @__PURE__ */ new Set([
   "website"
 ]);
 function resolveUserRole(row) {
-  if (row.id && config.ownerUserId && row.id === config.ownerUserId) return "owner";
+  if (row.id && config.ownerUserIds.includes(row.id)) return "owner";
   const emailLower = (row.email || "").toLowerCase();
   const adminIdx = config.adminEmails.indexOf(emailLower);
   if (adminIdx === 0) return "owner";
@@ -49289,7 +49295,7 @@ function requireAuth(req, res, next) {
   next();
 }
 function hasConfiguredOwnerBadge(userId) {
-  if (!userId || !config.ownerUserId || userId !== config.ownerUserId) return false;
+  if (!userId || !config.ownerUserIds.includes(userId)) return false;
   return Boolean(
     db.prepare("SELECT 1 FROM user_badges WHERE user_id = ? AND badge_id = 'owner' LIMIT 1").get(userId)
   );
