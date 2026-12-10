@@ -81,6 +81,12 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
 const request = apiRequest;
 
 export const api = {
+  getLuckyWheelStatus() {
+    return request<{ eligible: boolean; nextSpinAt: string | null; latest: { id: string; reward_key: string; reward_label: string; reward_status: string; created_at: string } | null; history: Array<{ rewardKey: string; rewardLabel: string; status: string; createdAt: string }> }>('/api/lucky-wheel/status');
+  },
+  spinLuckyWheel() {
+    return request<{ success: boolean; reward: { key: string; label: string; status: string }; balance: number | null; eligible: boolean }>('/api/lucky-wheel/spin', { method: 'POST', body: JSON.stringify({}) });
+  },
   getTokenShop() {
     return request<{ balance: number; packs: Array<{ id: string; tokens: number; priceEur: number; label: string }>; transactions: Array<{ id: string; amount: number; balance_after: number; type: string; description: string; created_at: string }> }>('/api/shop/tokens');
   },
