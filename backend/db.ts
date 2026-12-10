@@ -893,6 +893,7 @@ export function initDatabase(): Promise<void> {
     };
 
     ensureColumns('profiles', [['custom_css', "TEXT NOT NULL DEFAULT ''"]]);
+    ensureColumns('admin_settings', [['navigation_json', "TEXT NOT NULL DEFAULT ''"]]);
 
     // Add all user columns before any migration query references them.
     ensureColumns('users', [
