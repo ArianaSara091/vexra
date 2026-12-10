@@ -112,6 +112,7 @@ const ACTION_LABELS: Record<string, string> = {
   site_content_deleted: 'Content Deleted',
   admin_settings_updated: 'Settings Updated',
   user_entitlements_updated: 'Entitlements Updated',
+  tokens_bulk_adjusted: 'Tokens Added to All Users',
   badge_created: 'Badge Created',
   badge_updated: 'Badge Updated',
   badge_deleted: 'Badge Deleted',
