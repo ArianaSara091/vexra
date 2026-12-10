@@ -29,13 +29,23 @@ const DEFAULTS: NavigationGroupConfig[] = [
   ]},
   { id: 'administration', label: 'Administration', items: [{ id: 'admin-panel', label: 'Admin Panel', icon: 'Shield', visible: true }] },
 ];
+const mergeNavigationGroups = (saved: NavigationGroupConfig[] | null): NavigationGroupConfig[] => {
+  if (!saved?.length) return DEFAULTS;
+  const merged = [...saved];
+  for (const group of DEFAULTS) {
+    if (merged.some(item => item.id === group.id)) continue;
+    const insertAt = group.id === 'social-hub' ? merged.findIndex(item => item.id === 'clans') + 1 : merged.length;
+    merged.splice(insertAt > 0 ? insertAt : merged.length, 0, group);
+  }
+  return merged;
+};
 const inputClass = 'w-full rounded-lg border border-white/10 bg-[#0B0D12] px-3 py-2 text-sm text-white outline-none focus:border-sky-400/50';
 export function OwnerNavigationManagerSection() {
   const [groups, setGroups] = useState<NavigationGroupConfig[]>(DEFAULTS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
-  useEffect(() => { api.getNavigationConfig().then(r => setGroups(r.groups ? [...r.groups, ...DEFAULTS.filter(g => !r.groups!.some(saved => saved.id === g.id))] : DEFAULTS)).catch(() => setGroups(DEFAULTS)).finally(() => setLoading(false)); }, []);
+  useEffect(() => { api.getNavigationConfig().then(r => setGroups(mergeNavigationGroups(r.groups))).catch(() => setGroups(DEFAULTS)).finally(() => setLoading(false)); }, []);
   const updateGroup = (index: number, patch: Partial<NavigationGroupConfig>) => setGroups(prev => prev.map((g,i)=>i===index?{...g,...patch}:g));
   const moveGroup = (index:number, delta:number) => setGroups(prev => { const next=[...prev]; const target=index+delta; if(target<0||target>=next.length)return prev; [next[index],next[target]]=[next[target],next[index]]; return next; });
   const updateItem = (gi:number, ii:number, patch:Partial<NavigationItemConfig>) => setGroups(prev=>prev.map((g,i)=>i===gi?{...g,items:g.items.map((item,j)=>j===ii?{...item,...patch}:item)}:g));
