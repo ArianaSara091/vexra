@@ -204,6 +204,7 @@ export const db = {
 const SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
+    account_number INTEGER UNIQUE,
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
@@ -892,6 +893,8 @@ export function initDatabase(): Promise<void> {
     };
 
     ensureColumns('profiles', [['custom_css', "TEXT NOT NULL DEFAULT ''"]]);
+    rawDb.exec(`UPDATE users AS target SET account_number = (SELECT COUNT(*) FROM users AS prior WHERE prior.created_at < target.created_at OR (prior.created_at = target.created_at AND prior.rowid <= target.rowid)) WHERE target.account_number IS NULL;`);
+    rawDb.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_account_number ON users(account_number);');
     ensureColumns('clan_members', [['rank', 'INTEGER NOT NULL DEFAULT 2']]);
     ensureColumns('clans', [['guild_tag_icon', "TEXT NOT NULL DEFAULT ''"]]);
     rawDb.exec("UPDATE clan_members SET rank = 6 WHERE role = 'owner' AND rank = 2;");
@@ -902,6 +905,7 @@ export function initDatabase(): Promise<void> {
     if (rawDb.getRowsModified() > 0) needsInitialPersist = true;
 
     ensureColumns('users', [
+      ['account_number', 'INTEGER'],
       ['is_admin', 'INTEGER NOT NULL DEFAULT 0'],
       ['role', "TEXT NOT NULL DEFAULT 'user'"],
       ['account_status', "TEXT NOT NULL DEFAULT 'active'"],
