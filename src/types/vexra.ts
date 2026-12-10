@@ -2,6 +2,7 @@ import type { AccountStatus, UserRole } from '../types';
 
 export interface AuthUser {
   id: string;
+  accountNumber?: number | null;
   username: string;
   email: string;
   emailVerified: boolean;
