@@ -73,7 +73,6 @@ export const REQUIRED_ENV_VARS = [
   'DISCORD_URL',
   'FRONTEND_URL',
   'JWT_SECRET',
-  'OWNER_USER_ID',
   'DB_PATH',
   'UPLOAD_DIR',
 ] as const;
@@ -85,6 +84,9 @@ export function validateEnvironment(): { valid: boolean; missing: string[] } {
     if (!val) {
       missing.push(key);
     }
+  }
+  if (!cleanEnv(process.env.OWNER_USER_ID) && !cleanEnv(process.env.OWNER_USER_IDS)) {
+    missing.push('OWNER_USER_ID or OWNER_USER_IDS');
   }
   if (cleanEnv(process.env.JWT_SECRET).length < 32 && !missing.includes('JWT_SECRET')) {
     missing.push('JWT_SECRET (minimum 32 characters)');
@@ -124,7 +126,11 @@ export const config = {
   get smtp(): SmtpRuntimeConfig {
     return getSmtpConfig();
   },
-  ownerUserId: cleanEnv(process.env.OWNER_USER_ID),
+  ownerUserIds: Array.from(new Set([
+    cleanEnv(process.env.OWNER_USER_ID),
+    ...cleanEnv(process.env.OWNER_USER_IDS).split(','),
+  ].map((id) => id.trim()).filter(Boolean))),
+  ownerUserId: cleanEnv(process.env.OWNER_USER_ID) || cleanEnv(process.env.OWNER_USER_IDS).split(',').map((id) => id.trim()).filter(Boolean)[0] || '',
   adminEmails: (process.env.ADMIN_EMAILS || '')
     .split(',')
     .map((e) => e.trim().toLowerCase())
