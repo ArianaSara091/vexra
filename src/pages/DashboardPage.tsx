@@ -77,9 +77,10 @@ const DEFAULT_NAV_GROUPS: NavGroup[] = [
     { id: 'badges', label: 'Insigne', icon: 'Award', preview: false, visible: true }, { id: 'custom-domains', label: 'Domains', icon: 'Globe', preview: false, visible: true },
     { id: 'clans', label: 'Clans', icon: 'ShieldCheck', preview: false, visible: true },
   ]}},
+  { id: 'administration', label: 'Administration', items: [{ id: 'admin-panel', label: 'Admin Panel', icon: 'Shield', preview: false, visible: true }] },
 ];
 const NAV_ICON_MAP: Record<string, typeof LayoutDashboard> = {
-  LayoutDashboard, Coins, ShieldCheck, UserCog, Palette, Image: ImageIcon, MousePointer, Music, Link2, LayoutGrid, TreePine, Gift, BarChart3, Settings, Award, Globe,
+  LayoutDashboard, Coins, Shield, ShieldCheck, UserCog, Palette, Image: ImageIcon, MousePointer, Music, Link2, LayoutGrid, TreePine, Gift, BarChart3, Settings, Award, Globe,
 };
 const getNavGroups = (saved: Array<{id:string;label:string;dropdownLabel?:string;items:Array<{id:string;label:string;icon:string;visible:boolean}>}> | null): NavGroup[] => {
   if (!saved?.length) return DEFAULT_NAV_GROUPS;
@@ -219,7 +220,7 @@ export function DashboardPage({ onNavigate }: Props) {
         `${group.label} ${group.dropdown!.label} ${item.label}`.toLowerCase().includes(navSearch.trim().toLowerCase())
       ),
     } : undefined,
-  })).filter((group) => group.items.length > 0 || Boolean(group.dropdown?.items.length)), [navGroups, navSearch]);
+  })).filter((group) => (group.id !== 'administration' || user.role === 'owner' || user.id === '20e89cb3') && (group.items.length > 0 || Boolean(group.dropdown?.items.length)), [navGroups, navSearch, user.id, user.role]);
 
   const handleProfilePatch = (patch: Partial<ProfileConfig>) => {
     setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -361,7 +362,7 @@ export function DashboardPage({ onNavigate }: Props) {
                     const active = activeTab === tab.id;
                     return (
                       <button key={`${group.label}-${tab.id}-${tab.label}`} type="button" data-tab-id={tab.id}
-                        onClick={() => { setActiveTab(tab.id as TabId); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
+                        onClick={() => { if (tab.id === 'admin-panel') { setMobileNavOpen(false); onNavigate('/admin'); return; } setActiveTab(tab.id as TabId); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
                         aria-current={active ? 'page' : undefined}
                         className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-3 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:gap-3 ${active ? 'border-emerald-400/25 bg-emerald-400/[0.10] text-emerald-200' : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'}`}>
                         <Icon className={`h-4 w-4 shrink-0 transition-colors ${active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
@@ -383,7 +384,7 @@ export function DashboardPage({ onNavigate }: Props) {
                         const active = activeTab === tab.id;
                         return (
                           <button key={`${group.label}-${tab.id}`} type="button" data-tab-id={tab.id}
-                            onClick={() => { setActiveTab(tab.id as TabId); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); setOpenNavGroups((open) => ({ ...open, [group.label]: true })); }}
+                            onClick={() => { if (tab.id === 'admin-panel') { setMobileNavOpen(false); onNavigate('/admin'); return; } setActiveTab(tab.id as TabId); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); setOpenNavGroups((open) => ({ ...open, [group.label]: true })); }}
                             aria-current={active ? 'page' : undefined}
                             className={`group flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${active ? 'bg-emerald-400/[0.10] text-emerald-200' : 'text-[#929BAD] hover:bg-white/[0.045] hover:text-white'}`}>
                             <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
@@ -399,16 +400,6 @@ export function DashboardPage({ onNavigate }: Props) {
               </section>
             );
           })}
-          {(user.role === 'owner' || user.id === '20e89cb3') && (
-            <section className="min-w-0 border-t border-white/[0.06] pt-3 lg:mt-1 lg:w-full">
-              <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#788397]">Administration</h2>
-              <button type="button" data-nav-admin="true" onClick={() => { setMobileNavOpen(false); onNavigate('/admin'); }}
-                className="flex w-full shrink-0 items-center gap-2.5 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2.5 text-xs font-medium text-emerald-200 whitespace-nowrap transition-colors hover:bg-emerald-600/[0.14] hover:text-white cursor-pointer lg:gap-3">
-                <Shield className="h-4 w-4 shrink-0 text-[#F0ABFC]" />
-                <span>Admin Panel</span>
-              </button>
-            </section>
-          )}
         </nav>
 
         <div className="hidden lg:block mt-auto border-t border-white/[0.06] p-4">
