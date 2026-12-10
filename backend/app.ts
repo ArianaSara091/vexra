@@ -5364,7 +5364,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       if (!group || typeof group.id !== 'string' || typeof group.label !== 'string' || !group.label.trim() || group.label.length > 40 || !Array.isArray(group.items) || group.items.length > 30) { res.status(400).json({ error: 'Invalid category details.' }); return; }
       if (group.dropdownLabel !== undefined && (typeof group.dropdownLabel !== 'string' || group.dropdownLabel.length > 40)) { res.status(400).json({ error: 'Invalid dropdown label.' }); return; }
       for (const item of group.items) {
-        if (!item || !allowed.has(item.id) || seen.has(item.id) || typeof item.label !== 'string' || !item.label.trim() || item.label.length > 40 || typeof item.icon !== 'string' || item.icon.length > 40 || typeof item.visible !== 'boolean') { res.status(400).json({ error: 'Invalid or duplicate navigation item.' }); return; }
+        if (!item || !allowed.has(item.id) || typeof item.label !== 'string' || !item.label.trim() || item.label.length > 40 || typeof item.icon !== 'string' || item.icon.length > 40 || typeof item.visible !== 'boolean') { res.status(400).json({ error: 'Invalid or duplicate navigation item.' }); return; }
         seen.add(item.id);
       }
     }
