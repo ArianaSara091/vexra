@@ -414,6 +414,16 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                   </h1>
                 </div>
 
+                <div
+                  className={`mt-1 flex flex-wrap items-center gap-2 text-xs text-[#A1A7B3] ${
+                    isCentered ? 'justify-center' : 'justify-start'
+                  }`}
+                >
+                  <span className="font-mono-tabular">@{profile.username}</span>
+                  {cardLayout === 'address' && <span className="font-mono-tabular text-[10px] text-white/55">vexra.wtf/{profile.username}</span>}
+
+                </div>
+
                 {lookBadges && badges.length > 0 && (
                   <div className={`vexra-badge-showcase mt-2 flex w-fit max-w-full flex-wrap items-center gap-1 border-0 bg-transparent p-0 shadow-none ${isCentered ? 'mx-auto justify-center' : 'justify-start'}`}>
                     {badges.map((badge) => {
@@ -444,16 +454,6 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                     })}
                   </div>
                 )}
-
-                <div
-                  className={`mt-1 flex flex-wrap items-center gap-2 text-xs text-[#A1A7B3] ${
-                    isCentered ? 'justify-center' : 'justify-start'
-                  }`}
-                >
-                  <span className="font-mono-tabular">@{profile.username}</span>
-                  {cardLayout === 'address' && <span className="font-mono-tabular text-[10px] text-white/55">vexra.wtf/{profile.username}</span>}
-
-                </div>
               </div>
 
               {profile.bio && (
