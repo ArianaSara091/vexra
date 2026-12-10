@@ -640,6 +640,21 @@ const SCHEMA_SQL = `
     FOREIGN KEY(blocker_user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY(blocked_user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+  CREATE TABLE IF NOT EXISTS friendships (
+    id TEXT PRIMARY KEY,
+    requester_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    addressee_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK (requester_user_id != addressee_user_id)
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_friendships_pair ON friendships(
+    CASE WHEN requester_user_id < addressee_user_id THEN requester_user_id ELSE addressee_user_id END,
+    CASE WHEN requester_user_id < addressee_user_id THEN addressee_user_id ELSE requester_user_id END
+  );
+  CREATE INDEX IF NOT EXISTS idx_friendships_addressee_status ON friendships(addressee_user_id, status, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_friendships_requester_status ON friendships(requester_user_id, status, created_at DESC);
   CREATE TABLE IF NOT EXISTS profile_showcase (
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '', snapshot_json TEXT NOT NULL,
