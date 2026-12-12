@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
+  Gift,
   Globe,
   BarChart3,
   Coins,
@@ -81,7 +82,7 @@ const DEFAULT_NAV_GROUPS: NavGroup[] = [
   { id: 'administration', label: 'Administration', items: [{ id: 'admin-panel', label: 'Admin Panel', icon: 'Shield', preview: false, visible: true }] },
 ];
 const NAV_ICON_MAP: Record<string, typeof LayoutDashboard> = {
-  LayoutDashboard, Coins, Shield, ShieldCheck, Users, UserCog, Palette, Image: ImageIcon, MousePointer, Music, Link2, LayoutGrid, TreePine, Gift, BarChart3, Settings, Award, Globe,
+  LayoutDashboard, Coins, Shield, ShieldCheck, Users, UserCog, Palette, Image: ImageIcon, MousePointer, Music, Link2, LayoutGrid, TreePine, BarChart3, Settings, Award, Globe,
 };
 const getNavGroups = (saved: Array<{id:string;label:string;dropdownLabel?:string;items:Array<{id:string;label:string;icon:string;visible:boolean}>}> | null): NavGroup[] => {
   if (!saved?.length) return DEFAULT_NAV_GROUPS;
