@@ -51689,6 +51689,76 @@ function createBackendApp(options) {
     ).all(userId);
     res.json({ balance: wallet.balance, packs: TOKEN_PACKS.filter((p) => Number.isSafeInteger(p.tokens) && p.tokens > 0 && Number.isSafeInteger(p.priceCents) && p.priceCents > 0).map((p) => ({ id: p.id, tokens: p.tokens, priceEur: p.priceCents / 100, label: p.label })), transactions });
   });
+  app.get("/api/shop/tokens/users/search", requireAuth, socialActionLimiter, (req, res) => {
+    const query = typeof req.query.q === "string" ? req.query.q.trim().replace(/^@/, "") : "";
+    if (query.length < 2 || query.length > 32 || !/^[a-zA-Z0-9_.-]+$/.test(query)) {
+      res.status(400).json({ error: "Enter at least 2 valid username characters." });
+      return;
+    }
+    const users = db.prepare(
+      `SELECT u.id AS userId, u.username
+       FROM users u
+       WHERE u.id != ? AND u.account_status = 'active'
+         AND u.username LIKE ? COLLATE NOCASE
+         AND NOT EXISTS (
+           SELECT 1 FROM user_blocks b
+           WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id)
+              OR (b.blocker_user_id = u.id AND b.blocked_user_id = ?)
+         )
+       ORDER BY CASE WHEN u.username = ? COLLATE NOCASE THEN 0 ELSE 1 END,
+                u.username COLLATE NOCASE ASC
+       LIMIT 15`
+    ).all(req.authUser.id, `%${query}%`, req.authUser.id, req.authUser.id, query);
+    res.json({ users });
+  });
+  app.post("/api/shop/tokens/transfer", requireAuth, socialActionLimiter, (req, res) => {
+    const senderId = req.authUser.id;
+    const recipientId = typeof req.body?.userId === "string" ? req.body.userId.trim() : "";
+    const amount = Number(req.body?.amount);
+    if (!recipientId || recipientId === senderId) {
+      res.status(400).json({ error: "Choose another VEXRA user." });
+      return;
+    }
+    if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1e9) {
+      res.status(400).json({ error: "Enter a whole number between 1 and 1,000,000,000 Tokens." });
+      return;
+    }
+    const recipient = db.prepare("SELECT id, username FROM users WHERE id = ? AND account_status = 'active'").get(recipientId);
+    if (!recipient) {
+      res.status(404).json({ error: "This user could not be found." });
+      return;
+    }
+    const blocked = db.prepare(
+      "SELECT 1 FROM user_blocks WHERE (blocker_user_id = ? AND blocked_user_id = ?) OR (blocker_user_id = ? AND blocked_user_id = ?) LIMIT 1"
+    ).get(senderId, recipientId, recipientId, senderId);
+    if (blocked) {
+      res.status(403).json({ error: "Token transfers are unavailable between these accounts." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const referenceId = `token-transfer:${import_crypto4.default.randomUUID()}`;
+    try {
+      const result = db.transaction(() => {
+        db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(senderId, now);
+        db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(recipientId, now);
+        const debit = db.prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = ? WHERE user_id = ? AND balance >= ?").run(amount, now, senderId, amount);
+        if (debit.changes !== 1) throw new Error("INSUFFICIENT_TOKENS");
+        db.prepare("UPDATE token_wallets SET balance = balance + ?, updated_at = ? WHERE user_id = ?").run(amount, now, recipientId);
+        const senderBalance = Number(db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(senderId).balance);
+        const recipientBalance = Number(db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(recipientId).balance);
+        db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'transfer', ?, ?, ?)").run(import_crypto4.default.randomUUID(), senderId, -amount, senderBalance, referenceId, `Sent ${amount.toLocaleString()} Tokens to @${recipient.username}`, now);
+        db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'transfer', ?, ?, ?)").run(import_crypto4.default.randomUUID(), recipientId, amount, recipientBalance, referenceId, `Received ${amount.toLocaleString()} Tokens from @${req.authUser.username}`, now);
+        return { senderBalance, recipientBalance };
+      })();
+      res.json({ success: true, amount, balance: result.senderBalance, recipient: { username: recipient.username } });
+    } catch (error) {
+      if (error instanceof Error && error.message === "INSUFFICIENT_TOKENS") {
+        res.status(400).json({ error: "You do not have enough Tokens for this transfer." });
+        return;
+      }
+      res.status(500).json({ error: "Token transfer failed. No Tokens were transferred." });
+    }
+  });
   app.get("/api/christmas-tree", requireAuth, (req, res) => {
     const userId = req.authUser.id;
     const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
