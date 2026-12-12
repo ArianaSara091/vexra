@@ -49856,19 +49856,6 @@ function resolveFrontendDistDir() {
 function createBackendApp(options) {
   const app = (0, import_express.default)();
   app.disable("x-powered-by");
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS lucky_wheel_spins (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      spin_date TEXT NOT NULL,
-      reward_key TEXT NOT NULL,
-      reward_label TEXT NOT NULL,
-      reward_status TEXT NOT NULL DEFAULT 'delivered',
-      created_at TEXT NOT NULL,
-      UNIQUE(user_id, spin_date)
-    );
-    CREATE INDEX IF NOT EXISTS idx_lucky_wheel_user ON lucky_wheel_spins(user_id, created_at DESC);
-  `);
   app.set("trust proxy", 1);
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -50016,76 +50003,6 @@ function createBackendApp(options) {
     res.json({ received: true, ignored: true });
   });
   app.use(import_express.default.json({ limit: "1mb" }));
-  app.get("/api/lucky-wheel/status", requireAuth, (req, res) => {
-    const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-    const latest = db.prepare(
-      "SELECT id, reward_key, reward_label, reward_status, created_at FROM lucky_wheel_spins WHERE user_id = ? ORDER BY created_at DESC LIMIT 1"
-    ).get(req.authUser.id);
-    const history = db.prepare(
-      "SELECT reward_key AS rewardKey, reward_label AS rewardLabel, reward_status AS status, created_at AS createdAt FROM lucky_wheel_spins WHERE user_id = ? ORDER BY created_at DESC LIMIT 10"
-    ).all(req.authUser.id);
-    const cooldownEndsAt = latest ? new Date(new Date(latest.created_at).getTime() + 864e5) : null;
-    const eligible = !cooldownEndsAt || cooldownEndsAt.getTime() <= Date.now();
-    res.json({ eligible, nextSpinAt: eligible ? null : cooldownEndsAt.toISOString(), latest: latest || null, history });
-  });
-  app.post("/api/lucky-wheel/spin", requireAuth, (req, res) => {
-    const userId = req.authUser.id;
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    const today = now.slice(0, 10);
-    const rewards = [
-      { key: "premium", label: "Premium \u2014 7 days", chance: 5 },
-      { key: "custom_badge", label: "Free Custom Badge", chance: 15 },
-      { key: "tokens_100", label: "100 Tokens", chance: 35 },
-      { key: "tokens_400", label: "400 Tokens", chance: 20 },
-      { key: "tokens_800", label: "800 Tokens", chance: 15 },
-      { key: "profile_theme", label: "Exclusive Profile Theme", chance: 7 },
-      { key: "profile_effect", label: "Special Profile Effect", chance: 3 }
-    ];
-    const roll = import_crypto4.default.randomInt(1e4) / 100;
-    let cursor = 0;
-    const reward = rewards.find((item) => {
-      cursor += item.chance;
-      return roll < cursor;
-    }) || rewards[2];
-    let spinId = "";
-    let balance = null;
-    let rewardStatus = "pending_delivery";
-    try {
-      db.transaction(() => {
-        const previousSpin = db.prepare("SELECT created_at FROM lucky_wheel_spins WHERE user_id = ? ORDER BY created_at DESC LIMIT 1").get(userId);
-        if (previousSpin && Date.now() - new Date(previousSpin.created_at).getTime() < 864e5) {
-          throw new Error("Your next free spin will be available 24 hours after your previous spin.");
-        }
-        if (db.prepare("SELECT id FROM lucky_wheel_spins WHERE user_id = ? AND spin_date = ?").get(userId, today)) {
-          throw new Error("You have already used your free spin today.");
-        }
-        if (reward.key.startsWith("tokens_")) {
-          const amount = Number(reward.key.slice(7));
-          db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(userId, now);
-          const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId);
-          balance = Number(wallet.balance) + amount;
-          db.prepare("UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?").run(balance, now, userId);
-          spinId = import_crypto4.default.randomUUID();
-          db.prepare("INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at) VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)").run(import_crypto4.default.randomUUID(), userId, amount, balance, "lucky-wheel:" + spinId, "Lucky Wheel reward: " + amount + " VEXRA Tokens", now);
-          rewardStatus = "delivered";
-        } else if (reward.key === "premium") {
-          refreshExpiredPremiumIfNeeded(userId);
-          const row = db.prepare("SELECT has_premium, premium_expires_at FROM users WHERE id = ?").get(userId);
-          const currentExpiry = row.has_premium && row.premium_expires_at ? new Date(row.premium_expires_at).getTime() : 0;
-          const expiry = row.has_premium && !row.premium_expires_at ? null : new Date(Math.max(Date.now(), currentExpiry) + 7 * 864e5).toISOString();
-          db.prepare("UPDATE users SET has_premium = 1, premium_expires_at = ?, updated_at = ? WHERE id = ?").run(expiry, now, userId);
-          db.prepare("INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, awarded_by, awarded_at) SELECT ?, ?, 'premium', 'lucky-wheel', ? WHERE EXISTS (SELECT 1 FROM badges WHERE id = 'premium')").run(import_crypto4.default.randomUUID(), userId, now);
-          rewardStatus = "delivered";
-        }
-        spinId = spinId || import_crypto4.default.randomUUID();
-        db.prepare("INSERT INTO lucky_wheel_spins (id, user_id, spin_date, reward_key, reward_label, reward_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(spinId, userId, today, reward.key, reward.label, rewardStatus, now);
-      })();
-    } catch (error) {
-      res.status(409).json({ error: error instanceof Error ? error.message : "Unable to spin the wheel." });
-      return;
-    }
-    res.json({ success: true, reward: { key: reward.key, label: reward.label, status: rewardStatus }, balance, eligible: false });
-  });
   app.get("/api/auth/discord/status", requireAuth, (req, res) => {
     const row = db.prepare("SELECT discord_id, discord_username FROM users WHERE id = ?").get(req.authUser.id);
     res.json({ connected: Boolean(row?.discord_id), username: row?.discord_username || "" });
@@ -53735,7 +53652,7 @@ function createBackendApp(options) {
       res.status(400).json({ error: "Invalid navigation configuration." });
       return;
     }
-    const allowed = /* @__PURE__ */ new Set(["overview", "admin-panel", "shop", "clans", "friends", "editor", "look", "backgrounds", "effects", "music", "links", "widgets", "christmas-tree", "lucky-wheel", "analytics", "settings", "badges", "custom-domains"]);
+    const allowed = /* @__PURE__ */ new Set(["overview", "admin-panel", "shop", "clans", "friends", "editor", "look", "backgrounds", "effects", "music", "links", "widgets", "christmas-tree", "analytics", "settings", "badges", "custom-domains"]);
     const seen = /* @__PURE__ */ new Set();
     for (const group of groups) {
       if (!group || typeof group.id !== "string" || typeof group.label !== "string" || !group.label.trim() || group.label.length > 40 || !Array.isArray(group.items) || group.items.length > 30) {
