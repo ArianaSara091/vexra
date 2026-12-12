@@ -57,7 +57,7 @@ const CRIMSON_GLASS_PROFILE_CSS = `.vexra-profile-root .vexra-profile-card { bor
 @media (prefers-reduced-motion: reduce) { .vexra-profile-root .vexra-rain-layer { animation:none; } }
 `;
 
-const GUNSLOL_PROFILE_CSS = \`
+const GUNSLOL_PROFILE_CSS = `
 .vexra-profile-root .vexra-profile-viewport { min-height:100svh!important; align-items:center!important; justify-content:center!important; padding:28px 18px!important; }
 .vexra-profile-root .vexra-profile-card { width:min(100%,820px)!important; max-width:820px!important; min-height:332px; border:1px solid rgba(255,255,255,.2)!important; border-radius:15px!important; background:rgba(0,0,0,.70)!important; padding:20px!important; box-shadow:0 24px 80px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06)!important; backdrop-filter:blur(10px)!important; -webkit-backdrop-filter:blur(10px)!important; }
 .vexra-profile-root .vexra-profile-card > div { padding:0!important; gap:15px!important; }
@@ -84,7 +84,7 @@ const GUNSLOL_PROFILE_CSS = \`
  .vexra-profile-root .vexra-card-details > p { text-align:center!important; }
 }
 @media(prefers-reduced-motion:reduce) { .vexra-profile-root .vexra-card-socials a { transition:none!important; } }
-\`;
+`;
 
 const LOOK_MUSIC_PROFILE_CSS = `.vexra-profile-root .vexra-music-player { padding:13px !important; border-radius:18px !important; }
 .vexra-profile-root .vexra-music-player .vexra-music-cover { width:52px !important; height:52px !important; border-radius:12px !important; }
