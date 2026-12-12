@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Coins, Users, ShieldPlus, History } from 'lucide-react';
+import { Coins, Users, ShieldPlus, History, Search, Send, X } from 'lucide-react';
 import { api } from '../../lib/api';
 
 type ShopData = Awaited<ReturnType<typeof api.getTokenShop>>;
@@ -16,6 +16,12 @@ export function ShopPanel({ section }: { section: 'shop' | 'clans' }) {
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
+  const [transferQuery, setTransferQuery] = useState('');
+  const [transferResults, setTransferResults] = useState<Array<{ userId: string; username: string }>>([]);
+  const [selectedRecipient, setSelectedRecipient] = useState<{ userId: string; username: string } | null>(null);
+  const [transferAmount, setTransferAmount] = useState('');
+  const [transferSearching, setTransferSearching] = useState(false);
+  const [transferBusy, setTransferBusy] = useState(false);
 
   const refresh = async () => {
     const [wallet, clanData, productData] = await Promise.all([api.getTokenShop(), api.getClans(), api.getShopProducts()]);
@@ -31,6 +37,33 @@ export function ShopPanel({ section }: { section: 'shop' | 'clans' }) {
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, []);
+
+  useEffect(() => {
+    if (selectedRecipient || transferQuery.trim().replace(/^@/, '').length < 2) { setTransferResults([]); setTransferSearching(false); return; }
+    let alive = true;
+    const timer = window.setTimeout(async () => {
+      setTransferSearching(true);
+      try { const result = await api.searchTokenTransferUsers(transferQuery.trim()); if (alive) setTransferResults(result.users); }
+      catch { if (alive) setTransferResults([]); }
+      finally { if (alive) setTransferSearching(false); }
+    }, 250);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [transferQuery, selectedRecipient]);
+
+  const transfer = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedRecipient || !shop) return;
+    const amount = Number(transferAmount);
+    if (!Number.isSafeInteger(amount) || amount <= 0 || amount > shop.balance) { setNotice('Enter a whole number within your available Token balance.'); return; }
+    setTransferBusy(true); setNotice('');
+    try {
+      const result = await api.transferTokens(selectedRecipient.userId, amount);
+      setNotice(`Successfully sent ${result.amount.toLocaleString()} Tokens to @${result.recipient.username}.`);
+      setTransferAmount(''); setTransferQuery(''); setSelectedRecipient(null); setTransferResults([]);
+      await refresh();
+    } catch (e) { setNotice(e instanceof Error ? e.message : 'Token transfer failed.'); }
+    finally { setTransferBusy(false); }
+  };
 
   const buy = async (id: string) => {
     setBusy(id); setNotice('');
@@ -68,6 +101,22 @@ export function ShopPanel({ section }: { section: 'shop' | 'clans' }) {
     </div>
     {notice && <div className="rounded-xl border border-white/10 bg-white/[.04] p-3 text-sm text-white/75">{notice}</div>}
     {section === 'shop' ? <>
+      <section className="relative z-30 rounded-2xl border border-sky-300/20 bg-white/[.035] p-5 shadow-[0_12px_36px_rgba(0,0,0,.14)] backdrop-blur-xl">
+        <div className="mb-4 flex items-center gap-2"><Send size={17} className="text-sky-300"/><div><h3 className="font-semibold text-white">Transfer Tokens</h3><p className="text-xs text-white/45">Send VEXRA Tokens to another user.</p></div></div>
+        <form onSubmit={transfer} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px_auto] sm:items-end">
+          <div className="relative min-w-0"><label className="mb-1.5 block text-xs text-white/55">Find a user</label>
+            {selectedRecipient ? <div className="flex h-[46px] items-center justify-between rounded-xl border border-sky-300/25 bg-white/[.06] px-3 text-sm text-white"><span>@{selectedRecipient.username}</span><button type="button" onClick={() => { setSelectedRecipient(null); setTransferQuery(''); }} aria-label="Change recipient" className="rounded-md p-1 text-white/55 hover:bg-white/10 hover:text-white"><X size={16}/></button></div> : <>
+              <div className="relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/35"/><input value={transferQuery} onChange={e => setTransferQuery(e.target.value)} placeholder="Search username…" autoComplete="off" className="h-[46px] w-full rounded-xl border border-white/15 bg-white/[.035] pl-9 pr-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-sky-300/50"/></div>
+              {(transferResults.length > 0 || transferSearching) && <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-52 overflow-y-auto rounded-xl border border-white/15 bg-[#111923]/95 p-1 shadow-xl backdrop-blur-xl">{transferSearching && <p className="px-3 py-2 text-xs text-white/45">Searching…</p>}{transferResults.map(user => <button key={user.userId} type="button" onClick={() => { setSelectedRecipient(user); setTransferQuery(''); setTransferResults([]); }} className="block w-full rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/10">@{user.username}</button>)}</div>}
+              {transferQuery.trim().length >= 2 && !transferSearching && transferResults.length === 0 && <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-xl border border-white/10 bg-[#111923] px-3 py-2 text-xs text-white/45">No users found.</div>}
+            </>}
+          </div>
+          <label className="block text-xs text-white/55">Amount<input type="number" min="1" max={shop.balance} step="1" value={transferAmount} onChange={e => setTransferAmount(e.target.value)} placeholder="Tokens" className="mt-1.5 h-[46px] w-full rounded-xl border border-white/15 bg-white/[.035] px-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-sky-300/50"/></label>
+          <button type="submit" disabled={transferBusy || !selectedRecipient || !Number.isSafeInteger(Number(transferAmount)) || Number(transferAmount) <= 0 || Number(transferAmount) > shop.balance} className="inline-flex h-[46px] items-center justify-center gap-2 rounded-xl border border-sky-300/25 bg-sky-300/10 px-5 text-sm font-semibold text-sky-100 transition hover:bg-sky-300/15 disabled:cursor-not-allowed disabled:opacity-40">{transferBusy ? 'Sending…' : <><Send size={15}/> Transfer</>}</button>
+        </form>
+        <p className="mt-2 text-xs text-white/35">Available: {shop.balance.toLocaleString()} Tokens. You cannot send Tokens to yourself.</p>
+      </section>
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {shop.packs.map((pack, index) => <article key={pack.id} className="rounded-2xl border border-sky-300/15 bg-[#111923] p-5">
           <div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-sky-200/60">TOKEN PACK {index + 1}</span><Coins className="text-sky-300" size={19}/></div>
