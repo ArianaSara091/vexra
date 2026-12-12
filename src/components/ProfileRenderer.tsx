@@ -310,18 +310,33 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
         />
       )}
 
-      {/* Optional Click-to-Enter Gate */}
+      {/* Refined Click-to-Enter Gate */}
       {!entered && (
         <button
           type="button"
           onClick={handleEnter}
-          className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#080808]/88 backdrop-blur-xl transition-opacity duration-300 cursor-pointer focus-visible:outline-none"
+          aria-label={profile.enterText || 'Click to enter profile'}
+          className="group absolute inset-0 z-30 flex min-h-[100svh] w-full flex-col items-center justify-center overflow-hidden bg-[#050608] px-6 text-center transition-all duration-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/60"
         >
-          <span className="text-lg sm:text-xl font-medium tracking-wide text-white">
+          <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_48%,rgba(255,255,255,.055),transparent_38%),linear-gradient(180deg,#070b12_0%,#050608_38%,#08090d_100%)]" />
+          <span className="pointer-events-none absolute inset-0 opacity-50 [background-image:radial-gradient(1px_1px_at_11%_16%,rgba(255,255,255,.8)_50%,transparent_100%),radial-gradient(1px_1px_at_29%_72%,rgba(255,255,255,.55)_50%,transparent_100%),radial-gradient(1.5px_1.5px_at_47%_29%,rgba(255,255,255,.7)_50%,transparent_100%),radial-gradient(1px_1px_at_61%_83%,rgba(255,255,255,.55)_50%,transparent_100%),radial-gradient(1.5px_1.5px_at_82%_18%,rgba(255,255,255,.65)_50%,transparent_100%),radial-gradient(1px_1px_at_91%_62%,rgba(255,255,255,.5)_50%,transparent_100%)]" />
+          <span className="pointer-events-none absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/[0.035] blur-[90px] transition-all duration-700 group-hover:bg-white/[0.075] sm:h-80 sm:w-80" />
+          <span className="relative mb-8 flex items-center gap-3 text-[9px] font-medium uppercase tracking-[.42em] text-white/35 transition-colors duration-500 group-hover:text-white/60">
+            <span className="h-px w-7 bg-white/20" />
+            V E X R A
+            <span className="h-px w-7 bg-white/20" />
+          </span>
+          <span className="relative font-serif text-[26px] font-normal tracking-[.015em] text-white/95 transition-all duration-500 group-hover:translate-y-[-3px] group-hover:text-white sm:text-3xl">
             {profile.enterText || 'Click to enter'}
           </span>
-          <span className="mt-2 text-xs text-[#A1A7B3]">
+          <span className="relative mt-4 text-[11px] font-light tracking-[.16em] text-white/40 transition-colors duration-500 group-hover:text-white/65">
             vexra.wtf/{profile.username}
+          </span>
+          <span className="relative mt-10 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white/55 transition-all duration-500 group-hover:translate-y-1 group-hover:border-white/35 group-hover:text-white">
+            <span className="text-lg leading-none">↓</span>
+          </span>
+          <span className="relative mt-4 text-[8px] font-medium uppercase tracking-[.3em] text-white/25 transition-colors duration-500 group-hover:text-white/45">
+            Enter experience
           </span>
         </button>
       )}
