@@ -81,6 +81,12 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
 const request = apiRequest;
 
 export const api = {
+  searchTokenTransferUsers(query: string) {
+    return request<{ users: Array<{ userId: string; username: string }> }>(`/api/shop/tokens/users/search?q=${encodeURIComponent(query)}`);
+  },
+  transferTokens(userId: string, amount: number) {
+    return request<{ success: boolean; balance: number; recipient: { username: string }; amount: number }>('/api/shop/tokens/transfer', { method: 'POST', body: JSON.stringify({ userId, amount }) });
+  },
   getTokenShop() {
     return request<{ balance: number; packs: Array<{ id: string; tokens: number; priceEur: number; label: string }>; transactions: Array<{ id: string; amount: number; balance_after: number; type: string; description: string; created_at: string }> }>('/api/shop/tokens');
   },
