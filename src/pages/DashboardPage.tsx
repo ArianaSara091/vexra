@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
-  Gift,
   Globe,
   BarChart3,
   Coins,
@@ -52,7 +51,6 @@ import { ShopPanel } from '../components/dashboard/ShopPanel';
 import { ClansPanel } from '../components/dashboard/ClansPanel';
 import { FriendsPanel } from '../components/dashboard/FriendsPanel';
 import { ChristmasTreePanel } from '../components/dashboard/ChristmasTreePanel';
-import { LuckyWheelPanel } from '../components/dashboard/LuckyWheelPanel';
 
 interface Props {
   onNavigate: (path: string) => void;
@@ -75,7 +73,6 @@ const DEFAULT_NAV_GROUPS: NavGroup[] = [
   ]}},
   { id: 'community', label: 'Community', items: [
     { id: 'christmas-tree', label: 'Christmas Tree', icon: 'TreePine', preview: false, visible: true },
-    { id: 'lucky-wheel', label: 'Lucky Wheel', icon: 'Gift', preview: false, visible: true },
   ]},
   { id: 'account', label: 'Account', items: [], dropdown: { id: 'profile', label: 'Setări', items: [
     { id: 'analytics', label: 'Statistici', icon: 'BarChart3', preview: false, visible: true }, { id: 'settings', label: 'Account Settings', icon: 'Settings', preview: false, visible: true },
@@ -110,6 +107,7 @@ const getNavGroups = (saved: Array<{id:string;label:string;dropdownLabel?:string
     const fallback = defaults.get(group.id);
     const items = group.items
       .filter(item => !(group.id === 'account' && item.id === 'clans'))
+      .filter(item => item.id !== 'lucky-wheel')
       .map(item => ({ ...item, preview: fallback?.items.concat(fallback.dropdown?.items ?? []).find(x => x.id === item.id)?.preview ?? false }));
     mapped.push({ id: group.id, label: group.label, items: fallback?.dropdown ? [] : items.filter(item => item.visible), dropdown: fallback?.dropdown ? { id: fallback.dropdown.id, label: group.dropdownLabel || fallback.dropdown.label, items: items.filter(item => item.visible) } : undefined });
   }
@@ -127,11 +125,6 @@ type TabId = string;
 
 export function DashboardPage({ onNavigate }: Props) {
   const { user, logout, setUserDirect } = useAuth();
-  const [showLuckyWheelPopup, setShowLuckyWheelPopup] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    const requestedTab = params.get('tab');
-    return !requestedTab && !params.has('checkout');
-  });
   const [navGroups, setNavGroups] = useState<NavGroup[]>(DEFAULT_NAV_GROUPS);
   const [activeTab, setActiveTab] = useState<TabId>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -542,7 +535,6 @@ export function DashboardPage({ onNavigate }: Props) {
               )}
               {activeTab === 'templates' && <TemplatesPanel onApply={handleProfilePatch} />}
               {activeTab === 'christmas-tree' && <ChristmasTreePanel />}
-              {activeTab === 'lucky-wheel' && <LuckyWheelPanel />}
               {activeTab === 'rewards' && <RewardsPanel />}
               {activeTab === 'shop' && <ShopPanel section="shop" />}
               {activeTab === 'clans' && <ClansPanel />}
@@ -664,31 +656,6 @@ export function DashboardPage({ onNavigate }: Props) {
             )}
           </div>
         </main>
-        {showLuckyWheelPopup && activeTab === 'overview' && (
-          <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6"
-            role="dialog"
-            aria-modal="true"
-            aria-label="VEXRA Lucky Wheel"
-            onClick={() => setShowLuckyWheelPopup(false)}
-          >
-            <div
-              className="relative max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-violet-300/20 bg-[#090B12] p-3 shadow-[0_25px_100px_rgba(0,0,0,.75),0_0_70px_rgba(139,92,246,.16)] sm:p-6"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <button
-                type="button"
-                aria-label="Close Lucky Wheel"
-                onClick={() => setShowLuckyWheelPopup(false)}
-                className="sticky top-0 z-20 ml-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-[#171923] text-slate-300 transition hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-              <LuckyWheelPanel />
-              <p className="mt-4 text-center text-xs text-slate-500">You can open Lucky Wheel anytime from Community.</p>
-            </div>
-          </div>
-        )}
         {dirty && (
           <div className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#0B0C10]/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:px-6">
             <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-3">
