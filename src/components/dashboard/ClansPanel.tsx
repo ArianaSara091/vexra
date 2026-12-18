@@ -108,20 +108,10 @@ export function ClansPanel() {
     const tabs = ['overview', 'members', 'rules', 'roles', 'applications', 'targets', ...(can('manageClanSettings') ? ['settings'] : [])];
     const tabLabels: Record<string, string> = { overview: 'Overview', members: 'Members', rules: 'Rules', roles: 'Roles', applications: 'Applications', targets: 'Targets', settings: 'Clan Settings' };
     const permissions = [
-      ['View applications', [6, 5]],
-      ['Accept / reject applications', [6, 5]],
-      ['Kick lower members', [6, 5]],
-      ['Change member roles', [6, 5]],
-      ['Edit application form', [6, 5]],
-      ['Edit role names and colors', [6, 5]],
-      ['Edit clan details', [6, 5]],
-      ['Edit clan rules', [6, 5]],
-      ['Manage clan targets', [6, 5]],
-      ['Spend clan tokens', [6, 5]],
-      ['Create and revoke invite links', [6, 5]],
-      ['View activity logs', [6, 5]],
-      ['Rename clan and change tag', [6, 5, 3]],
-      ['Transfer / delete clan', [6]],
+      ['Review clan applications', [6, ...(details.clanPermissions[5].manageApplications ? [5] : []), ...(details.clanPermissions[3].manageApplications ? [3] : [])]],
+      ['Add and remove members', [6, ...(details.clanPermissions[5].manageMembers ? [5] : []), ...(details.clanPermissions[3].manageMembers ? [3] : [])]],
+      ['Change member roles', [6, ...(details.clanPermissions[5].manageRoles ? [5] : []), ...(details.clanPermissions[3].manageRoles ? [3] : [])]],
+      ['Edit clan settings', [6, ...(details.clanPermissions[5].manageClanSettings ? [5] : []), ...(details.clanPermissions[3].manageClanSettings ? [3] : [])]],
     ];
     return <div className="w-full space-y-7 p-5 sm:space-y-8 sm:p-8">
       <div className="flex items-center justify-between gap-3">
