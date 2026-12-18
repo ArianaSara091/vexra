@@ -48365,6 +48365,7 @@ function initDatabase() {
         }
       }
     };
+    ensureColumns("sessions", [["last_seen_at", "TEXT NOT NULL DEFAULT ''"]]);
     ensureColumns("profiles", [["custom_css", "TEXT NOT NULL DEFAULT ''"]]);
     ensureColumns("admin_settings", [["navigation_json", "TEXT NOT NULL DEFAULT ''"]]);
     ensureColumns("users", [
@@ -49296,7 +49297,7 @@ function resolveOptionalUser(req) {
   if (!payload) return void 0;
   const tokenHash = hashOpaqueToken(extracted.token);
   const row = db.prepare(
-    `SELECT s.id AS session_id, s.expires_at, u.id, u.username, u.email, u.email_verified,
+    `SELECT s.id AS session_id, s.expires_at, s.last_seen_at, u.id, u.username, u.email, u.email_verified,
               u.is_admin, u.role, u.staff_role, u.account_status
        FROM sessions s
        JOIN users u ON u.id = s.user_id
@@ -49310,6 +49311,10 @@ function resolveOptionalUser(req) {
   if (row.account_status === "suspended") {
     db.prepare("DELETE FROM sessions WHERE id = ?").run(row.session_id);
     return void 0;
+  }
+  const activityNow = (/* @__PURE__ */ new Date()).toISOString();
+  if (!row.last_seen_at || Date.parse(row.last_seen_at) <= Date.now() - 6e4) {
+    db.prepare("UPDATE sessions SET last_seen_at = ? WHERE id = ?").run(activityNow, row.session_id);
   }
   const role = resolveUserRole(row);
   return {
@@ -51876,14 +51881,14 @@ function createBackendApp(options) {
     const userId = req.authUser.id;
     const friends = db.prepare(
       `SELECT u.id AS userId, u.username, f.created_at AS friendsSince,
-              CASE WHEN EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) THEN 1 ELSE 0 END AS online
+              CASE WHEN EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ? AND s.last_seen_at > ?) THEN 1 ELSE 0 END AS online
        FROM friendships f
        JOIN users u ON u.id = CASE WHEN f.requester_user_id = ? THEN f.addressee_user_id ELSE f.requester_user_id END
        WHERE f.status = 'accepted' AND (f.requester_user_id = ? OR f.addressee_user_id = ?)
          AND u.account_status = 'active'
          AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = ?))
        ORDER BY online DESC, u.username COLLATE NOCASE ASC`
-    ).all((/* @__PURE__ */ new Date()).toISOString(), userId, userId, userId, userId, userId);
+    ).all((/* @__PURE__ */ new Date()).toISOString(), new Date(Date.now() - 5 * 60 * 1e3).toISOString(), userId, userId, userId, userId, userId);
     const incoming = db.prepare(
       `SELECT f.id, u.id AS userId, u.username, f.created_at AS createdAt
        FROM friendships f JOIN users u ON u.id = f.requester_user_id
@@ -51912,7 +51917,7 @@ function createBackendApp(options) {
     const pattern = `%${query}%`;
     const users = db.prepare(
       `SELECT u.id AS userId, u.username,
-              CASE WHEN EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) THEN 1 ELSE 0 END AS online,
+              CASE WHEN EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ? AND s.last_seen_at > ?) THEN 1 ELSE 0 END AS online,
               CASE WHEN EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'accepted' AND ((f.requester_user_id = ? AND f.addressee_user_id = u.id) OR (f.addressee_user_id = ? AND f.requester_user_id = u.id))) THEN 1 ELSE 0 END AS isFriend,
               CASE WHEN EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'pending' AND f.requester_user_id = ? AND f.addressee_user_id = u.id) THEN 1 ELSE 0 END AS requestSent,
               CASE WHEN EXISTS (SELECT 1 FROM friendships f WHERE f.status = 'pending' AND f.requester_user_id = u.id AND f.addressee_user_id = ?) THEN 1 ELSE 0 END AS requestReceived
@@ -51920,7 +51925,7 @@ function createBackendApp(options) {
        WHERE u.id != ? AND u.account_status = 'active' AND u.username LIKE ? COLLATE NOCASE
          AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = ?))
        ORDER BY CASE WHEN u.username = ? COLLATE NOCASE THEN 0 ELSE 1 END, u.username COLLATE NOCASE ASC LIMIT 15`
-    ).all((/* @__PURE__ */ new Date()).toISOString(), req.authUser.id, req.authUser.id, req.authUser.id, req.authUser.id, req.authUser.id, pattern, req.authUser.id, req.authUser.id, query);
+    ).all((/* @__PURE__ */ new Date()).toISOString(), new Date(Date.now() - 5 * 60 * 1e3).toISOString(), req.authUser.id, req.authUser.id, req.authUser.id, req.authUser.id, req.authUser.id, pattern, req.authUser.id, req.authUser.id, query);
     res.json({ users });
   });
   app.post("/api/friends/requests", requireAuth, socialActionLimiter, (req, res) => {
