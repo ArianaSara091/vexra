@@ -18,9 +18,9 @@ export function categorizeAvatarDecoration(collection: string, name: string, des
   const group = collection.toLowerCase();
   const item = name.toLowerCase();
   const details = description.toLowerCase();
-  const all = `${group} ${item} ${details}`;
+  const all = group + ' ' + item + ' ' + details;
 
-  if (/halloween|snowsgiving|winter wonderland|valentines?|lunar (?:eclipse|new year)|autumn equinox|\\bfall(?: 2)?\\b|spring '23|springtoon|summer bliss|spooky night|holiday|christmas|easter/.test(all)) {
+  if (/halloween|snowsgiving|winter wonderland|valentines?|lunar (?:eclipse|new year)|autumn equinox|\bfall(?: 2)?\b|spring '23|springtoon|summer bliss|spooky night|holiday|christmas|easter/.test(all)) {
     return 'Seasonal & Holidays';
   }
 
@@ -31,16 +31,16 @@ export function categorizeAvatarDecoration(collection: string, name: string, des
   }
 
   if (/borderlands|civilization vii|ggez|zen protocol|street fighter|valorant|palworld|arcade|dojos?/.test(group) ||
-      /exclusive to .{0,100}quest|\\bfortnite\\b|\\bwarframe\\b|\\bsonic racing\\b|\\bbloons\\b|\\b2xko\\b|\\bskate\\./.test(details)) {
+      /exclusive to .{0,100}quest|\bfortnite\b|\bwarframe\b|\bsonic racing\b|\bbloons\b|\b2xko\b|\bskate\./.test(details)) {
     return 'Gaming';
   }
 
   if (/dragon ball|fantastic 4|my hero academia|spirit blossom beyond|skibidi toilet|star wars|arcane|spongebob|anime/.test(group) ||
-      /\\bminions\\b|\\bspongebob\\b|\\bdragon ball\\b|\\bmarvel\\b/.test(all)) {
+      /\bminions\b|\bspongebob\b|\bdragon ball\b|\bmarvel\b/.test(all)) {
     return 'Anime & TV';
   }
 
-  if (/cyberpunk|steampunk|disxcore|discord 8th birthday|\\bgalaxy\\b|feelin' retro/.test(group) ||
+  if (/cyberpunk|steampunk|disxcore|discord 8th birthday|\bgalaxy\b|feelin' retro/.test(group) ||
       /cybernetic|futuristic|gyroscope|hologram|spaceport|digital sunrise|mecha|robot|sci[- ]?fi|tech/.test(all)) {
     return 'Sci-Fi & Tech';
   }
