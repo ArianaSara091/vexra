@@ -3846,6 +3846,19 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     res.json({ success: true });
   });
 
+  app.post('/api/clans/:id/leave', requireAuth, (req: AuthedRequest, res) => {
+    const membership = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
+      .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
+    if (!membership) { res.status(404).json({ error: 'You are not a member of this clan.' }); return; }
+    if (membership.rank === 6) {
+      res.status(409).json({ error: 'The Clan Owner cannot leave before transferring ownership or deleting the clan.' });
+      return;
+    }
+    db.prepare('DELETE FROM clan_members WHERE clan_id = ? AND user_id = ?')
+      .run(req.params.id, req.authUser!.id);
+    res.json({ success: true });
+  });
+
   app.delete('/api/clans/:id/members/:userId', requireAuth, (req: AuthedRequest, res) => {
     const actor = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
       .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
