@@ -205,9 +205,9 @@ input[type='range'].vexra-slider::-moz-range-thumb {
 }
 
 html, body {
-  background-color: #080808;
-  color: #f8fafc;
-  scrollbar-color: #2f3746 #080808;
+  background-color: #07121b;
+  color: #effaff;
+  scrollbar-color: #397d9b #07121b;
 }
 
 ::selection { background: rgba(85, 200, 242, .35); color: #fff; }
