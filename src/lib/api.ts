@@ -187,6 +187,9 @@ export const api = {
   unequipAvatarDecoration() {
     return request<{ success: boolean; avatarDecorationUrl: string }>('/api/avatar-decorations/equip', { method: 'DELETE' });
   },
+  syncAvatarDecorationSource() {
+    return request<{ success: boolean; imported: number; defaultPriceTokens: number }>('/api/admin/avatar-decorations/sync-source', { method: 'POST', body: JSON.stringify({ confirmRights: true }) });
+  },
   importAvatarDecorations(items: Array<{ id: string; name: string; description?: string; imageUrl: string; category?: string; priceTokens: number; sortOrder?: number; active?: boolean; sourceUrl?: string }>) {
     return request<{ success: boolean; imported: number }>('/api/admin/avatar-decorations/import', { method: 'POST', body: JSON.stringify({ items }) });
   },
