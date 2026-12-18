@@ -47766,6 +47766,7 @@ var SCHEMA_SQL = `
     display_name TEXT NOT NULL DEFAULT '',
     bio TEXT NOT NULL DEFAULT '',
     avatar_url TEXT NOT NULL DEFAULT '/src/assets/images/preset_avatar_orb_1795957892439.jpg',
+    avatar_decoration_url TEXT NOT NULL DEFAULT '',
     background_url TEXT NOT NULL DEFAULT '/src/assets/images/preset_bg_abyss_1795957890963.jpg',
     background_type TEXT NOT NULL DEFAULT 'image' CHECK (background_type IN ('image', 'video', 'none')),
     custom_css TEXT NOT NULL DEFAULT '',
@@ -47971,6 +47972,29 @@ var SCHEMA_SQL = `
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_token_transactions_user ON token_transactions(user_id, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS avatar_decoration_catalog (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    image_url TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    price_tokens INTEGER NOT NULL CHECK (price_tokens >= 1),
+    active INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    source_url TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_avatar_decoration_catalog_active ON avatar_decoration_catalog(active, sort_order, name);
+  CREATE TABLE IF NOT EXISTS user_avatar_decorations (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    decoration_id TEXT NOT NULL REFERENCES avatar_decoration_catalog(id) ON DELETE RESTRICT,
+    purchased_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, decoration_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_user_avatar_decorations_user ON user_avatar_decorations(user_id, purchased_at DESC);
+
   CREATE TABLE IF NOT EXISTS clans (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -48366,7 +48390,10 @@ function initDatabase() {
       }
     };
     ensureColumns("sessions", [["last_seen_at", "TEXT NOT NULL DEFAULT ''"]]);
-    ensureColumns("profiles", [["custom_css", "TEXT NOT NULL DEFAULT ''"]]);
+    ensureColumns("profiles", [
+      ["custom_css", "TEXT NOT NULL DEFAULT ''"],
+      ["avatar_decoration_url", "TEXT NOT NULL DEFAULT ''"]
+    ]);
     ensureColumns("admin_settings", [["navigation_json", "TEXT NOT NULL DEFAULT ''"]]);
     ensureColumns("users", [
       ["account_number", "INTEGER"],
@@ -49477,6 +49504,7 @@ function serializeProfile(user, profile) {
     displayName: profile.display_name,
     bio: profile.bio,
     avatarUrl: profile.avatar_url,
+    avatarDecorationUrl: profile.avatar_decoration_url || "",
     backgroundUrl: profile.background_url,
     backgroundType: profile.background_type,
     backgroundBlur: profile.background_blur,
@@ -50738,6 +50766,168 @@ function createBackendApp(options) {
        FROM shop_products WHERE active = 1 ORDER BY created_at DESC`
     ).all();
     res.json({ products });
+  });
+  app.get("/api/avatar-decorations", requireAuth, (req, res) => {
+    const userId = req.authUser.id;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(userId, now);
+    const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId);
+    const profile = db.prepare("SELECT avatar_decoration_url FROM profiles WHERE user_id = ?").get(userId);
+    const items = db.prepare(
+      `SELECT d.id, d.name, d.description, d.image_url AS imageUrl, d.category,
+              d.price_tokens AS priceTokens, d.sort_order AS sortOrder,
+              CASE WHEN u.decoration_id IS NULL THEN 0 ELSE 1 END AS owned,
+              CASE WHEN d.image_url = ? THEN 1 ELSE 0 END AS equipped
+       FROM avatar_decoration_catalog d
+       LEFT JOIN user_avatar_decorations u ON u.decoration_id = d.id AND u.user_id = ?
+       WHERE d.active = 1
+       ORDER BY d.sort_order ASC, d.name COLLATE NOCASE ASC`
+    ).all(profile?.avatar_decoration_url || "", userId);
+    res.json({ balance: wallet.balance, equippedUrl: profile?.avatar_decoration_url || "", items });
+  });
+  app.post("/api/avatar-decorations/:decorationId/purchase", checkoutLimiter, requireAuth, (req, res) => {
+    const userId = req.authUser.id;
+    const decorationId = String(req.params.decorationId || "").trim();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    try {
+      const result = db.transaction(() => {
+        const decoration = db.prepare(
+          "SELECT id, name, price_tokens FROM avatar_decoration_catalog WHERE id = ? AND active = 1"
+        ).get(decorationId);
+        if (!decoration) throw new Error("This decoration is no longer available.");
+        const existing = db.prepare(
+          "SELECT 1 FROM user_avatar_decorations WHERE user_id = ? AND decoration_id = ?"
+        ).get(userId, decorationId);
+        if (existing) throw new Error("You already own this decoration.");
+        db.prepare("INSERT OR IGNORE INTO token_wallets (user_id, balance, updated_at) VALUES (?, 0, ?)").run(userId, now);
+        const wallet = db.prepare("SELECT balance FROM token_wallets WHERE user_id = ?").get(userId);
+        const cost = Number(decoration.price_tokens);
+        if (!Number.isSafeInteger(cost) || cost < 1) throw new Error("This decoration has an invalid Token price.");
+        if (Number(wallet.balance) < cost) throw new Error("You do not have enough VEXRA Tokens.");
+        const balance = Number(wallet.balance) - cost;
+        db.prepare("UPDATE token_wallets SET balance = ?, updated_at = ? WHERE user_id = ?").run(balance, now, userId);
+        db.prepare(
+          "INSERT INTO user_avatar_decorations (user_id, decoration_id, purchased_at) VALUES (?, ?, ?)"
+        ).run(userId, decorationId, now);
+        db.prepare(
+          `INSERT INTO token_transactions (id, user_id, amount, balance_after, type, reference_id, description, created_at)
+           VALUES (?, ?, ?, ?, 'purchase', ?, ?, ?)`
+        ).run(import_crypto4.default.randomUUID(), userId, -cost, balance, `avatar-decoration:${userId}:${decorationId}`, `Avatar decoration: ${decoration.name}`, now);
+        return { balance, name: decoration.name };
+      })();
+      res.json({ success: true, balance: result.balance, name: result.name });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : "Decoration purchase failed." });
+    }
+  });
+  app.post("/api/avatar-decorations/:decorationId/equip", requireAuth, (req, res) => {
+    const userId = req.authUser.id;
+    const decoration = db.prepare(
+      `SELECT d.image_url AS imageUrl
+       FROM avatar_decoration_catalog d
+       INNER JOIN user_avatar_decorations u ON u.decoration_id = d.id AND u.user_id = ?
+       WHERE d.id = ?`
+    ).get(userId, req.params.decorationId);
+    if (!decoration) {
+      res.status(403).json({ error: "You must own this decoration before equipping it." });
+      return;
+    }
+    db.prepare("UPDATE profiles SET avatar_decoration_url = ? WHERE user_id = ?").run(decoration.imageUrl, userId);
+    res.json({ success: true, avatarDecorationUrl: decoration.imageUrl });
+  });
+  app.delete("/api/avatar-decorations/equip", requireAuth, (req, res) => {
+    db.prepare("UPDATE profiles SET avatar_decoration_url = '' WHERE user_id = ?").run(req.authUser.id);
+    res.json({ success: true, avatarDecorationUrl: "" });
+  });
+  app.post("/api/admin/avatar-decorations/sync-source", requireOwner, async (req, res) => {
+    if (req.body?.confirmRights !== true) {
+      res.status(400).json({ error: "Confirm that you have commercial redistribution rights for these assets." });
+      return;
+    }
+    try {
+      const response = await fetch("https://raw.githubusercontent.com/willard-yuan/discord-decoration/main/src/data/decorations.js");
+      if (!response.ok) throw new Error("The source catalog could not be reached.");
+      const source = await response.text();
+      const pattern = /\{\s*n:\s*"((?:\\.|[^"\\])*)",\s*d:\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'),\s*f:\s*"([a-zA-Z0-9_-]+)"\s*,?\s*\}/g;
+      const unique = /* @__PURE__ */ new Map();
+      for (const match2 of source.matchAll(pattern)) {
+        const decode = (value) => {
+          try {
+            return JSON.parse('"' + value + '"');
+          } catch {
+            return value;
+          }
+        };
+        const id = match2[4].toLowerCase();
+        unique.set(id, { id, name: decode(match2[1]).slice(0, 80), description: decode(match2[2] ?? match2[3]).replace(/\\'/g, "'").slice(0, 500) });
+      }
+      const items = Array.from(unique.values());
+      if (items.length < 500) throw new Error("The source catalog format changed; no catalog items were imported.");
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      db.transaction(() => {
+        for (let index = 0; index < items.length; index += 1) {
+          const item = items[index];
+          const imageUrl = `https://raw.githubusercontent.com/willard-yuan/discord-decoration/main/public/decorations/${item.id}.webp`;
+          db.prepare(
+            `INSERT INTO avatar_decoration_catalog
+             (id, name, description, image_url, category, price_tokens, active, sort_order, source_url, created_at, updated_at)
+             VALUES (?, ?, ?, ?, 'discord-decorations', 500, 1, ?, 'https://discord-decoration.art/', ?, ?)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
+               image_url = excluded.image_url, category = excluded.category, active = 1,
+               sort_order = excluded.sort_order, source_url = excluded.source_url, updated_at = excluded.updated_at`
+          ).run(item.id, item.name, item.description, imageUrl, index, now, now);
+        }
+      })();
+      res.json({ success: true, imported: items.length, defaultPriceTokens: 500 });
+    } catch (error) {
+      res.status(502).json({ error: error instanceof Error ? error.message : "Source catalog sync failed." });
+    }
+  });
+  app.post("/api/admin/avatar-decorations/import", requireOwner, (req, res) => {
+    const items = req.body?.items;
+    if (!Array.isArray(items) || items.length < 1 || items.length > 1e3) {
+      res.status(400).json({ error: "Provide between 1 and 1,000 decoration items." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    let imported = 0;
+    try {
+      db.transaction(() => {
+        for (let index = 0; index < items.length; index += 1) {
+          const item = items[index];
+          const id = typeof item?.id === "string" ? item.id.trim().toLowerCase() : "";
+          const name = typeof item?.name === "string" ? item.name.trim() : "";
+          const description = typeof item?.description === "string" ? item.description.trim() : "";
+          const imageUrl = typeof item?.imageUrl === "string" ? item.imageUrl.trim() : "";
+          const category = typeof item?.category === "string" ? item.category.trim().slice(0, 40) : "general";
+          const priceTokens = Number(item?.priceTokens);
+          const sortOrder = Number.isSafeInteger(Number(item?.sortOrder)) ? Number(item.sortOrder) : index;
+          const sourceUrl = typeof item?.sourceUrl === "string" ? item.sourceUrl.trim().slice(0, 2048) : "";
+          let secureImage = false;
+          try {
+            secureImage = new URL(imageUrl).protocol === "https:";
+          } catch {
+            secureImage = false;
+          }
+          if (!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id) || !name || name.length > 80 || description.length > 500 || !secureImage || imageUrl.length > 2048 || !Number.isSafeInteger(priceTokens) || priceTokens < 1 || priceTokens > 1e9) {
+            throw new Error(`Invalid decoration at item ${index + 1}.`);
+          }
+          db.prepare(
+            `INSERT INTO avatar_decoration_catalog
+             (id, name, description, image_url, category, price_tokens, active, sort_order, source_url, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
+               image_url = excluded.image_url, category = excluded.category, price_tokens = excluded.price_tokens,
+               active = excluded.active, sort_order = excluded.sort_order, source_url = excluded.source_url,
+               updated_at = excluded.updated_at`
+          ).run(id, name, description, imageUrl, category || "general", priceTokens, item.active === false ? 0 : 1, sortOrder, sourceUrl, now, now);
+          imported += 1;
+        }
+      })();
+      res.json({ success: true, imported });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : "Catalog import failed." });
+    }
   });
   app.get("/api/admin/shop/products", requireOwner, (_req, res) => {
     const products = db.prepare(
