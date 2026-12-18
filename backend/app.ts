@@ -2151,7 +2151,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       const response = await fetch('https://raw.githubusercontent.com/willard-yuan/discord-decoration/main/src/data/decorations.js');
       if (!response.ok) throw new Error('The source catalog could not be reached.');
       const source = await response.text();
-      const pattern = /\\{\\s*n:\\s*"((?:\\\\.|[^"\\\\])*)",\\s*d:\\s*"((?:\\\\.|[^"\\\\])*)",\\s*f:\\s*"([a-zA-Z0-9_-]+)"\\s*,?\\s*\\}/g;
+      const pattern = /\{\s*n:\s*"((?:\\.|[^"\\])*)",\s*d:\s*"((?:\\.|[^"\\])*)",\s*f:\s*"([a-zA-Z0-9_-]+)"\s*,?\s*\}/g;
       const unique = new Map<string, { id: string; name: string; description: string }>();
       for (const match of source.matchAll(pattern)) {
         const decode = (value: string) => {
