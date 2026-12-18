@@ -125,7 +125,12 @@ export function ClansPanel() {
     return <div className="w-full space-y-7 p-5 sm:space-y-8 sm:p-8">
       <div className="flex items-center justify-between gap-3">
         <button type="button" onClick={() => { setDetails(null); setActiveClanTab('overview'); }} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-4 py-2.5 text-sm font-semibold text-white/75 transition hover:bg-white/[.08]"><ArrowLeft size={16}/> All clans</button>
-        <button type="button" onClick={() => void run('refresh', async () => {})} className="rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-white/60"><RefreshCw size={17}/></button>
+        <div className="flex items-center gap-2">
+          {details.myRank === 6
+            ? <span className="hidden text-xs text-white/40 sm:inline">Transfer ownership before leaving</span>
+            : <button type="button" disabled={!!busy} onClick={() => { if (window.confirm('Leave ' + details.clan.name + '? You will need to request to join again.')) void run('leave-clan', async () => { await api.leaveClan(details.clan.id); setDetails(null); setActiveClanTab('overview'); setNotice('You left the clan.'); }); }} className="inline-flex items-center gap-2 rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2.5 text-sm font-semibold text-rose-300 transition hover:bg-rose-400/15 disabled:opacity-50">Leave Clan</button>}
+          <button type="button" onClick={() => void run('refresh', async () => {})} className="rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-white/60"><RefreshCw size={17}/></button>
+        </div>
       </div>
       {notice && <div className="rounded-xl border border-white/10 bg-white/[.04] p-3 text-sm text-white/75">{notice}</div>}
 
