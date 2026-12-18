@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Coins, Crown, Search, Sparkles, Upload, X } from 'lucide-react';
+import { Check, Coins, Crown, Search, Sparkles, Upload, X, Snowflake, Gamepad2, Clapperboard, Users, WandSparkles, Cpu, PawPrint, Flower2, Utensils, Palette } from 'lucide-react';
 import { api, resolveMediaUrl } from '../../lib/api';
 
 type DecorationItem = {
@@ -7,6 +7,20 @@ type DecorationItem = {
   priceTokens: number; sortOrder: number; owned: number; equipped: number;
 };
 type ShopData = { balance: number; equippedUrl: string; items: DecorationItem[] };
+
+const CATEGORY_FILTERS = [
+  { id: 'all', label: 'All', Icon: Sparkles },
+  { id: 'Seasonal & Holidays', label: 'Seasonal', Icon: Snowflake },
+  { id: 'Gaming', label: 'Gaming', Icon: Gamepad2 },
+  { id: 'Anime & TV', label: 'Anime & TV', Icon: Clapperboard },
+  { id: 'Characters & Mascots', label: 'Characters', Icon: Users },
+  { id: 'Fantasy & Magic', label: 'Fantasy', Icon: WandSparkles },
+  { id: 'Sci-Fi & Tech', label: 'Sci-Fi', Icon: Cpu },
+  { id: 'Animals & Creatures', label: 'Animals', Icon: PawPrint },
+  { id: 'Nature & Floral', label: 'Nature', Icon: Flower2 },
+  { id: 'Food & Drink', label: 'Food', Icon: Utensils },
+  { id: 'Aesthetic & Vibe', label: 'Aesthetic', Icon: Palette },
+];
 
 const CATEGORY_ORDER = [
   'Seasonal & Holidays',
@@ -154,7 +168,19 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
     {notice && <div className="rounded-xl border border-white/10 bg-white/[.04] p-3 text-sm text-white/75">{notice}</div>}
     <div className="flex flex-col gap-3 sm:flex-row">
       <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/35" size={16}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search decorations…" className="h-11 w-full rounded-xl border border-white/10 bg-white/[.035] pl-9 pr-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-sky-300/50"/></div>
-      <select value={category} onChange={e => setCategory(e.target.value)} className="h-11 rounded-xl border border-white/10 bg-[#111923] px-3 text-sm text-white">{categories.map(item => <option key={item} value={item}>{item === 'all' ? 'All categories' : item}</option>)}</select>
+      <div className="flex w-full gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Decoration categories">
+        {categories.map(item => {
+          const config = CATEGORY_FILTERS.find(entry => entry.id === item);
+          const Icon = config?.Icon || Sparkles;
+          const label = config?.label || item;
+          return <button key={item} type="button" onClick={() => setCategory(item)}
+            aria-pressed={category === item}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2.5 text-xs font-semibold transition-all ${category === item ? 'border-sky-400/60 bg-sky-400/15 text-sky-200 shadow-[0_0_18px_rgba(56,189,248,0.12)]' : 'border-white/10 bg-[#111923] text-white/65 hover:border-white/25 hover:text-white'}`}>
+            <Icon size={15} strokeWidth={2.1} />
+            <span>{label}</span>
+          </button>;
+        })}
+      </div>
       <button onClick={() => setShowOwned(v => !v)} className={`h-11 rounded-xl border px-4 text-sm ${showOwned ? 'border-sky-300/40 bg-sky-300/10 text-sky-100' : 'border-white/10 text-white/65'}`}>{showOwned ? 'Showing owned' : 'My collection'}</button>
     </div>
 
