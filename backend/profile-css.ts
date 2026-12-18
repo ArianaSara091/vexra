@@ -33,7 +33,7 @@ const PROFILE_CSS_MARKERS = [
 ];
 
 function safeCssValue(value: string): boolean {
-  return !/(?:url\\s*\\(|expression\\s*\\(|javascript\\s*:|vbscript\\s*:|behavior\\s*:|-moz-binding|@import|<\\s*\\/?\\s*style|\\\\|data\\s*:\\s*(?:text\\/html|image\\/svg))/i.test(value);
+  return !/(?:url\s*\(|expression\s*\(|javascript\s*:|vbscript\s*:|behavior\s*:|-moz-binding|@import|<\s*\/?\s*style|\\|data\s*:\s*(?:text\/html|image\/svg))/i.test(value);
 }
 
 function safeDeclarations(node: any): string | null {
@@ -53,16 +53,16 @@ function sanitizeRule(node: any, keyframes = false): string | null {
 
   let scopedSelectors: string[];
   if (keyframes) {
-    if (selectors.some((selector) => !/^(?:from|to|(?:\\d+(?:\\.\\d+)?%))(?:\\s*,\\s*(?:from|to|(?:\\d+(?:\\.\\d+)?%)))*$/i.test(selector))) return null;
+    if (selectors.some((selector) => !/^(?:from|to|(?:\d+(?:\.\d+)?%))(?:\s*,\s*(?:from|to|(?:\d+(?:\.\d+)?%)))*$/i.test(selector))) return null;
     scopedSelectors = selectors;
   } else {
-    if (selectors.some((selector) => /(^|[\\s>+~,(])(?:html|body|:root)(?=$|[\\s>+~.#:[,(])/i.test(selector))) return null;
-    scopedSelectors = selectors.map((selector) => selector.startsWith(PROFILE_ROOT) ? selector : `${PROFILE_ROOT} ${selector}`);
+    if (selectors.some((selector) => /(^|[\s>+~,(])(?:html|body|:root)(?=$|[\s>+~.#:[,(])/i.test(selector))) return null;
+    scopedSelectors = selectors.map((selector) => selector.startsWith(PROFILE_ROOT) ? selector : PROFILE_ROOT + ' ' + selector);
   }
 
   const declarations = safeDeclarations(node);
   if (declarations === null) return null;
-  return `${scopedSelectors.join(', ')} { ${declarations} }`;
+  return scopedSelectors.join(', ') + ' { ' + declarations + ' }';
 }
 
 function sanitizeNodes(nodes: any[], context: 'root' | 'media' | 'keyframes' = 'root'): string[] | null {
@@ -80,18 +80,18 @@ function sanitizeNodes(nodes: any[], context: 'root' | 'media' | 'keyframes' = '
     const name = String(node.name || '').toLowerCase();
     const params = String(node.params || '').trim();
     if (name === 'media' && context !== 'keyframes') {
-      if (!params || params.length > 180 || !/^[a-z0-9\\s():.,%-]+$/i.test(params) || /url|javascript|expression/i.test(params)) return null;
+      if (!params || params.length > 180 || !/^[a-z0-9\s():.,%-]+$/i.test(params) || /url|javascript|expression/i.test(params)) return null;
       if (!Array.isArray(node.nodes)) return null;
       const nested = sanitizeNodes(node.nodes, 'media');
       if (nested === null) return null;
-      output.push(`@media ${params} { ${nested.join(' ')} }`);
+      output.push('@media ' + params + ' { ' + nested.join(' ') + ' }');
       continue;
     }
     if ((name === 'keyframes' || name === '-webkit-keyframes') && context !== 'keyframes') {
       if (!/^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(params) || !Array.isArray(node.nodes)) return null;
       const nested = sanitizeNodes(node.nodes, 'keyframes');
       if (nested === null) return null;
-      output.push(`@${name} ${params} { ${nested.join(' ')} }`);
+      output.push('@' + name + ' ' + params + ' { ' + nested.join(' ') + ' }');
       continue;
     }
     return null;
@@ -110,13 +110,13 @@ export function sanitizeProfileCss(input: unknown): string | null {
   const enabledMarkers = PROFILE_CSS_MARKERS.filter((marker) => css.includes(marker));
   for (const marker of PROFILE_CSS_MARKERS) css = css.replaceAll(marker, '');
   css = css.trim();
-  if (!css) return enabledMarkers.join('\\n');
+  if (!css) return enabledMarkers.join('\n');
 
   try {
     const root = postcss.parse(css);
     const rules = sanitizeNodes(root.nodes || []);
     if (rules === null) return null;
-    return [...enabledMarkers, rules.join('\\n')].filter(Boolean).join('\\n');
+    return [...enabledMarkers, rules.join('\n')].filter(Boolean).join('\n');
   } catch {
     return null;
   }
