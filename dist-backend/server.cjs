@@ -54916,6 +54916,12 @@ function initDatabase() {
       }
     };
     ensureColumns("sessions", [["last_seen_at", "TEXT NOT NULL DEFAULT ''"]]);
+    ensureColumns("avatar_decoration_catalog", [
+      ["collection_name", "TEXT NOT NULL DEFAULT 'Other'"],
+      ["collection_description", "TEXT NOT NULL DEFAULT ''"],
+      ["collection_badge", "TEXT NOT NULL DEFAULT ''"],
+      ["collection_background", "TEXT NOT NULL DEFAULT ''"]
+    ]);
     ensureColumns("profiles", [
       ["custom_css", "TEXT NOT NULL DEFAULT ''"],
       ["avatar_decoration_url", "TEXT NOT NULL DEFAULT ''"]
@@ -57246,6 +57252,8 @@ function createBackendApp(options) {
     const profile = db.prepare("SELECT avatar_decoration_url FROM profiles WHERE user_id = ?").get(userId);
     const items = db.prepare(
       `SELECT d.id, d.name, d.description, d.image_url AS imageUrl, d.category,
+              d.collection_name AS collectionName, d.collection_description AS collectionDescription,
+              d.collection_badge AS collectionBadge, d.collection_background AS collectionBackground,
               d.price_tokens AS priceTokens, d.sort_order AS sortOrder,
               CASE WHEN u.decoration_id IS NULL THEN 0 ELSE 1 END AS owned,
               CASE WHEN d.image_url = ? THEN 1 ELSE 0 END AS equipped
@@ -57366,6 +57374,13 @@ function createBackendApp(options) {
         const collectionBlock = source.slice(start, end);
         const collectionMatch = collectionBlock.match(/\bn:\s*"((?:\\.|[^"\\])*)"/);
         const collection = collectionMatch ? decode(collectionMatch[1]) : "Other";
+        const descriptionMatch = collectionBlock.match(/\bd:\s*"((?:\\.|[^"\\])*)"/);
+        const collectionDescription = descriptionMatch ? decode(descriptionMatch[1]).slice(0, 300) : "";
+        const badgeMatch = collectionBlock.match(/\bbadge:\s*"((?:\\.|[^"\\])*)"/);
+        const collectionBadge = badgeMatch ? decode(badgeMatch[1]).slice(0, 40) : "";
+        const backgroundMatch = collectionBlock.match(/\bbg:\s*"([^"]+)"/);
+        const rawBackground = backgroundMatch?.[1] || "";
+        const collectionBackground = /^linear-gradient\(/i.test(rawBackground) && /^[a-zA-Z0-9#(),.%\s-]{1,240}$/.test(rawBackground) ? rawBackground : "";
         for (const match2 of collectionBlock.matchAll(new RegExp(pattern.source, "g"))) {
           const id = match2[4].toLowerCase();
           const name = decode(match2[1]).slice(0, 80);
@@ -57373,7 +57388,7 @@ function createBackendApp(options) {
           const category = categorizeAvatarDecoration(collection, name, description);
           const existing = unique.get(id);
           if (!existing || existing.category === "Aesthetic & Vibe" && category !== "Aesthetic & Vibe") {
-            unique.set(id, { id, name, description, category });
+            unique.set(id, { id, name, description, category, collectionName: collection, collectionDescription, collectionBadge, collectionBackground });
           }
         }
         cursor = end;
@@ -57387,12 +57402,14 @@ function createBackendApp(options) {
           const imageUrl = `https://raw.githubusercontent.com/willard-yuan/discord-decoration/main/public/decorations/${item.id}.webp`;
           db.prepare(
             `INSERT INTO avatar_decoration_catalog
-             (id, name, description, image_url, category, price_tokens, active, sort_order, source_url, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, 500, 1, ?, 'https://discord-decoration.art/', ?, ?)
+             (id, name, description, image_url, category, collection_name, collection_description, collection_badge, collection_background, price_tokens, active, sort_order, source_url, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 500, 1, ?, 'https://discord-decoration.art/', ?, ?)
              ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
-               image_url = excluded.image_url, category = excluded.category, active = 1,
-               sort_order = excluded.sort_order, source_url = excluded.source_url, updated_at = excluded.updated_at`
-          ).run(item.id, item.name, item.description, imageUrl, item.category, index, now, now);
+               image_url = excluded.image_url, category = excluded.category,
+               collection_name = excluded.collection_name, collection_description = excluded.collection_description,
+               collection_badge = excluded.collection_badge, collection_background = excluded.collection_background,
+               active = 1, sort_order = excluded.sort_order, source_url = excluded.source_url, updated_at = excluded.updated_at`
+          ).run(item.id, item.name, item.description, imageUrl, item.category, item.collectionName, item.collectionDescription, item.collectionBadge, item.collectionBackground, index, now, now);
         }
       })();
       res.json({ success: true, imported: items.length, defaultPriceTokens: 500 });
