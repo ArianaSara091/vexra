@@ -559,7 +559,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                               style={{ color: badgeColor, ['--tw-ring-color' as string]: badgeColor }}
                             >
                               <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-4 w-4" />
-                              <span className="hidden md:inline ml-1 text-[9px] font-semibold text-white/85">{badge.name}</span>
+                              <span className="inline md:hidden ml-1 text-[9px] font-semibold text-white/85">{badge.name}</span>
                             </button>
                             {isSelected && (
                               <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#17191f]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">
