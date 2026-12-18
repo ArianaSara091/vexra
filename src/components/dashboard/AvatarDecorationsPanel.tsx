@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Coins, Crown, Search, Sparkles, Upload, X } from 'lucide-react';
+import { Check, Coins, Crown, Search, Sparkles, Upload, X, Ticket } from 'lucide-react';
 import { api, resolveMediaUrl } from '../../lib/api';
 
 type DecorationItem = {
@@ -160,12 +160,44 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
 
     {collectionGroups.length ? <div className="space-y-8">
       {collectionGroups.map(group => <section key={group.name} className="space-y-3">
-        <header className="relative isolate flex min-h-32 flex-col justify-center overflow-hidden rounded-3xl border border-white/10 px-6 py-6 sm:min-h-40 sm:px-8"
-          style={{ background: group.background || 'linear-gradient(110deg, #25344d 0%, #526987 100%)' }}>
-          <div className="absolute inset-0 -z-10 bg-black/10"/>
-          {group.badge && <span className="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-900">{group.badge}</span>}
-          <h3 className="max-w-[85%] text-2xl font-black tracking-tight text-white drop-shadow sm:text-3xl">{group.name}</h3>
-          {group.description && <p className="mt-1 max-w-2xl text-sm text-white/90 drop-shadow sm:text-base">{group.description}</p>}
+        <header className="relative isolate flex min-h-[190px] flex-col items-center justify-center overflow-hidden rounded-[2rem] border border-white/15 px-5 py-8 text-center shadow-[0_18px_55px_rgba(0,0,0,0.22)] sm:min-h-[230px] sm:rounded-[2.5rem] sm:px-10"
+          style={{ background: group.background || 'linear-gradient(110deg, #303fda 0%, #9140ed 100%)' }}>
+          <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_78%_18%,rgba(255,255,255,.18),transparent_30%),linear-gradient(110deg,rgba(16,25,70,.12),rgba(255,255,255,.04))]"/>
+          <div className="pointer-events-none absolute inset-0 -z-10 opacity-60" aria-hidden="true">
+            <span className="absolute left-[8%] top-[24%] h-3 w-3 rotate-45 bg-white/45"/>
+            <span className="absolute left-[18%] bottom-[20%] h-2 w-2 rotate-45 bg-white/60"/>
+            <span className="absolute left-[42%] top-[12%] h-2 w-2 rotate-45 bg-white/50"/>
+            <span className="absolute right-[34%] bottom-[14%] h-2 w-2 rotate-45 bg-white/70"/>
+            <span className="absolute right-[18%] top-[22%] h-3 w-3 rotate-45 bg-white/45"/>
+            <span className="absolute right-[43%] top-[48%] h-1.5 w-1.5 rounded-full bg-white/75"/>
+            <span className="absolute left-[30%] top-[62%] h-1.5 w-1.5 rounded-full bg-white/55"/>
+          </div>
+          <Ticket className="absolute left-7 top-7 h-8 w-8 -rotate-12 text-white/80 drop-shadow sm:left-10 sm:top-9 sm:h-10 sm:w-10" strokeWidth={2.5}/>
+          {group.badge && <span className="absolute left-16 top-7 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm sm:left-24 sm:top-9">{group.badge}</span>}
+          <div className="pointer-events-none absolute -right-2 -top-5 -z-10 h-full w-[38%] opacity-80 sm:w-[34%]" aria-hidden="true">
+            <svg viewBox="0 0 300 230" className="h-full w-full" fill="none">
+              <g fill="#f8dff5" fillOpacity=".82">
+                <ellipse cx="204" cy="72" rx="25" ry="48" transform="rotate(-34 204 72)"/>
+                <ellipse cx="244" cy="94" rx="25" ry="48" transform="rotate(32 244 94)"/>
+                <ellipse cx="222" cy="133" rx="25" ry="48" transform="rotate(88 222 133)"/>
+                <ellipse cx="178" cy="122" rx="25" ry="48" transform="rotate(145 178 122)"/>
+                <ellipse cx="170" cy="77" rx="25" ry="48" transform="rotate(-125 170 77)"/>
+                <circle cx="207" cy="103" r="17" fill="#fff1d9"/>
+                <ellipse cx="260" cy="174" rx="18" ry="36" transform="rotate(28 260 174)"/>
+                <ellipse cx="286" cy="191" rx="18" ry="36" transform="rotate(85 286 191)"/>
+                <ellipse cx="242" cy="205" rx="18" ry="36" transform="rotate(145 242 205)"/>
+                <circle cx="263" cy="193" r="12" fill="#fff1d9"/>
+                <ellipse cx="100" cy="20" rx="13" ry="29" transform="rotate(-24 100 20)"/>
+                <ellipse cx="121" cy="35" rx="13" ry="29" transform="rotate(34 121 35)"/>
+                <ellipse cx="91" cy="48" rx="13" ry="29" transform="rotate(145 91 48)"/>
+                <circle cx="103" cy="36" r="9" fill="#fff1d9"/>
+              </g>
+            </svg>
+          </div>
+          <div className="relative z-10 max-w-3xl px-2">
+            <h3 className="text-4xl font-black tracking-tight text-white drop-shadow-[0_3px_8px_rgba(0,0,0,.2)] sm:text-6xl">{group.name}</h3>
+            {group.description && <p className="mt-2 text-base font-medium text-white/95 drop-shadow sm:text-2xl">{group.description}</p>}
+          </div>
         </header>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       {group.items.map(item => <article key={item.id} className={`overflow-hidden rounded-2xl border bg-[#111923] ${item.equipped ? 'border-sky-300/50' : 'border-white/10'}`}>
