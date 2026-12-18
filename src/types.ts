@@ -350,6 +350,7 @@ export interface ProfileData {
   displayName: string;
   bio: string;
   avatarUrl: string;
+  avatarDecorationUrl?: string;
   backgroundUrl: string;
   backgroundType: BackgroundType;
   backgroundBlur: number;
