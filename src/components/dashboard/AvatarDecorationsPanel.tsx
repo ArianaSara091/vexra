@@ -186,7 +186,7 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
              /gift|box|snowsgiving|present/i.test(group.name) ? <Gift className="h-[76%] w-[76%] -rotate-12 text-rose-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
              /fire|flame|summer/i.test(group.name) ? <Flame className="h-[76%] w-[76%] rotate-12 text-orange-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
              /cherry|fruit|food/i.test(group.name) ? <Cherry className="h-[76%] w-[76%] -rotate-12 text-red-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
-             /cat|kitty/i.test(group.name) ? <Cat className="h-[76%]] w-[76%] text-pink-100/85" strokeWidth={1.1}/> :
+             /cat|kitty/i.test(group.name) ? <Cat className="h-[76%] w-[76%] text-pink-100/85" strokeWidth={1.1}/> :
              <Star className="h-[76%] w-[76%] rotate-12 text-white/75 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/>}
           </div>
           <div className="relative z-10 max-w-3xl px-2">
