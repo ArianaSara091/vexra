@@ -550,6 +550,13 @@ const SCHEMA_SQL = `
   );
   CREATE INDEX IF NOT EXISTS idx_clan_applications_clan_status ON clan_applications(clan_id, status, created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_clan_applications_user ON clan_applications(user_id, created_at DESC);
+  CREATE TABLE IF NOT EXISTS clan_role_permissions (
+    clan_id TEXT NOT NULL REFERENCES clans(id) ON DELETE CASCADE,
+    rank INTEGER NOT NULL CHECK (rank IN (5, 3)),
+    permissions_json TEXT NOT NULL DEFAULT '{}',
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (clan_id, rank)
+  );
 
   CREATE TABLE IF NOT EXISTS shop_products (
     id TEXT PRIMARY KEY,

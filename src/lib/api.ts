@@ -130,7 +130,10 @@ export const api = {
     return request<{ success: boolean; clanId: string; message: string }>('/api/clans', { method: 'POST', body: JSON.stringify(payload) });
   },
   getClanDetails(clanId: string) {
-    return request<{ clan: { id: string; name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; color: string; guildTagIcon: string; ownerUserId: string; createdAt: string; memberCount: number }; members: Array<{ userId: string; username: string; joinedAt: string; rank: number; rankName: string }>; myRank: number; canManage: boolean; ownApplication: { id: string; message: string; status: 'pending' | 'accepted' | 'rejected'; createdAt: string; reviewedAt: string | null } | null }>(`/api/clans/${encodeURIComponent(clanId)}`);
+    return request<{ clan: { id: string; name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; color: string; guildTagIcon: string; ownerUserId: string; createdAt: string; memberCount: number }; members: Array<{ userId: string; username: string; joinedAt: string; rank: number; rankName: string }>; myRank: number; canManage: boolean; ownApplication: { id: string; message: string; status: 'pending' | 'accepted' | 'rejected'; createdAt: string; reviewedAt: string | null } | null; clanPermissions: Record<5 | 3, { manageApplications: boolean; manageMembers: boolean; manageRoles: boolean; manageClanSettings: boolean }> }>(`/api/clans/${encodeURIComponent(clanId)}`);
+  },
+  updateClanPermissions(clanId: string, permissions: Record<5 | 3, { manageApplications: boolean; manageMembers: boolean; manageRoles: boolean; manageClanSettings: boolean }>) {
+    return request<{ success: boolean }>(`/api/clans/${encodeURIComponent(clanId)}/permissions`, { method: 'PUT', body: JSON.stringify({ permissions }) });
   },
   updateClanSettings(clanId: string, payload: { name: string; tag: string; description: string; iconUrl: string; bannerUrl: string; guildTagIcon: string }) {
     return request<{ success: boolean }>(`/api/clans/${encodeURIComponent(clanId)}/settings`, { method: 'PATCH', body: JSON.stringify(payload) });
