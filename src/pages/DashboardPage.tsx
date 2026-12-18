@@ -330,7 +330,7 @@ export function DashboardPage({ onNavigate }: Props) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#080909] text-[#F8FAFC] lg:flex-row">
+    <div className="dashboard-workspace flex min-h-screen flex-col bg-[#080909] text-[#F8FAFC] lg:flex-row">
       {/* Mobile navigation controls */}
       <div className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.06] bg-[#090B0A]/95 px-4 py-3 backdrop-blur lg:hidden">
         <button type="button" onClick={() => setMobileNavOpen(true)} aria-label="Open dashboard categories" className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.06] bg-white/[0.035] text-white">
