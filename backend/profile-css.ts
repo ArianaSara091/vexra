@@ -44,7 +44,7 @@ function safeDeclarations(node: any): string | null {
     if (child.type !== 'decl' || !/^(?:--)?[a-z][a-z0-9-]*$/i.test(child.prop) || !safeCssValue(child.value)) return null;
     declarations.push(child.toString());
   }
-  return declarations.join(' ');
+  return declarations.length ? declarations.join('; ') + ';' : '';
 }
 
 function sanitizeRule(node: any, keyframes = false): string | null {
