@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Coins, Crown, Search, Sparkles, Upload, X } from 'lucide-react';
+import { Check, Coins, Crown, Search, Sparkles, Upload, X, Ticket, Flower2, Snowflake, Ghost, Heart, MoonStar, Leaf, Gift, Gamepad2, Music, PawPrint, Flame, Cherry, Star, Cat } from 'lucide-react';
 import { api, resolveMediaUrl } from '../../lib/api';
 
 type DecorationItem = {
@@ -160,12 +160,39 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
 
     {collectionGroups.length ? <div className="space-y-8">
       {collectionGroups.map(group => <section key={group.name} className="space-y-3">
-        <header className="relative isolate flex min-h-32 flex-col justify-center overflow-hidden rounded-3xl border border-white/10 px-6 py-6 sm:min-h-40 sm:px-8"
-          style={{ background: group.background || 'linear-gradient(110deg, #25344d 0%, #526987 100%)' }}>
-          <div className="absolute inset-0 -z-10 bg-black/10"/>
-          {group.badge && <span className="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-900">{group.badge}</span>}
-          <h3 className="max-w-[85%] text-2xl font-black tracking-tight text-white drop-shadow sm:text-3xl">{group.name}</h3>
-          {group.description && <p className="mt-1 max-w-2xl text-sm text-white/90 drop-shadow sm:text-base">{group.description}</p>}
+        <header className="relative isolate flex min-h-[190px] flex-col items-center justify-center overflow-hidden rounded-[2rem] border border-white/15 px-5 py-8 text-center shadow-[0_18px_55px_rgba(0,0,0,0.22)] sm:min-h-[230px] sm:rounded-[2.5rem] sm:px-10"
+          style={{ background: group.background || 'linear-gradient(110deg, #303fda 0%, #9140ed 100%)' }}>
+          <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_78%_18%,rgba(255,255,255,.18),transparent_30%),linear-gradient(110deg,rgba(16,25,70,.12),rgba(255,255,255,.04))]"/>
+          <div className="pointer-events-none absolute inset-0 -z-10 opacity-60" aria-hidden="true">
+            <span className="absolute left-[8%] top-[24%] h-3 w-3 rotate-45 bg-white/45"/>
+            <span className="absolute left-[18%] bottom-[20%] h-2 w-2 rotate-45 bg-white/60"/>
+            <span className="absolute left-[42%] top-[12%] h-2 w-2 rotate-45 bg-white/50"/>
+            <span className="absolute right-[34%] bottom-[14%] h-2 w-2 rotate-45 bg-white/70"/>
+            <span className="absolute right-[18%] top-[22%] h-3 w-3 rotate-45 bg-white/45"/>
+            <span className="absolute right-[43%] top-[48%] h-1.5 w-1.5 rounded-full bg-white/75"/>
+            <span className="absolute left-[30%] top-[62%] h-1.5 w-1.5 rounded-full bg-white/55"/>
+          </div>
+          <Ticket className="absolute left-7 top-7 h-8 w-8 -rotate-12 text-white/80 drop-shadow sm:left-10 sm:top-9 sm:h-10 sm:w-10" strokeWidth={2.5}/>
+          {group.badge && <span className="absolute left-16 top-7 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm sm:left-24 sm:top-9">{group.badge}</span>}
+          <div className="pointer-events-none absolute -right-4 -top-4 -z-10 flex h-full w-[42%] items-center justify-center sm:w-[38%]" aria-hidden="true">
+            {/halloween|spooky|hallow/i.test(group.name) ? <Ghost className="h-[78%] w-[78%] -rotate-12 text-orange-100/80 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /nitro|valentine|love|heart/i.test(group.name) ? <Heart className="h-[72%] w-[72%] rotate-12 fill-pink-100/60 text-pink-100/80 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /quest|spring|sakura|floral|flower/i.test(group.name) ? <Flower2 className="h-[82%] w-[82%] -rotate-12 text-pink-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /snow|winter|holiday|christmas/i.test(group.name) ? <Snowflake className="h-[78%] w-[78%] rotate-12 text-sky-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /lunar|moon|eclipse|astro|star/i.test(group.name) ? <MoonStar className="h-[78%] w-[78%] -rotate-12 text-violet-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /animal|cat|pet|paw/i.test(group.name) ? <PawPrint className="h-[76%] w-[76%] rotate-12 text-amber-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /game|gaming|valorant|fortnite|minecraft|pokemon/i.test(group.name) ? <Gamepad2 className="h-[76%] w-[76%] -rotate-12 text-cyan-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /music|aespa|concert/i.test(group.name) ? <Music className="h-[76%] w-[76%] rotate-12 text-fuchsia-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /gift|box|snowsgiving|present/i.test(group.name) ? <Gift className="h-[76%] w-[76%] -rotate-12 text-rose-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /fire|flame|summer/i.test(group.name) ? <Flame className="h-[76%] w-[76%] rotate-12 text-orange-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /cherry|fruit|food/i.test(group.name) ? <Cherry className="h-[76%] w-[76%] -rotate-12 text-red-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /cat|kitty/i.test(group.name) ? <Cat className="h-[76%] w-[76%] text-pink-100/85" strokeWidth={1.1}/> :
+             <Star className="h-[76%] w-[76%] rotate-12 text-white/75 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/>}
+          </div>
+          <div className="relative z-10 max-w-3xl px-2">
+            <h3 className="text-4xl font-black tracking-tight text-white drop-shadow-[0_3px_8px_rgba(0,0,0,.2)] sm:text-6xl">{group.name}</h3>
+            {group.description && <p className="mt-2 text-base font-medium text-white/95 drop-shadow sm:text-2xl">{group.description}</p>}
+          </div>
         </header>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       {group.items.map(item => <article key={item.id} className={`overflow-hidden rounded-2xl border bg-[#111923] ${item.equipped ? 'border-sky-300/50' : 'border-white/10'}`}>
