@@ -65,6 +65,7 @@ const DEFAULT_NAV_GROUPS: NavGroup[] = [
     { id: 'shop', label: 'Shop', icon: 'Coins', preview: false, visible: true },
     { id: 'friends', label: 'Friends', icon: 'Users', preview: false, visible: true },
     { id: 'clans', label: 'Clans', icon: 'ShieldCheck', preview: false, visible: true },
+    { id: 'rewards', label: 'Rewards', icon: 'Award', preview: false, visible: true },
   ] },
   { id: 'customize', label: 'Personalization', items: [], dropdown: { id: 'personalize', label: 'Personalizează', items: [
     { id: 'editor', label: 'Profile', icon: 'UserCog', preview: true, visible: true }, { id: 'look', label: 'Look', icon: 'Palette', preview: true, visible: true },
@@ -245,7 +246,7 @@ export function DashboardPage({ onNavigate }: Props) {
         `${group.label} ${group.dropdown!.label} ${item.label}`.toLowerCase().includes(navSearch.trim().toLowerCase())
       ),
     } : undefined,
-  })).filter((group) => (group.id !== 'administration' || user?.role === 'owner' || user?.id === '20e89cb3') && (group.items.length > 0 || Boolean(group.dropdown?.items.length))), [navGroups, navSearch, user?.id, user?.role]);
+  })).filter((group) => (group.id !== 'administration' || Boolean(user?.hasOwnerBadge)) && (group.items.length > 0 || Boolean(group.dropdown?.items.length))), [navGroups, navSearch, user?.id, user?.role]);
 
   const handleProfilePatch = (patch: Partial<ProfileConfig>) => {
     setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
