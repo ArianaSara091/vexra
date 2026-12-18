@@ -553,7 +553,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                     </div>
                   )}
                 </div>
-                {safeAvatarDecorationUrl && <img src={safeAvatarDecorationUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer" className="pointer-events-none absolute -inset-[6%] z-20 h-[112%] w-[112%] object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]" />}
+                {safeAvatarDecorationUrl && <img src={safeAvatarDecorationUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer" className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[106%] w-[106%] -translate-x-1/2 -translate-y-1/2 object-contain object-center drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]" />}
               </div>
 
               <div className={`vexra-card-details min-w-0 ${cardLayout === 'centered' ? 'w-full flex-none space-y-2' : 'flex-1 space-y-2'}`}>
