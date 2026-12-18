@@ -939,6 +939,12 @@ export function initDatabase(): Promise<void> {
     };
 
     ensureColumns('sessions', [['last_seen_at', "TEXT NOT NULL DEFAULT ''"]]);
+    ensureColumns('avatar_decoration_catalog', [
+      ['collection_name', "TEXT NOT NULL DEFAULT 'Other'"],
+      ['collection_description', "TEXT NOT NULL DEFAULT ''"],
+      ['collection_badge', "TEXT NOT NULL DEFAULT ''"],
+      ['collection_background', "TEXT NOT NULL DEFAULT ''"],
+    ]);
     ensureColumns('profiles', [
       ['custom_css', "TEXT NOT NULL DEFAULT ''"],
       ['avatar_decoration_url', "TEXT NOT NULL DEFAULT ''"],

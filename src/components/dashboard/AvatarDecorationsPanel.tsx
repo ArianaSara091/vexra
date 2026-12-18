@@ -3,7 +3,7 @@ import { Check, Coins, Crown, Search, Sparkles, Upload, X } from 'lucide-react';
 import { api, resolveMediaUrl } from '../../lib/api';
 
 type DecorationItem = {
-  id: string; name: string; description: string; imageUrl: string; category: string;
+  id: string; name: string; description: string; imageUrl: string; category: string; collectionName: string; collectionDescription: string; collectionBadge: string; collectionBackground: string;
   priceTokens: number; sortOrder: number; owned: number; equipped: number;
 };
 type ShopData = { balance: number; equippedUrl: string; items: DecorationItem[] };
@@ -55,6 +55,16 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
     (category === 'all' || item.category === category) &&
     `${item.name} ${item.description} ${item.category}`.toLowerCase().includes(query.trim().toLowerCase())
   ), [data, showOwned, category, query]);
+  const collectionGroups = useMemo(() => {
+    const groups = new Map<string, { name: string; description: string; badge: string; background: string; items: DecorationItem[] }>();
+    for (const item of filtered) {
+      const name = item.collectionName?.trim() || 'Other';
+      const current = groups.get(name) || { name, description: item.collectionDescription || '', badge: item.collectionBadge || '', background: item.collectionBackground || '', items: [] };
+      current.items.push(item);
+      groups.set(name, current);
+    }
+    return Array.from(groups.values());
+  }, [filtered]);
 
   const purchase = async (item: DecorationItem) => {
     setBusy(item.id); setNotice('');
@@ -148,8 +158,17 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
       <button onClick={() => setShowOwned(v => !v)} className={`h-11 rounded-xl border px-4 text-sm ${showOwned ? 'border-sky-300/40 bg-sky-300/10 text-sky-100' : 'border-white/10 text-white/65'}`}>{showOwned ? 'Showing owned' : 'My collection'}</button>
     </div>
 
-    {filtered.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-      {filtered.map(item => <article key={item.id} className={`overflow-hidden rounded-2xl border bg-[#111923] ${item.equipped ? 'border-sky-300/50' : 'border-white/10'}`}>
+    {collectionGroups.length ? <div className="space-y-8">
+      {collectionGroups.map(group => <section key={group.name} className="space-y-3">
+        <header className="relative isolate flex min-h-32 flex-col justify-center overflow-hidden rounded-3xl border border-white/10 px-6 py-6 sm:min-h-40 sm:px-8"
+          style={{ background: group.background || 'linear-gradient(110deg, #25344d 0%, #526987 100%)' }}>
+          <div className="absolute inset-0 -z-10 bg-black/10"/>
+          {group.badge && <span className="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-900">{group.badge}</span>}
+          <h3 className="max-w-[85%] text-2xl font-black tracking-tight text-white drop-shadow sm:text-3xl">{group.name}</h3>
+          {group.description && <p className="mt-1 max-w-2xl text-sm text-white/90 drop-shadow sm:text-base">{group.description}</p>}
+        </header>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      {group.items.map(item => <article key={item.id} className={`overflow-hidden rounded-2xl border bg-[#111923] ${item.equipped ? 'border-sky-300/50' : 'border-white/10'}`}>
         <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_45%,rgba(70,110,160,.18),transparent_65%)] p-4">
           <div className="relative h-24 w-24 overflow-visible">
             <div className="absolute inset-0 overflow-hidden rounded-full border border-white/10 bg-[#1a2230]">
@@ -166,6 +185,8 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
           : <button onClick={() => void purchase(item)} disabled={!!busy || data.balance < item.priceTokens} className="w-full rounded-lg bg-sky-400 px-2 py-2 text-xs font-bold text-slate-950 disabled:opacity-45">{busy === item.id ? 'Buying…' : <><Coins className="mr-1 inline h-3 w-3"/>{item.priceTokens.toLocaleString()} Tokens</>}</button>}
         </div>
       </article>)}
+        </div>
+      </section>)}
     </div> : <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-sm text-white/45">No decorations match this filter yet.</div>}
 
     {isOwner && <section className="rounded-2xl border border-white/10 bg-white/[.025] p-4">
