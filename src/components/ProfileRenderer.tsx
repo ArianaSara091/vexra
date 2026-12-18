@@ -282,6 +282,42 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       <style>{GUNSLOL_PROFILE_CSS}</style>
       <style>{GUNSLOL_PROFILE_FINISH_CSS}</style>
       <style>{GUNSLOL_TRANSPARENT_CSS}</style>
+
+      <style>{`
+/* Card-layout overrides run after the legacy shared profile skin so every
+   selectable layout keeps its own geometry and visual treatment. */
+.vexra-profile-root .vexra-profile-card { clip-path: none !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="split"] { width: min(100%, 820px) !important; min-height: 300px !important; background: linear-gradient(135deg, rgba(10,18,30,.94), rgba(17,31,49,.88)) !important; border: 1px solid rgba(148,163,184,.28) !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-identity { flex-direction: row !important; align-items: stretch !important; gap: 20px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-avatar { width: 148px !important; min-width: 148px !important; height: 100% !important; min-height: 148px !important; border-radius: 18px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-details { flex: 1 1 0 !important; width: auto !important; text-align: left !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="centered"] .vexra-card-identity,
+.vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-identity { flex-direction: column !important; align-items: center !important; text-align: center !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="centered"] .vexra-card-details,
+.vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-details { width: 100% !important; flex: none !important; text-align: center !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="centered"] .vexra-card-avatar { width: 88px !important; height: 88px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-avatar { width: 144px !important; height: 144px !important; border-radius: 50% !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="address"] { max-width: 640px !important; background: linear-gradient(145deg, rgba(9,24,39,.96), rgba(8,12,20,.96)) !important; border: 1px solid rgba(56,189,248,.32) !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="address"] .vexra-card-avatar { width: 48px !important; height: 48px !important; border-radius: 12px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="minimal"] { max-width: 620px !important; min-height: 0 !important; background: rgba(15,18,24,.94) !important; border: 1px solid rgba(255,255,255,.12) !important; box-shadow: 0 12px 36px rgba(0,0,0,.32) !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="minimal"] > div { gap: 12px !important; padding: 18px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="minimal"] .vexra-card-avatar { width: 44px !important; height: 44px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="neon"] { background: linear-gradient(145deg, rgba(8,18,38,.98), rgba(7,10,20,.98)) !important; border: 1px solid rgba(96,165,250,.82) !important; box-shadow: 0 22px 60px rgba(0,0,0,.58), 0 0 26px rgba(59,130,246,.30), inset 0 0 24px rgba(59,130,246,.08) !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="glass"] { background: rgba(255,255,255,.09) !important; border: 1px solid rgba(255,255,255,.3) !important; box-shadow: 0 22px 60px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.18) !important; backdrop-filter: blur(24px) saturate(145%) !important; -webkit-backdrop-filter: blur(24px) saturate(145%) !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="wide"] { width: min(100%, 1040px) !important; max-width: 1040px !important; background: linear-gradient(110deg, rgba(10,18,30,.96), rgba(18,25,38,.92)) !important; border: 1px solid rgba(148,163,184,.25) !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="wide"] .vexra-card-identity { align-items: center !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="luxury"] { background: linear-gradient(145deg, rgba(29,24,17,.98), rgba(12,13,16,.98)) !important; border: 1px solid rgba(214,176,92,.68) !important; box-shadow: 0 22px 60px rgba(0,0,0,.62), 0 0 30px rgba(214,176,92,.18), inset 0 1px 0 rgba(255,235,190,.12) !important; }
+@media (max-width: 640px) {
+  .vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-identity { flex-direction: row !important; align-items: flex-start !important; gap: 12px !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-avatar { width: 88px !important; min-width: 88px !important; height: 112px !important; min-height: 112px !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-details { width: auto !important; flex: 1 1 0 !important; text-align: left !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-avatar { width: 112px !important; height: 112px !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="wide"] { width: 100% !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vexra-profile-root .vexra-profile-card { transition: none !important; }
+}
+`}</style>
       {showIntroWarning && (
         <div
           aria-hidden="true"
