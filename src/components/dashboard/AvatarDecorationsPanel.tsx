@@ -135,7 +135,7 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
         <div className="absolute inset-0 overflow-hidden rounded-full border border-white/15 bg-[#151b26]">
           {avatarUrl ? <img src={resolveMediaUrl(avatarUrl)} alt="" className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center text-3xl font-bold text-white">{displayName.slice(0,1).toUpperCase()}</div>}
         </div>
-        {data.equippedUrl && <img src={resolveMediaUrl(data.equippedUrl)} alt="" className="pointer-events-none absolute -inset-[14%] z-10 h-[128%] w-[128%] object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]"/>}
+        {data.equippedUrl && <img src={resolveMediaUrl(data.equippedUrl)} alt="" className="pointer-events-none absolute -inset-[6%] z-10 h-[112%] w-[112%] object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]"/>}
       </div>
       <div className="text-center"><p className="font-semibold text-white">{displayName || 'Your avatar'}</p><p className="text-xs text-white/45">{data.equippedUrl ? 'Decoration equipped' : 'No decoration equipped'}</p></div>
       {data.equippedUrl && <button onClick={() => void unequip()} disabled={!!busy} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white/70 hover:bg-white/10 disabled:opacity-50">{busy === 'unequip' ? 'Removing…' : 'Remove decoration'}</button>}
@@ -155,7 +155,7 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
             <div className="absolute inset-0 overflow-hidden rounded-full border border-white/10 bg-[#1a2230]">
               {avatarUrl ? <img src={resolveMediaUrl(avatarUrl)} alt="" className="h-full w-full object-cover"/> : <div className="h-full w-full bg-[#1a2230]"/>}
             </div>
-            <img src={resolveMediaUrl(item.imageUrl)} alt={item.name} className="pointer-events-none absolute -inset-[14%] z-10 h-[128%] w-[128%] object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]"/>
+            <img src={resolveMediaUrl(item.imageUrl)} alt={item.name} className="pointer-events-none absolute -inset-[6%] z-10 h-[112%] w-[112%] object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]"/>
           </div>
           {item.equipped ? <span className="absolute right-2 top-2 rounded-full bg-sky-400/15 px-2 py-1 text-[10px] font-semibold text-sky-100">Equipped</span> : null}
           {item.owned ? <span className="absolute left-2 top-2 rounded-full bg-emerald-400/15 px-2 py-1 text-[10px] font-semibold text-emerald-200">Owned</span> : null}
