@@ -65,6 +65,7 @@ const DEFAULT_NAV_GROUPS: NavGroup[] = [
     { id: 'shop', label: 'Shop', icon: 'Coins', preview: false, visible: true },
     { id: 'friends', label: 'Friends', icon: 'Users', preview: false, visible: true },
     { id: 'clans', label: 'Clans', icon: 'ShieldCheck', preview: false, visible: true },
+    { id: 'rewards', label: 'Rewards', icon: 'Award', preview: false, visible: true },
   ] },
   { id: 'customize', label: 'Personalization', items: [], dropdown: { id: 'personalize', label: 'Personalizează', items: [
     { id: 'editor', label: 'Profile', icon: 'UserCog', preview: true, visible: true }, { id: 'look', label: 'Look', icon: 'Palette', preview: true, visible: true },
@@ -245,7 +246,7 @@ export function DashboardPage({ onNavigate }: Props) {
         `${group.label} ${group.dropdown!.label} ${item.label}`.toLowerCase().includes(navSearch.trim().toLowerCase())
       ),
     } : undefined,
-  })).filter((group) => (group.id !== 'administration' || user?.role === 'owner' || user?.id === '20e89cb3') && (group.items.length > 0 || Boolean(group.dropdown?.items.length))), [navGroups, navSearch, user?.id, user?.role]);
+  })).filter((group) => (group.id !== 'administration' || Boolean(user?.hasOwnerBadge)) && (group.items.length > 0 || Boolean(group.dropdown?.items.length))), [navGroups, navSearch, user?.id, user?.role]);
 
   const handleProfilePatch = (patch: Partial<ProfileConfig>) => {
     setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -389,9 +390,9 @@ export function DashboardPage({ onNavigate }: Props) {
                       <button key={`${group.label}-${tab.id}-${tab.label}`} type="button" data-tab-id={tab.id}
                         onClick={() => { if (tab.id === 'admin-panel') { setMobileNavOpen(false); onNavigate('/admin'); return; } setActiveTab(tab.id as TabId); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); }}
                         aria-current={active ? 'page' : undefined}
-                        className={`group flex w-full items-center gap-2.5 rounded-xl border px-3 py-3 text-xs font-medium whitespace-nowrap transition-all cursor-pointer lg:gap-3 ${active ? 'border-emerald-400/25 bg-emerald-400/[0.10] text-emerald-200' : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'}`}>
+                        className={`group flex w-full min-w-0 items-center gap-2.5 rounded-xl border px-3 py-3 text-left text-xs font-medium transition-all cursor-pointer lg:gap-3 ${active ? 'border-emerald-400/25 bg-emerald-400/[0.10] text-emerald-200' : 'border-transparent text-[#929BAD] hover:border-white/[0.06] hover:bg-white/[0.045] hover:text-white'}`}>
                         <Icon className={`h-4 w-4 shrink-0 transition-colors ${active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
-                        <span>{tab.label}</span>
+                        <span className="min-w-0 truncate">{tab.label}</span>
                         {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-300" />}
                       </button>
                     );
@@ -411,9 +412,9 @@ export function DashboardPage({ onNavigate }: Props) {
                           <button key={`${group.label}-${tab.id}`} type="button" data-tab-id={tab.id}
                             onClick={() => { if (tab.id === 'admin-panel') { setMobileNavOpen(false); onNavigate('/admin'); return; } setActiveTab(tab.id as TabId); setMobileNavOpen(false); setNavSearchOpen(false); setNavSearch(''); setOpenNavGroups((open) => ({ ...open, [group.label]: true })); }}
                             aria-current={active ? 'page' : undefined}
-                            className={`group flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${active ? 'bg-emerald-400/[0.10] text-emerald-200' : 'text-[#929BAD] hover:bg-white/[0.045] hover:text-white'}`}>
+                            className={`group flex w-full min-w-0 items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-medium transition-all cursor-pointer ${active ? 'bg-emerald-400/[0.10] text-emerald-200' : 'text-[#929BAD] hover:bg-white/[0.045] hover:text-white'}`}>
                             <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-emerald-300' : 'text-[#687386] group-hover:text-[#B7C2D3]'}`} />
-                            <span>{tab.label}</span>
+                            <span className="min-w-0 truncate">{tab.label}</span>
                             {tab.id === 'clans' && <span className="ml-auto rounded-full border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-300">NEW</span>}
                             {active && tab.id !== 'clans' && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-300" />}
                           </button>
@@ -452,20 +453,20 @@ export function DashboardPage({ onNavigate }: Props) {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] bg-[#080909]/90 px-6 py-3.5 backdrop-blur-md">
+        <header className="sticky top-0 z-30 flex flex-col items-stretch justify-between gap-3 border-b border-white/[0.06] bg-[#080909]/90 px-4 py-3 backdrop-blur-md sm:flex-row sm:items-center sm:gap-4 sm:px-6 sm:py-3.5">
           <div className="flex items-center gap-2 text-sm">
             <span className="text-[#7D8596]">Dashboard</span>
             <span className="text-[#4B5262]">/</span>
             <span className="font-medium text-white">{currentTabMeta.label}</span>
             {dirty && <span className="ml-2 text-xs text-amber-400">· Unsaved edits</span>}
           </div>
-          <button type="button" onClick={handleDiscordConnect} disabled={discordConnecting || discordConnection.connected} className="inline-flex items-center gap-2 rounded-xl border border-[#5865F2]/40 bg-[#5865F2]/15 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#5865F2]/25 disabled:cursor-default disabled:opacity-80">
+          <button type="button" onClick={handleDiscordConnect} disabled={discordConnecting || discordConnection.connected} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#5865F2]/40 bg-[#5865F2]/15 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#5865F2]/25 disabled:cursor-default disabled:opacity-80 sm:w-auto">
             <DashboardDiscordIcon /> {discordConnection.connected ? `Connected: ${discordConnection.username}` : discordConnecting ? 'Connecting…' : 'Connect with Discord'}
           </button>
         </header>
 
         {/* Workspace Body */}
-        <main className={`flex-1 p-6 ${dirty ? 'pb-32' : ''}`}>
+        <main className={`flex-1 p-4 sm:p-6 ${dirty ? 'pb-32' : ''}`}>
           <div className="mx-auto max-w-[1440px]">
             <SiteNoticesBar mode="dashboard" onNavigate={onNavigate} />
           </div>
