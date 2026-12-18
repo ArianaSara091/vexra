@@ -8,6 +8,19 @@ type DecorationItem = {
 };
 type ShopData = { balance: number; equippedUrl: string; items: DecorationItem[] };
 
+const CATEGORY_ORDER = [
+  'Seasonal & Holidays',
+  'Gaming',
+  'Anime & TV',
+  'Characters & Mascots',
+  'Fantasy & Magic',
+  'Sci-Fi & Tech',
+  'Animals & Creatures',
+  'Nature & Floral',
+  'Food & Drink',
+  'Aesthetic & Vibe',
+];
+
 export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEquipped }: {
   avatarUrl: string; displayName: string; isOwner: boolean; onEquipped: (url: string) => void;
 }) {
@@ -31,7 +44,12 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
     return () => { active = false; };
   }, []);
 
-  const categories = useMemo(() => ['all', ...Array.from(new Set((data?.items || []).map(item => item.category).filter(Boolean))).sort()], [data]);
+  const categories = useMemo(() => {
+    const available = new Set((data?.items || []).map(item => item.category).filter(Boolean));
+    const ordered = CATEGORY_ORDER.filter(item => available.has(item));
+    const additional = Array.from(available).filter(item => !CATEGORY_ORDER.includes(item)).sort();
+    return ['all', ...ordered, ...additional];
+  }, [data]);
   const filtered = useMemo(() => (data?.items || []).filter(item =>
     (!showOwned || Boolean(item.owned)) &&
     (category === 'all' || item.category === category) &&
