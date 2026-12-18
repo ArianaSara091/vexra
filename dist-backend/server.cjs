@@ -50871,7 +50871,7 @@ function createBackendApp(options) {
           db.prepare(
             `INSERT INTO avatar_decoration_catalog
              (id, name, description, image_url, category, price_tokens, active, sort_order, source_url, created_at, updated_at)
-             VALUES (?, ?, ?, ?, 'discord-decorations', 500, 1, ?, 'https://discord-decoration.art/', ?, ?)
+             VALUES (?, ?, ?, ?, 'decorations', 500, 1, ?, 'https://discord-decoration.art/', ?, ?)
              ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
                image_url = excluded.image_url, category = excluded.category, active = 1,
                sort_order = excluded.sort_order, source_url = excluded.source_url, updated_at = excluded.updated_at`
