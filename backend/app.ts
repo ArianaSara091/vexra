@@ -2143,6 +2143,47 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   });
 
   // Owner-only catalog import. Asset URLs must be HTTPS and the operator is responsible for licensing.
+  app.post('/api/admin/avatar-decorations/sync-source', requireOwner, async (req: AuthedRequest, res) => {
+    if (req.body?.confirmRights !== true) {
+      res.status(400).json({ error: 'Confirm that you have commercial redistribution rights for these assets.' }); return;
+    }
+    try {
+      const response = await fetch('https://raw.githubusercontent.com/willard-yuan/discord-decoration/main/src/data/decorations.js');
+      if (!response.ok) throw new Error('The source catalog could not be reached.');
+      const source = await response.text();
+      const pattern = /\\{\\s*n:\\s*"((?:\\\\.|[^"\\\\])*)",\\s*d:\\s*"((?:\\\\.|[^"\\\\])*)",\\s*f:\\s*"([a-zA-Z0-9_-]+)"\\s*,?\\s*\\}/g;
+      const unique = new Map<string, { id: string; name: string; description: string }>();
+      for (const match of source.matchAll(pattern)) {
+        const decode = (value: string) => {
+          try { return JSON.parse('"' + value + '"') as string; } catch { return value; }
+        };
+        const id = match[3].toLowerCase();
+        unique.set(id, { id, name: decode(match[1]).slice(0, 80), description: decode(match[2]).slice(0, 500) });
+      }
+      const items = Array.from(unique.values());
+      if (items.length < 500) throw new Error('The source catalog format changed; no catalog items were imported.');
+      const now = new Date().toISOString();
+      db.transaction(() => {
+        for (let index = 0; index < items.length; index += 1) {
+          const item = items[index];
+          const imageUrl = `https://raw.githubusercontent.com/willard-yuan/discord-decoration/main/public/decorations/${item.id}.webp`;
+          db.prepare(
+            `INSERT INTO avatar_decoration_catalog
+             (id, name, description, image_url, category, price_tokens, active, sort_order, source_url, created_at, updated_at)
+             VALUES (?, ?, ?, ?, 'discord-decorations', 500, 1, ?, 'https://discord-decoration.art/', ?, ?)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
+               image_url = excluded.image_url, category = excluded.category, active = 1,
+               sort_order = excluded.sort_order, source_url = excluded.source_url, updated_at = excluded.updated_at`
+          ).run(item.id, item.name, item.description, imageUrl, index, now, now);
+        }
+      })();
+      res.json({ success: true, imported: items.length, defaultPriceTokens: 500 });
+    } catch (error) {
+      res.status(502).json({ error: error instanceof Error ? error.message : 'Source catalog sync failed.' });
+    }
+  });
+
+
   app.post('/api/admin/avatar-decorations/import', requireOwner, (req: AuthedRequest, res) => {
     const items = req.body?.items;
     if (!Array.isArray(items) || items.length < 1 || items.length > 1000) {
