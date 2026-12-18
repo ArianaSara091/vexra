@@ -139,7 +139,7 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
           {item.owned ? <span className="absolute left-2 top-2 rounded-full bg-emerald-400/15 px-2 py-1 text-[10px] font-semibold text-emerald-200">Owned</span> : null}
         </div>
         <div className="space-y-2 p-3">
-          <div className="min-h-12"><h3 className="line-clamp-1 text-sm font-semibold text-white">{item.name}</h3><p className="line-clamp-1 text-[11px] text-white/40">{item.category}</p></div>
+          <div className="min-h-12 flex items-center"><h3 className="line-clamp-2 text-sm font-semibold text-white">{item.name}</h3></div>
           {item.owned ? <button onClick={() => void equip(item)} disabled={!!busy || Boolean(item.equipped)} className="w-full rounded-lg border border-sky-300/25 bg-sky-300/10 px-2 py-2 text-xs font-semibold text-sky-100 disabled:opacity-45">{item.equipped ? <><Check className="mr-1 inline h-3 w-3"/> Equipped</> : busy === 'equip:' + item.id ? 'Equipping…' : 'Equip'}</button>
           : <button onClick={() => void purchase(item)} disabled={!!busy || data.balance < item.priceTokens} className="w-full rounded-lg bg-sky-400 px-2 py-2 text-xs font-bold text-slate-950 disabled:opacity-45">{busy === item.id ? 'Buying…' : <><Coins className="mr-1 inline h-3 w-3"/>{item.priceTokens.toLocaleString()} Tokens</>}</button>}
         </div>
