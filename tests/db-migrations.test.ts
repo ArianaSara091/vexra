@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import initSqlJs from 'sql.js';
+
+// Use an isolated temporary database. Never touch the developer's or production database.
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vexra-db-migration-'));
+const databasePath = path.join(tempDir, 'vexra.db');
+process.env.DB_PATH = databasePath;
+
+const { db, initDatabase } = await import('../backend/db');
+
+test('sessions.last_seen_at migration preserves existing sessions and is repeatable', async () => {
+  try {
+    await initDatabase();
+
+    const now = new Date().toISOString();
+    db.prepare(
+      'INSERT INTO users (id, username, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run('migration-user', 'migration-user', 'migration@example.invalid', 'test-hash', now, now);
+    db.prepare(
+      'INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)'
+    ).run('migration-session', 'migration-user', 'test-token-hash', new Date(Date.now() + 86400000).toISOString(), now);
+
+    const before = db.prepare('SELECT id, user_id FROM sessions WHERE id = ?').get('migration-session');
+    assert.ok(before, 'fixture session should exist before migration');
+
+    // Simulate a database created by the previous application version.
+    db.close();
+    const SQL = await initSqlJs();
+    const legacyDatabase = new SQL.Database(new Uint8Array(fs.readFileSync(databasePath)));
+    legacyDatabase.exec('ALTER TABLE sessions DROP COLUMN last_seen_at;');
+    fs.writeFileSync(databasePath, Buffer.from(legacyDatabase.export()));
+    legacyDatabase.close();
+
+    await initDatabase();
+    const migrated = db.prepare(
+      'SELECT id, user_id, last_seen_at FROM sessions WHERE id = ?'
+    ).get('migration-session') as { id: string; user_id: string; last_seen_at: string } | undefined;
+
+    assert.deepEqual(migrated, {
+      id: 'migration-session',
+      user_id: 'migration-user',
+      last_seen_at: '',
+    });
+
+    // A second restart must not duplicate or damage the migrated column or session.
+    db.close();
+    await initDatabase();
+    const repeated = db.prepare(
+      'SELECT id, user_id, last_seen_at FROM sessions WHERE id = ?'
+    ).get('migration-session') as { id: string; user_id: string; last_seen_at: string } | undefined;
+    assert.deepEqual(repeated, migrated);
+    const columns = db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>;
+    assert.equal(columns.filter((column) => column.name === 'last_seen_at').length, 1);
+  } finally {
+    db.close();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});

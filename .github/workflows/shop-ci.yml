@@ -7,6 +7,7 @@ on:
     paths:
       - "src/**"
       - "backend/**"
+      - "tests/**"
       - "package.json"
       - "package-lock.json"
       - "tsconfig*.json"
@@ -31,6 +32,8 @@ jobs:
         run: npm ci
       - name: TypeScript validation
         run: npm run lint
+      - name: Database migration regression tests
+        run: npm test
       - name: Build frontend
         if: always()
         run: npm run build
