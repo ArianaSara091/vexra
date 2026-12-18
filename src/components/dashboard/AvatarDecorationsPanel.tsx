@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Coins, Crown, Search, Sparkles, Upload, X, Ticket } from 'lucide-react';
+import { Check, Coins, Crown, Search, Sparkles, Upload, X, Ticket, Flower2, Snowflake, Ghost, Heart, MoonStar, Leaf, Gift, Gamepad2, Music, PawPrint, Flame, Cherry, Star, Cat } from 'lucide-react';
 import { api, resolveMediaUrl } from '../../lib/api';
 
 type DecorationItem = {
@@ -174,25 +174,20 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
           </div>
           <Ticket className="absolute left-7 top-7 h-8 w-8 -rotate-12 text-white/80 drop-shadow sm:left-10 sm:top-9 sm:h-10 sm:w-10" strokeWidth={2.5}/>
           {group.badge && <span className="absolute left-16 top-7 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm sm:left-24 sm:top-9">{group.badge}</span>}
-          <div className="pointer-events-none absolute -right-2 -top-5 -z-10 h-full w-[38%] opacity-80 sm:w-[34%]" aria-hidden="true">
-            <svg viewBox="0 0 300 230" className="h-full w-full" fill="none">
-              <g fill="#f8dff5" fillOpacity=".82">
-                <ellipse cx="204" cy="72" rx="25" ry="48" transform="rotate(-34 204 72)"/>
-                <ellipse cx="244" cy="94" rx="25" ry="48" transform="rotate(32 244 94)"/>
-                <ellipse cx="222" cy="133" rx="25" ry="48" transform="rotate(88 222 133)"/>
-                <ellipse cx="178" cy="122" rx="25" ry="48" transform="rotate(145 178 122)"/>
-                <ellipse cx="170" cy="77" rx="25" ry="48" transform="rotate(-125 170 77)"/>
-                <circle cx="207" cy="103" r="17" fill="#fff1d9"/>
-                <ellipse cx="260" cy="174" rx="18" ry="36" transform="rotate(28 260 174)"/>
-                <ellipse cx="286" cy="191" rx="18" ry="36" transform="rotate(85 286 191)"/>
-                <ellipse cx="242" cy="205" rx="18" ry="36" transform="rotate(145 242 205)"/>
-                <circle cx="263" cy="193" r="12" fill="#fff1d9"/>
-                <ellipse cx="100" cy="20" rx="13" ry="29" transform="rotate(-24 100 20)"/>
-                <ellipse cx="121" cy="35" rx="13" ry="29" transform="rotate(34 121 35)"/>
-                <ellipse cx="91" cy="48" rx="13" ry="29" transform="rotate(145 91 48)"/>
-                <circle cx="103" cy="36" r="9" fill="#fff1d9"/>
-              </g>
-            </svg>
+          <div className="pointer-events-none absolute -right-4 -top-4 -z-10 flex h-full w-[42%] items-center justify-center sm:w-[38%]" aria-hidden="true">
+            {/halloween|spooky|hallow/i.test(group.name) ? <Ghost className="h-[78%] w-[78%] -rotate-12 text-orange-100/80 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /nitro|valentine|love|heart/i.test(group.name) ? <Heart className="h-[72%] w-[72%] rotate-12 fill-pink-100/60 text-pink-100/80 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /quest|spring|sakura|floral|flower/i.test(group.name) ? <Flower2 className="h-[82%] w-[82%] -rotate-12 text-pink-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /snow|winter|holiday|christmas/i.test(group.name) ? <Snowflake className="h-[78%] w-[78%] rotate-12 text-sky-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /lunar|moon|eclipse|astro|star/i.test(group.name) ? <MoonStar className="h-[78%] w-[78%] -rotate-12 text-violet-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /animal|cat|pet|paw/i.test(group.name) ? <PawPrint className="h-[76%] w-[76%] rotate-12 text-amber-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /game|gaming|valorant|fortnite|minecraft|pokemon/i.test(group.name) ? <Gamepad2 className="h-[76%] w-[76%] -rotate-12 text-cyan-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /music|aespa|concert/i.test(group.name) ? <Music className="h-[76%] w-[76%] rotate-12 text-fuchsia-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /gift|box|snowsgiving|present/i.test(group.name) ? <Gift className="h-[76%] w-[76%] -rotate-12 text-rose-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /fire|flame|summer/i.test(group.name) ? <Flame className="h-[76%] w-[76%] rotate-12 text-orange-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /cherry|fruit|food/i.test(group.name) ? <Cherry className="h-[76%] w-[76%] -rotate-12 text-red-100/85 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/> :
+             /cat|kitty/i.test(group.name) ? <Cat className="h-[76%]] w-[76%] text-pink-100/85" strokeWidth={1.1}/> :
+             <Star className="h-[76%] w-[76%] rotate-12 text-white/75 drop-shadow-[0_8px_18px_rgba(0,0,0,.18)]" strokeWidth={1.1}/>}
           </div>
           <div className="relative z-10 max-w-3xl px-2">
             <h3 className="text-4xl font-black tracking-tight text-white drop-shadow-[0_3px_8px_rgba(0,0,0,.2)] sm:text-6xl">{group.name}</h3>
