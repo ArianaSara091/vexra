@@ -282,6 +282,42 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
       <style>{GUNSLOL_PROFILE_CSS}</style>
       <style>{GUNSLOL_PROFILE_FINISH_CSS}</style>
       <style>{GUNSLOL_TRANSPARENT_CSS}</style>
+
+      <style>{`
+/* Card-layout overrides run after the legacy shared profile skin so every
+   selectable layout keeps its own geometry and visual treatment. */
+.vexra-profile-root .vexra-profile-card { clip-path: none !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="split"] { width: min(100%, 820px) !important; min-height: 300px !important; background: linear-gradient(135deg, rgba(10,18,30,.94), rgba(17,31,49,.88)) !important; border: 1px solid rgba(148,163,184,.28) !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-identity { flex-direction: row !important; align-items: stretch !important; gap: 20px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-avatar { width: 148px !important; min-width: 148px !important; height: 100% !important; min-height: 148px !important; border-radius: 18px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-details { flex: 1 1 0 !important; width: auto !important; text-align: left !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="centered"] .vexra-card-identity,
+.vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-identity { flex-direction: column !important; align-items: center !important; text-align: center !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="centered"] .vexra-card-details,
+.vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-details { width: 100% !important; flex: none !important; text-align: center !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="centered"] .vexra-card-avatar { width: 88px !important; height: 88px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-avatar { width: 144px !important; height: 144px !important; border-radius: 50% !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="address"] { max-width: 640px !important; background: linear-gradient(145deg, rgba(9,24,39,.96), rgba(8,12,20,.96)) !important; border: 1px solid rgba(56,189,248,.32) !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="address"] .vexra-card-avatar { width: 48px !important; height: 48px !important; border-radius: 12px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="minimal"] { max-width: 620px !important; min-height: 0 !important; background: rgba(15,18,24,.94) !important; border: 1px solid rgba(255,255,255,.12) !important; box-shadow: 0 12px 36px rgba(0,0,0,.32) !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="minimal"] > div { gap: 12px !important; padding: 18px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="minimal"] .vexra-card-avatar { width: 44px !important; height: 44px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="neon"] { background: linear-gradient(145deg, rgba(8,18,38,.98), rgba(7,10,20,.98)) !important; border: 1px solid rgba(96,165,250,.82) !important; box-shadow: 0 22px 60px rgba(0,0,0,.58), 0 0 26px rgba(59,130,246,.30), inset 0 0 24px rgba(59,130,246,.08) !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="glass"] { background: rgba(255,255,255,.09) !important; border: 1px solid rgba(255,255,255,.3) !important; box-shadow: 0 22px 60px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.18) !important; backdrop-filter: blur(24px) saturate(145%) !important; -webkit-backdrop-filter: blur(24px) saturate(145%) !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="wide"] { width: min(100%, 1040px) !important; max-width: 1040px !important; background: linear-gradient(110deg, rgba(10,18,30,.96), rgba(18,25,38,.92)) !important; border: 1px solid rgba(148,163,184,.25) !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="wide"] .vexra-card-identity { align-items: center !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="luxury"] { background: linear-gradient(145deg, rgba(29,24,17,.98), rgba(12,13,16,.98)) !important; border: 1px solid rgba(214,176,92,.68) !important; box-shadow: 0 22px 60px rgba(0,0,0,.62), 0 0 30px rgba(214,176,92,.18), inset 0 1px 0 rgba(255,235,190,.12) !important; }
+@media (max-width: 640px) {
+  .vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-identity { flex-direction: row !important; align-items: flex-start !important; gap: 12px !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-avatar { width: 88px !important; min-width: 88px !important; height: 112px !important; min-height: 112px !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-details { width: auto !important; flex: 1 1 0 !important; text-align: left !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-avatar { width: 112px !important; height: 112px !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="wide"] { width: 100% !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vexra-profile-root .vexra-profile-card { transition: none !important; }
+}
+`}</style>
       {showIntroWarning && (
         <div
           aria-hidden="true"
@@ -501,10 +537,40 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
               <div className={`vexra-card-details min-w-0 ${cardLayout === 'centered' ? 'w-full flex-none space-y-2' : 'flex-1 space-y-2'}`}>
               <div className="min-w-0 max-w-full">
-                <div className={`flex min-w-0 items-center ${isCentered ? 'justify-center' : 'justify-start'}`}>
+                <div className={`flex min-w-0 flex-wrap items-center gap-2 ${isCentered ? 'justify-center' : 'justify-start'}`}>
                   <h1 className="max-w-full truncate text-2xl sm:text-3xl font-semibold tracking-tight" style={{ color: accent }}>
                     {profile.displayName || profile.username}
                   </h1>
+                  {lookBadges && badges.length > 0 && (
+                    <div className="vexra-name-badges flex max-w-full flex-wrap items-center gap-1">
+                      {badges.map((badge) => {
+                        const isVexraOwner = badge.id === 'owner';
+                        const badgeColor = isVexraOwner ? '#F4D58D' : (/^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent);
+                        const isSelected = selectedBadge?.id === badge.id;
+                        return (
+                          <span key={badge.id} className="relative inline-flex">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))}
+                              title={badge.name}
+                              aria-label={badge.name + ' badge'}
+                              aria-pressed={isSelected}
+                              className="flex items-center justify-center rounded-full p-1 transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 cursor-pointer"
+                              style={{ color: badgeColor, ['--tw-ring-color' as string]: badgeColor }}
+                            >
+                              <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-4 w-4" />
+                              <span className="inline md:hidden ml-1 text-[9px] font-semibold text-white/85">{badge.name}</span>
+                            </button>
+                            {isSelected && (
+                              <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#17191f]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">
+                                {badge.name}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div
@@ -517,36 +583,6 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
                 </div>
 
-                {lookBadges && badges.length > 0 && (
-                  <div className={`vexra-badge-showcase mt-2 flex w-fit max-w-full flex-wrap items-center gap-1 border-0 bg-transparent p-0 shadow-none ${isCentered ? 'mx-auto justify-center' : 'justify-start'}`}>
-                    {badges.map((badge) => {
-                      const isVexraOwner = badge.id === 'owner';
-                      const badgeColor = isVexraOwner ? '#F4D58D' : (/^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent);
-                      const isSelected = selectedBadge?.id === badge.id;
-                      return (
-                        <span key={badge.id} className="relative inline-flex">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))}
-                            title={badge.name}
-                            aria-label={badge.name + ' badge'}
-                            aria-pressed={isSelected}
-                            className="flex items-center gap-1 rounded-full px-1.5 py-0.5 transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 cursor-pointer"
-                            style={{ color: badgeColor, ['--tw-ring-color' as string]: badgeColor }}
-                          >
-                            <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-3 w-3" />
-                            <span className="text-[9px] font-semibold text-white/85">{badge.name}</span>
-                          </button>
-                          {isSelected && (
-                            <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#17191f]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">
-                              {badge.name}
-                            </span>
-                          )}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
 
               {profile.bio && (
