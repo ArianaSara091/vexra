@@ -907,6 +907,7 @@ export function initDatabase(): Promise<void> {
       }
     };
 
+    ensureColumns('sessions', [['last_seen_at', "TEXT NOT NULL DEFAULT ''"]]);
     ensureColumns('profiles', [['custom_css', "TEXT NOT NULL DEFAULT ''"]]);
     ensureColumns('admin_settings', [['navigation_json', "TEXT NOT NULL DEFAULT ''"]]);
 
