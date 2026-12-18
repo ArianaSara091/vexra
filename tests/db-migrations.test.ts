@@ -32,6 +32,9 @@ test('sessions.last_seen_at migration preserves existing sessions and is repeata
     const SQL = await initSqlJs();
     const legacyDatabase = new SQL.Database(new Uint8Array(fs.readFileSync(databasePath)));
     legacyDatabase.exec('ALTER TABLE sessions DROP COLUMN last_seen_at;');
+    legacyDatabase.exec('ALTER TABLE profiles DROP COLUMN avatar_decoration_url;');
+    legacyDatabase.exec('DROP TABLE IF EXISTS user_avatar_decorations;');
+    legacyDatabase.exec('DROP TABLE IF EXISTS avatar_decoration_catalog;');
     fs.writeFileSync(databasePath, Buffer.from(legacyDatabase.export()));
     legacyDatabase.close();
 
@@ -55,6 +58,13 @@ test('sessions.last_seen_at migration preserves existing sessions and is repeata
     assert.deepEqual(repeated, migrated);
     const columns = db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>;
     assert.equal(columns.filter((column) => column.name === 'last_seen_at').length, 1);
+
+    const profileColumns = db.prepare('PRAGMA table_info(profiles)').all() as Array<{ name: string }>;
+    assert.equal(profileColumns.filter((column) => column.name === 'avatar_decoration_url').length, 1);
+    const decorationTables = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('avatar_decoration_catalog', 'user_avatar_decorations') ORDER BY name"
+    ).all() as Array<{ name: string }>;
+    assert.deepEqual(decorationTables.map((table) => table.name), ['avatar_decoration_catalog', 'user_avatar_decorations']);
   } finally {
     db.close();
     fs.rmSync(tempDir, { recursive: true, force: true });
