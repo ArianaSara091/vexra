@@ -150,6 +150,9 @@ export const api = {
   setClanMemberRank(clanId: string, userId: string, rank: number) {
     return request<{ success: boolean }>(`/api/clans/${encodeURIComponent(clanId)}/members/${encodeURIComponent(userId)}`, { method: 'PATCH', body: JSON.stringify({ rank }) });
   },
+  leaveClan(clanId: string) {
+    return request<{ success: boolean }>(`/api/clans/${encodeURIComponent(clanId)}/leave`, { method: 'POST', body: JSON.stringify({}) });
+  },
   removeClanMember(clanId: string, userId: string) {
     return request<{ success: boolean }>(`/api/clans/${encodeURIComponent(clanId)}/members/${encodeURIComponent(userId)}`, { method: 'DELETE' });
   },
