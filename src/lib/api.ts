@@ -182,7 +182,7 @@ export const api = {
   },
 
   getAvatarDecorations() {
-    return request<{ balance: number; equippedUrl: string; items: Array<{ id: string; name: string; description: string; imageUrl: string; category: string; priceTokens: number; sortOrder: number; owned: number; equipped: number }> }>('/api/avatar-decorations');
+    return request<{ balance: number; equippedUrl: string; items: Array<{ id: string; name: string; description: string; imageUrl: string; category: string; collectionName: string; collectionDescription: string; collectionBadge: string; collectionBackground: string; priceTokens: number; sortOrder: number; owned: number; equipped: number }> }>('/api/avatar-decorations');
   },
   buyAvatarDecoration(id: string) {
     return request<{ success: boolean; balance: number; name: string }>(`/api/avatar-decorations/${encodeURIComponent(id)}/purchase`, { method: 'POST' });
