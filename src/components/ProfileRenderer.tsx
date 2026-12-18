@@ -206,6 +206,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
   const safeBgUrl = isSafeDisplayUrl(profile.backgroundUrl) ? resolveMediaUrl(profile.backgroundUrl) : '';
   const safeAvatarUrl = isSafeDisplayUrl(profile.avatarUrl) ? resolveMediaUrl(profile.avatarUrl) : '';
+  const safeAvatarDecorationUrl = profile.avatarDecorationUrl && isSafeDisplayUrl(profile.avatarDecorationUrl) ? resolveMediaUrl(profile.avatarDecorationUrl) : '';
   const safeMusicUrl = isSafeDisplayUrl(profile.musicUrl) ? resolveMediaUrl(profile.musicUrl) : '';
   const safeCoverUrl = isSafeDisplayUrl(profile.musicCoverUrl) ? resolveMediaUrl(profile.musicCoverUrl) : '';
 
@@ -533,6 +534,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                     {initials}
                   </div>
                 )}
+                {safeAvatarDecorationUrl && <img src={safeAvatarDecorationUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer" className="pointer-events-none absolute inset-0 z-10 h-full w-full object-contain" />}
               </div>
 
               <div className={`vexra-card-details min-w-0 ${cardLayout === 'centered' ? 'w-full flex-none space-y-2' : 'flex-1 space-y-2'}`}>

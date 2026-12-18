@@ -175,6 +175,24 @@ export const api = {
     return request<{ success: boolean }>(`/api/admin/reward-claims/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
   },
 
+  getAvatarDecorations() {
+    return request<{ balance: number; equippedUrl: string; items: Array<{ id: string; name: string; description: string; imageUrl: string; category: string; priceTokens: number; sortOrder: number; owned: number; equipped: number }> }>('/api/avatar-decorations');
+  },
+  buyAvatarDecoration(id: string) {
+    return request<{ success: boolean; balance: number; name: string }>(`/api/avatar-decorations/${encodeURIComponent(id)}/purchase`, { method: 'POST' });
+  },
+  equipAvatarDecoration(id: string) {
+    return request<{ success: boolean; avatarDecorationUrl: string }>(`/api/avatar-decorations/${encodeURIComponent(id)}/equip`, { method: 'POST' });
+  },
+  unequipAvatarDecoration() {
+    return request<{ success: boolean; avatarDecorationUrl: string }>('/api/avatar-decorations/equip', { method: 'DELETE' });
+  },
+  syncAvatarDecorationSource() {
+    return request<{ success: boolean; imported: number; defaultPriceTokens: number }>('/api/admin/avatar-decorations/sync-source', { method: 'POST', body: JSON.stringify({ confirmRights: true }) });
+  },
+  importAvatarDecorations(items: Array<{ id: string; name: string; description?: string; imageUrl: string; category?: string; priceTokens: number; sortOrder?: number; active?: boolean; sourceUrl?: string }>) {
+    return request<{ success: boolean; imported: number }>('/api/admin/avatar-decorations/import', { method: 'POST', body: JSON.stringify({ items }) });
+  },
   getShopProducts() {
     return request<{ products: Array<{ id: string; name: string; description: string; imageUrl: string; category: string; rewardType: string; stripeEnabled: number; stripePriceCents: number; tokenEnabled: number; tokenPrice: number }> }>('/api/shop/products');
   },

@@ -24,6 +24,7 @@ import {
   Shield,
   UserCog,
   TreePine,
+  Sparkles,
   ChevronDown,
 } from 'lucide-react';
 import { api } from '../lib/api';
@@ -52,6 +53,7 @@ import { ShopPanel } from '../components/dashboard/ShopPanel';
 import { ClansPanel } from '../components/dashboard/ClansPanel';
 import { FriendsPanel } from '../components/dashboard/FriendsPanel';
 import { ChristmasTreePanel } from '../components/dashboard/ChristmasTreePanel';
+import { AvatarDecorationsPanel } from '../components/dashboard/AvatarDecorationsPanel';
 
 interface Props {
   onNavigate: (path: string) => void;
@@ -63,6 +65,7 @@ const DEFAULT_NAV_GROUPS: NavGroup[] = [
   { id: 'workspace', label: 'Main', items: [{ id: 'overview', label: 'Overview', icon: 'LayoutDashboard', preview: false, visible: true }] },
   { id: 'discover', label: 'Discover', items: [
     { id: 'shop', label: 'Shop', icon: 'Coins', preview: false, visible: true },
+    { id: 'avatar-decorations', label: 'Avatar Decorations', icon: 'Sparkles', preview: false, visible: true },
     { id: 'friends', label: 'Friends', icon: 'Users', preview: false, visible: true },
     { id: 'clans', label: 'Clans', icon: 'ShieldCheck', preview: false, visible: true },
     { id: 'rewards', label: 'Rewards', icon: 'Award', preview: false, visible: true },
@@ -83,7 +86,7 @@ const DEFAULT_NAV_GROUPS: NavGroup[] = [
   { id: 'administration', label: 'Administration', items: [{ id: 'admin-panel', label: 'Admin Panel', icon: 'Shield', preview: false, visible: true }] },
 ];
 const NAV_ICON_MAP: Record<string, typeof LayoutDashboard> = {
-  LayoutDashboard, Coins, Shield, ShieldCheck, Users, UserCog, Palette, Image: ImageIcon, MousePointer, Music, Link2, LayoutGrid, TreePine, BarChart3, Settings, Award, Globe,
+  LayoutDashboard, Coins, Shield, ShieldCheck, Users, UserCog, Palette, Image: ImageIcon, MousePointer, Music, Link2, LayoutGrid, TreePine, Sparkles, BarChart3, Settings, Award, Globe,
 };
 const getNavGroups = (saved: Array<{id:string;label:string;dropdownLabel?:string;items:Array<{id:string;label:string;icon:string;visible:boolean}>}> | null): NavGroup[] => {
   if (!saved?.length) return DEFAULT_NAV_GROUPS;
@@ -539,6 +542,7 @@ export function DashboardPage({ onNavigate }: Props) {
               {activeTab === 'christmas-tree' && <ChristmasTreePanel />}
               {activeTab === 'rewards' && <RewardsPanel />}
               {activeTab === 'shop' && <ShopPanel section="shop" />}
+              {activeTab === 'avatar-decorations' && profile && <AvatarDecorationsPanel avatarUrl={profile.avatarUrl} displayName={profile.displayName || profile.username} isOwner={Boolean(user.hasOwnerBadge)} onEquipped={(url) => setProfile(current => current ? { ...current, avatarDecorationUrl: url } : current)} />}
               {activeTab === 'clans' && <ClansPanel />}
               {activeTab === 'friends' && <FriendsPanel />}
               {activeTab === 'overview' && (

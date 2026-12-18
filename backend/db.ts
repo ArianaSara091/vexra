@@ -288,6 +288,7 @@ const SCHEMA_SQL = `
     display_name TEXT NOT NULL DEFAULT '',
     bio TEXT NOT NULL DEFAULT '',
     avatar_url TEXT NOT NULL DEFAULT '/src/assets/images/preset_avatar_orb_1795957892439.jpg',
+    avatar_decoration_url TEXT NOT NULL DEFAULT '',
     background_url TEXT NOT NULL DEFAULT '/src/assets/images/preset_bg_abyss_1795957890963.jpg',
     background_type TEXT NOT NULL DEFAULT 'image' CHECK (background_type IN ('image', 'video', 'none')),
     custom_css TEXT NOT NULL DEFAULT '',
@@ -493,6 +494,29 @@ const SCHEMA_SQL = `
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_token_transactions_user ON token_transactions(user_id, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS avatar_decoration_catalog (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    image_url TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    price_tokens INTEGER NOT NULL CHECK (price_tokens >= 1),
+    active INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    source_url TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_avatar_decoration_catalog_active ON avatar_decoration_catalog(active, sort_order, name);
+  CREATE TABLE IF NOT EXISTS user_avatar_decorations (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    decoration_id TEXT NOT NULL REFERENCES avatar_decoration_catalog(id) ON DELETE RESTRICT,
+    purchased_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, decoration_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_user_avatar_decorations_user ON user_avatar_decorations(user_id, purchased_at DESC);
+
   CREATE TABLE IF NOT EXISTS clans (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -908,7 +932,10 @@ export function initDatabase(): Promise<void> {
     };
 
     ensureColumns('sessions', [['last_seen_at', "TEXT NOT NULL DEFAULT ''"]]);
-    ensureColumns('profiles', [['custom_css', "TEXT NOT NULL DEFAULT ''"]]);
+    ensureColumns('profiles', [
+      ['custom_css', "TEXT NOT NULL DEFAULT ''"],
+      ['avatar_decoration_url', "TEXT NOT NULL DEFAULT ''"],
+    ]);
     ensureColumns('admin_settings', [['navigation_json', "TEXT NOT NULL DEFAULT ''"]]);
 
     // Add all user columns before any migration query references them.
@@ -1247,6 +1274,7 @@ export interface ProfileRow {
   display_name: string;
   bio: string;
   avatar_url: string;
+  avatar_decoration_url: string;
   background_url: string;
   background_type: 'image' | 'video' | 'none';
   custom_css: string;
