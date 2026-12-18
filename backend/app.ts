@@ -3684,6 +3684,22 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     }
   });
 
+  const DEFAULT_CLAN_ROLE_PERMISSIONS = {
+    5: { manageApplications: true, manageMembers: true, manageRoles: true, manageClanSettings: true },
+    3: { manageApplications: false, manageMembers: false, manageRoles: false, manageClanSettings: true },
+  } as const;
+  type ClanPermissionKey = keyof typeof DEFAULT_CLAN_ROLE_PERMISSIONS[5];
+  const getClanRolePermissions = (clanId: string, rank: number) => {
+    const defaults = rank === 5 ? DEFAULT_CLAN_ROLE_PERMISSIONS[5] : DEFAULT_CLAN_ROLE_PERMISSIONS[3];
+    const row = db.prepare('SELECT permissions_json AS permissionsJson FROM clan_role_permissions WHERE clan_id = ? AND rank = ?').get(clanId, rank) as { permissionsJson: string } | undefined;
+    if (!row) return { ...defaults };
+    try {
+      const saved = JSON.parse(row.permissionsJson) as Partial<Record<ClanPermissionKey, boolean>>;
+      return Object.fromEntries(Object.keys(defaults).map(key => [key, typeof saved[key as ClanPermissionKey] === 'boolean' ? saved[key as ClanPermissionKey] : defaults[key as ClanPermissionKey]])) as Record<ClanPermissionKey, boolean>;
+    } catch { return { ...defaults }; }
+  };
+  const clanRoleCan = (clanId: string, rank: number, permission: ClanPermissionKey) => rank === 6 || ((rank === 5 || rank === 3) && getClanRolePermissions(clanId, rank)[permission]);
+
   app.get('/api/clans/:id', requireAuth, (req: AuthedRequest, res) => {
     const clan = db.prepare(
       `SELECT c.id, c.name, c.tag, c.description, c.icon_url AS iconUrl, c.banner_url AS bannerUrl,
@@ -3706,13 +3722,15 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     const ownApplication = db.prepare(
       'SELECT id, message, status, created_at AS createdAt, reviewed_at AS reviewedAt FROM clan_applications WHERE clan_id = ? AND user_id = ?'
     ).get(req.params.id, req.authUser!.id) || null;
-    res.json({ clan, members, myRank: Number(myMembership?.rank || 0), canManage: Boolean(myMembership && myMembership.rank >= 3), ownApplication });
+    const myRank = Number(myMembership?.rank || 0);
+    const clanPermissions = { 5: getClanRolePermissions(req.params.id, 5), 3: getClanRolePermissions(req.params.id, 3) };
+    res.json({ clan, members, myRank, canManage: Boolean(myMembership && myMembership.rank >= 3), ownApplication, clanPermissions });
   });
 
   app.patch('/api/clans/:id/settings', requireAuth, (req: AuthedRequest, res) => {
     const actor = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
       .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
-    if (!actor || actor.rank < 3) { res.status(403).json({ error: 'Only the clan Owner, Co-Owner or Admin can edit clan settings.' }); return; }
+    if (!actor || !clanRoleCan(req.params.id, actor.rank, 'manageClanSettings')) { res.status(403).json({ error: 'You do not have permission to edit clan settings.' }); return; }
 
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const tag = typeof req.body?.tag === 'string' ? req.body.tag.trim().toUpperCase() : '';
@@ -3769,7 +3787,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   app.get('/api/clans/:id/applications', requireAuth, (req: AuthedRequest, res) => {
     const actor = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
       .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
-    if (!actor || actor.rank < 5) { res.status(403).json({ error: 'Only the Owner or Co-Leader can view clan applications.' }); return; }
+    if (!actor || !clanRoleCan(req.params.id, actor.rank, 'manageApplications')) { res.status(403).json({ error: 'You do not have permission to view clan applications.' }); return; }
     const applications = db.prepare(
       `SELECT a.id, a.user_id AS userId, u.username, a.message, a.status,
               a.created_at AS createdAt, a.reviewed_at AS reviewedAt
@@ -3783,7 +3801,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   app.patch('/api/clans/:id/applications/:applicationId', requireAuth, (req: AuthedRequest, res) => {
     const actor = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
       .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
-    if (!actor || actor.rank < 5) { res.status(403).json({ error: 'Only the Owner or Co-Leader can review applications.' }); return; }
+    if (!actor || !clanRoleCan(req.params.id, actor.rank, 'manageApplications')) { res.status(403).json({ error: 'You do not have permission to review clan applications.' }); return; }
     const decision = req.body?.decision;
     if (decision !== 'accepted' && decision !== 'rejected') { res.status(400).json({ error: 'Choose accept or reject.' }); return; }
     const application = db.prepare('SELECT id, user_id AS userId, status FROM clan_applications WHERE id = ? AND clan_id = ?')
@@ -3811,7 +3829,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   app.post('/api/clans/:id/members', requireAuth, (req: AuthedRequest, res) => {
     const actor = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
       .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
-    if (!actor || actor.rank < 5) { res.status(403).json({ error: 'Only the Owner or Co-Leader can add members.' }); return; }
+    if (!actor || !clanRoleCan(req.params.id, actor.rank, 'manageMembers')) { res.status(403).json({ error: 'You do not have permission to add members.' }); return; }
     const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
     if (!/^[a-zA-Z0-9_.-]{2,32}$/.test(username)) { res.status(400).json({ error: 'Enter a valid username.' }); return; }
     const target = db.prepare("SELECT id, username FROM users WHERE username = ? COLLATE NOCASE AND account_status = 'active'")
@@ -3834,7 +3852,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   app.patch('/api/clans/:id/members/:userId', requireAuth, (req: AuthedRequest, res) => {
     const actor = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
       .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
-    if (!actor || actor.rank < 5) { res.status(403).json({ error: 'Only the Owner or Co-Leader can change member ranks.' }); return; }
+    if (!actor || !clanRoleCan(req.params.id, actor.rank, 'manageRoles')) { res.status(403).json({ error: 'You do not have permission to change member roles.' }); return; }
     const rank = Number(req.body?.rank);
     if (!Number.isInteger(rank) || ![1, 2, 3, 5].includes(rank) || (actor.rank === 5 && rank === 5)) { res.status(400).json({ error: 'Choose a valid rank for your permissions.' }); return; }
     const target = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
@@ -3844,6 +3862,26 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     db.prepare('UPDATE clan_members SET rank = ?, role = ? WHERE clan_id = ? AND user_id = ?')
       .run(rank, rank === 5 ? 'co_leader' : 'member', req.params.id, req.params.userId);
     res.json({ success: true });
+  });
+
+  app.put('/api/clans/:id/permissions', requireAuth, (req: AuthedRequest, res) => {
+    const owner = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?').get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
+    if (!owner || owner.rank !== 6) { res.status(403).json({ error: 'Only the Clan Owner can configure role permissions.' }); return; }
+    const input = req.body?.permissions;
+    const keys: ClanPermissionKey[] = ['manageApplications', 'manageMembers', 'manageRoles', 'manageClanSettings'];
+    if (!input || typeof input !== 'object') { res.status(400).json({ error: 'Invalid clan permissions.' }); return; }
+    for (const rank of [5, 3] as const) {
+      const supplied = input[String(rank)];
+      if (!supplied || typeof supplied !== 'object' || keys.some(key => typeof supplied[key] !== 'boolean')) { res.status(400).json({ error: 'All permission switches must be provided for each role.' }); return; }
+    }
+    const now = new Date().toISOString();
+    db.transaction(() => {
+      for (const rank of [5, 3] as const) {
+        const clean = Object.fromEntries(keys.map(key => [key, input[String(rank)][key]]));
+        db.prepare('INSERT INTO clan_role_permissions (clan_id, rank, permissions_json, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(clan_id, rank) DO UPDATE SET permissions_json = excluded.permissions_json, updated_at = excluded.updated_at').run(req.params.id, rank, JSON.stringify(clean), now);
+      }
+    })();
+    res.json({ success: true, permissions: { 5: getClanRolePermissions(req.params.id, 5), 3: getClanRolePermissions(req.params.id, 3) } });
   });
 
   app.post('/api/clans/:id/leave', requireAuth, (req: AuthedRequest, res) => {
@@ -3862,7 +3900,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
   app.delete('/api/clans/:id/members/:userId', requireAuth, (req: AuthedRequest, res) => {
     const actor = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
       .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
-    if (!actor || actor.rank < 5) { res.status(403).json({ error: 'Only the Owner or Co-Leader can remove members.' }); return; }
+    if (!actor || !clanRoleCan(req.params.id, actor.rank, 'manageMembers')) { res.status(403).json({ error: 'You do not have permission to remove members.' }); return; }
     if (req.params.userId === req.authUser!.id) { res.status(400).json({ error: 'The Owner cannot remove themselves.' }); return; }
     const target = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
       .get(req.params.id, req.params.userId) as { rank: number } | undefined;
