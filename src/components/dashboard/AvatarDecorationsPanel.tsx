@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Coins, Crown, Search, Sparkles, Upload, X } from 'lucide-react';
-import { api } from '../../lib/api';
-import { resolveMediaUrl } from '../../lib/api';
+import { api, resolveMediaUrl } from '../../lib/api';
 
 type DecorationItem = {
   id: string; name: string; description: string; imageUrl: string; category: string;
