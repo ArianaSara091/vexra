@@ -537,10 +537,40 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
               <div className={`vexra-card-details min-w-0 ${cardLayout === 'centered' ? 'w-full flex-none space-y-2' : 'flex-1 space-y-2'}`}>
               <div className="min-w-0 max-w-full">
-                <div className={`flex min-w-0 items-center ${isCentered ? 'justify-center' : 'justify-start'}`}>
+                <div className={`flex min-w-0 flex-wrap items-center gap-2 ${isCentered ? 'justify-center' : 'justify-start'}`}>
                   <h1 className="max-w-full truncate text-2xl sm:text-3xl font-semibold tracking-tight" style={{ color: accent }}>
                     {profile.displayName || profile.username}
                   </h1>
+                  {lookBadges && badges.length > 0 && (
+                    <div className="vexra-name-badges flex max-w-full flex-wrap items-center gap-1">
+                      {badges.map((badge) => {
+                        const isVexraOwner = badge.id === 'owner';
+                        const badgeColor = isVexraOwner ? '#F4D58D' : (/^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent);
+                        const isSelected = selectedBadge?.id === badge.id;
+                        return (
+                          <span key={badge.id} className="relative inline-flex">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))}
+                              title={badge.name}
+                              aria-label={badge.name + ' badge'}
+                              aria-pressed={isSelected}
+                              className="flex items-center justify-center rounded-full p-1 transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 cursor-pointer"
+                              style={{ color: badgeColor, ['--tw-ring-color' as string]: badgeColor }}
+                            >
+                              <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-4 w-4" />
+                              <span className="hidden md:inline ml-1 text-[9px] font-semibold text-white/85">{badge.name}</span>
+                            </button>
+                            {isSelected && (
+                              <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#17191f]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">
+                                {badge.name}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div
@@ -553,36 +583,6 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 
                 </div>
 
-                {lookBadges && badges.length > 0 && (
-                  <div className={`vexra-badge-showcase mt-2 flex w-fit max-w-full flex-wrap items-center gap-1 border-0 bg-transparent p-0 shadow-none ${isCentered ? 'mx-auto justify-center' : 'justify-start'}`}>
-                    {badges.map((badge) => {
-                      const isVexraOwner = badge.id === 'owner';
-                      const badgeColor = isVexraOwner ? '#F4D58D' : (/^#[0-9a-fA-F]{6}$/.test(badge.color) ? badge.color : accent);
-                      const isSelected = selectedBadge?.id === badge.id;
-                      return (
-                        <span key={badge.id} className="relative inline-flex">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedBadge((prev) => (prev?.id === badge.id ? null : badge))}
-                            title={badge.name}
-                            aria-label={badge.name + ' badge'}
-                            aria-pressed={isSelected}
-                            className="flex items-center gap-1 rounded-full px-1.5 py-0.5 transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 cursor-pointer"
-                            style={{ color: badgeColor, ['--tw-ring-color' as string]: badgeColor }}
-                          >
-                            <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-3 w-3" />
-                            <span className="text-[9px] font-semibold text-white/85">{badge.name}</span>
-                          </button>
-                          {isSelected && (
-                            <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#17191f]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">
-                              {badge.name}
-                            </span>
-                          )}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
 
               {profile.bio && (
