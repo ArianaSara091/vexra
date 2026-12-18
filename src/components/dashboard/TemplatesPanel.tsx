@@ -108,7 +108,7 @@ export function TemplatesPanel({ onApply }: Props) {
         <label className="block text-xs text-[#A7AFBE]">Custom CSS
           <textarea value={submitCss} onChange={e => setSubmitCss(e.target.value)} maxLength={12000} rows={8} spellCheck={false} placeholder={'.profile-card {\n  border-radius: 24px;\n  box-shadow: 0 0 30px #8b45a5;\n}'} className="mt-1 w-full resize-y rounded-lg border border-white/10 bg-[#080A0F] px-3 py-2.5 font-mono text-xs text-white outline-none focus:border-[#8B45A5]" />
         </label>
-        <p className="text-[11px] leading-5 text-[#929BAD]">CSS is scoped to the profile. External imports, URLs and scripts are not allowed.</p>
+        <p className="text-[11px] leading-5 text-[#929BAD]">Supports regular CSS, @media and @keyframes. Selectors are scoped to your profile; external imports, URLs and scripts are blocked.</p>
         <button disabled={submitBusy || !submitTitle.trim()} className="rounded-full bg-[#8B45A5] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40">{submitBusy ? 'Publishing…' : 'Publish to Showcase'}</button>
         {submitFeedback && <p role="status" className="text-xs text-[#B9C1CF]">{submitFeedback}</p>}
       </form>}

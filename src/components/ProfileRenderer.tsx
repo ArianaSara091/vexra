@@ -532,26 +532,28 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                 isCentered ? 'sm:justify-center text-center' : 'sm:justify-start text-left'
               }`}
             >
-              <div
-                className={`vexra-card-avatar relative shrink-0 overflow-hidden border-2 bg-[#12151C] ${cardLayout === 'split' ? 'h-36 w-28 sm:h-44 sm:w-40 rounded-2xl' : cardLayout === 'address' ? 'h-12 w-12 rounded-xl' : cardLayout === 'minimal' ? 'h-11 w-11 rounded-full' : cardLayout === 'focus' ? 'h-28 w-28 sm:h-32 sm:w-32 rounded-full' : 'h-16 w-16 sm:h-20 sm:w-20 rounded-full'}`}
-                style={{
-                  boxShadow: profile.cardBorderGlow ? `0 0 24px ${accent}30` : undefined,
-                }}
-              >
-                {safeAvatarUrl && !avatarFailed ? (
-                  <img
-                    src={safeAvatarUrl}
-                    alt={`${profile.displayName || profile.username} avatar`}
-                    referrerPolicy="no-referrer"
-                    onError={() => setAvatarFailed(true)}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-xl font-semibold text-[#C4C9D4]">
-                    {initials}
-                  </div>
-                )}
-                {safeAvatarDecorationUrl && <img src={safeAvatarDecorationUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer" className="pointer-events-none absolute inset-0 z-10 h-full w-full object-contain" />}
+              <div className={`vexra-avatar-decoration-shell relative z-0 shrink-0 overflow-visible ${cardLayout === 'split' ? 'h-36 w-28 sm:h-44 sm:w-40' : cardLayout === 'address' ? 'h-12 w-12' : cardLayout === 'minimal' ? 'h-11 w-11' : cardLayout === 'focus' ? 'h-28 w-28 sm:h-32 sm:w-32' : 'h-16 w-16 sm:h-20 sm:w-20'}`}>
+                <div
+                  className={`vexra-card-avatar relative h-full w-full overflow-hidden border-2 bg-[#12151C] ${cardLayout === 'split' ? 'rounded-2xl' : cardLayout === 'address' ? 'rounded-xl' : 'rounded-full'}`}
+                  style={{
+                    boxShadow: profile.cardBorderGlow ? `0 0 24px ${accent}30` : undefined,
+                  }}
+                >
+                  {safeAvatarUrl && !avatarFailed ? (
+                    <img
+                      src={safeAvatarUrl}
+                      alt={`${profile.displayName || profile.username} avatar`}
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarFailed(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-xl font-semibold text-[#C4C9D4]">
+                      {initials}
+                    </div>
+                  )}
+                </div>
+                {safeAvatarDecorationUrl && <img src={safeAvatarDecorationUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer" className="pointer-events-none absolute -inset-[14%] z-20 h-[128%] w-[128%] object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]" />}
               </div>
 
               <div className={`vexra-card-details min-w-0 ${cardLayout === 'centered' ? 'w-full flex-none space-y-2' : 'flex-1 space-y-2'}`}>

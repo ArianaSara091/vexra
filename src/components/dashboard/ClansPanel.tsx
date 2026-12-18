@@ -125,12 +125,19 @@ export function ClansPanel() {
     return <div className="w-full space-y-7 p-5 sm:space-y-8 sm:p-8">
       <div className="flex items-center justify-between gap-3">
         <button type="button" onClick={() => { setDetails(null); setActiveClanTab('overview'); }} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-4 py-2.5 text-sm font-semibold text-white/75 transition hover:bg-white/[.08]"><ArrowLeft size={16}/> All clans</button>
-        <button type="button" onClick={() => void run('refresh', async () => {})} className="rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-white/60"><RefreshCw size={17}/></button>
+        <div className="flex items-center gap-2">
+          {details.myRank === 6
+            ? <span className="hidden text-xs text-white/40 sm:inline">Transfer ownership before leaving</span>
+            : <button type="button" disabled={!!busy} onClick={() => { if (window.confirm('Leave ' + details.clan.name + '? You will need to request to join again.')) void run('leave-clan', async () => { await api.leaveClan(details.clan.id); setDetails(null); setActiveClanTab('overview'); setNotice('You left the clan.'); }); }} className="inline-flex items-center gap-2 rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2.5 text-sm font-semibold text-rose-300 transition hover:bg-rose-400/15 disabled:opacity-50">Leave Clan</button>}
+          <button type="button" onClick={() => void run('refresh', async () => {})} className="rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-white/60"><RefreshCw size={17}/></button>
+        </div>
       </div>
       {notice && <div className="rounded-xl border border-white/10 bg-white/[.04] p-3 text-sm text-white/75">{notice}</div>}
 
-      <section className="relative isolate -mx-5 overflow-hidden border-y border-white/10 sm:mx-0 sm:rounded-[2rem] sm:border" style={{ borderColor: clanColor + '65', background: details.clan.bannerUrl ? `linear-gradient(180deg, rgba(5,8,13,.08) 0%, rgba(5,8,13,.92) 78%), url("${details.clan.bannerUrl}") center/cover` : `radial-gradient(ellipse at 18% 0%, ${clanColor}55, transparent 48%), radial-gradient(ellipse at 100% 100%, ${clanColor}20, transparent 50%), linear-gradient(135deg,#101923 0%,#080a0e 72%)` }}>
-        <div className="relative flex min-h-[310px] flex-col justify-end p-5 pt-20 sm:min-h-[350px] sm:p-8">
+      <section className="relative isolate -mx-5 overflow-hidden border-y border-white/10 sm:mx-0 sm:rounded-[2rem] sm:border" style={{ borderColor: clanColor + '65', background: `radial-gradient(ellipse at 18% 0%, ${clanColor}55, transparent 48%), radial-gradient(ellipse at 100% 100%, ${clanColor}20, transparent 50%), linear-gradient(135deg,#101923 0%,#080a0e 72%)` }}>
+        {details.clan.bannerUrl && <img src={details.clan.bannerUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 z-0 h-full w-full object-cover object-center"/>}
+        <div className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-black/10 via-black/25 to-[#05080d]/95"/>
+        <div className="relative z-10 flex min-h-[310px] flex-col justify-end p-5 pt-20 sm:min-h-[350px] sm:p-8">
           <div className="absolute right-5 top-5 flex items-center gap-2 rounded-full border border-white/20 bg-black/45 px-3 py-2 text-xs font-bold text-white backdrop-blur-md sm:right-8 sm:top-8">
             <Crown size={14} style={{ color: clanColor }}/> {RANKS.find(r => r.rank === details.myRank)?.name || 'Visitor'}
           </div>
@@ -211,6 +218,7 @@ export function ClansPanel() {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-xs text-white/60">Clan Icon image URL<input type="url" maxLength={500} value={clanIconDraft} onChange={e => setClanIconDraft(e.target.value)} placeholder="https://..." className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white outline-none focus:border-sky-400"/></label>
           <label className="block text-xs text-white/60">Clan Banner image URL<input type="url" maxLength={500} value={clanBannerDraft} onChange={e => setClanBannerDraft(e.target.value)} placeholder="https://..." className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white outline-none focus:border-sky-400"/></label>
+        {clanBannerDraft && <div className="sm:col-span-2"><p className="mb-2 text-xs text-white/45">Banner preview</p><img src={clanBannerDraft} alt="Clan banner preview" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="h-36 w-full rounded-xl border border-white/10 object-cover object-center"/></div>}
         </div>
         <label className="block max-w-sm text-xs text-white/60">Guild Tag Icon<select value={guildTagIconDraft} onChange={e => setGuildTagIconDraft(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-[#09090b] px-3 py-3 text-lg text-white"><option value="">No icon</option>{['⚔️','🛡️','👑','💎','🔥','⭐','🌙','☀️','🐉','🦅','🌊','❄️','☠️','🎯','🚀','❤️'].map(icon => <option key={icon} value={icon}>{icon}</option>)}</select></label>
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/[.08] bg-black/20 p-4"><div><p className="text-xs text-white/45">Guild Tag Preview</p><div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-sky-400/30 bg-sky-400/10 px-3 py-2 font-mono font-bold text-sky-200">{guildTagIconDraft} {clanTagDraft || 'TAG4'}</div></div><button type="submit" disabled={!!busy} className="rounded-xl bg-sky-500 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-50">{busy === 'clan-settings' ? 'Saving…' : 'Save Clan Settings'}</button></div>
@@ -272,7 +280,10 @@ export function ClansPanel() {
       <div><h3 className="text-xl font-bold text-white">Browse clans</h3><p className="mt-1 text-sm text-white/45">Find a community by its name or tag.</p></div>
       <div className="relative"><Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35"/><input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or tag" className="w-full rounded-2xl border border-white/10 bg-[#171719] py-3.5 pl-11 pr-4 text-sm text-white outline-none transition focus:border-sky-400/50"/></div>
       <div className="space-y-3">
-        {filteredClans.length ? filteredClans.map(clan => <article key={clan.id} className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-white/[.08] bg-[#151517] p-3 sm:grid-cols-[48px_auto_minmax(0,1fr)_auto_auto] sm:gap-4 sm:p-4">
+        {filteredClans.length ? filteredClans.map(clan => <article key={clan.id} className="relative isolate overflow-hidden rounded-2xl border border-white/[.08] bg-[#151517]">
+          {clan.bannerUrl && <img src={clan.bannerUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 z-0 h-full w-full object-cover object-center opacity-40"/>}
+          <div className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-r from-[#101115]/95 via-[#151517]/85 to-[#151517]/70"/>
+          <div className="relative z-10 grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3 p-3 sm:grid-cols-[48px_auto_minmax(0,1fr)_auto_auto] sm:gap-4 sm:p-4">
           {clan.iconUrl ? <img src={clan.iconUrl} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover sm:h-12 sm:w-12"/> : <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-sky-400/20 bg-sky-400/[.08] text-sky-200 sm:h-12 sm:w-12"><ShieldCheck size={21}/></div>}
           <div className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -287,6 +298,7 @@ export function ClansPanel() {
           </div>
           <span className="hidden whitespace-nowrap text-xs font-semibold text-white/45 sm:block sm:text-sm">{clan.memberCount}/50</span>
           <button type="button" disabled={!!busy} onClick={() => void openClan(clan.id)} className="hidden items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-sky-500 px-2.5 py-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50 sm:inline-flex sm:gap-2 sm:px-4 sm:text-sm"><Eye size={15}/>{busy === 'view:' + clan.id ? 'Loading…' : 'View clan'}</button>
+          </div>
         </article>) : <div className="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-white/40">{search ? 'No clans match your search.' : 'No clans have been created yet. Be the first.'}</div>}
       </div>
     </section>

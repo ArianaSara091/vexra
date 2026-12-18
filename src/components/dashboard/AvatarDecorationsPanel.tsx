@@ -8,6 +8,19 @@ type DecorationItem = {
 };
 type ShopData = { balance: number; equippedUrl: string; items: DecorationItem[] };
 
+const CATEGORY_ORDER = [
+  'Seasonal & Holidays',
+  'Gaming',
+  'Anime & TV',
+  'Characters & Mascots',
+  'Fantasy & Magic',
+  'Sci-Fi & Tech',
+  'Animals & Creatures',
+  'Nature & Floral',
+  'Food & Drink',
+  'Aesthetic & Vibe',
+];
+
 export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEquipped }: {
   avatarUrl: string; displayName: string; isOwner: boolean; onEquipped: (url: string) => void;
 }) {
@@ -31,7 +44,12 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
     return () => { active = false; };
   }, []);
 
-  const categories = useMemo(() => ['all', ...Array.from(new Set((data?.items || []).map(item => item.category).filter(Boolean))).sort()], [data]);
+  const categories = useMemo(() => {
+    const available = new Set((data?.items || []).map(item => item.category).filter(Boolean));
+    const ordered = CATEGORY_ORDER.filter(item => available.has(item));
+    const additional = Array.from(available).filter(item => !CATEGORY_ORDER.includes(item)).sort();
+    return ['all', ...ordered, ...additional];
+  }, [data]);
   const filtered = useMemo(() => (data?.items || []).filter(item =>
     (!showOwned || Boolean(item.owned)) &&
     (category === 'all' || item.category === category) &&
@@ -113,9 +131,11 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
     </div>
 
     <section className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/[.025] p-6">
-      <div className="relative h-28 w-28 overflow-hidden rounded-full border border-white/15 bg-[#151b26]">
-        {avatarUrl ? <img src={resolveMediaUrl(avatarUrl)} alt="" className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center text-3xl font-bold text-white">{displayName.slice(0,1).toUpperCase()}</div>}
-        {data.equippedUrl && <img src={resolveMediaUrl(data.equippedUrl)} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain"/>}
+      <div className="relative h-28 w-28 overflow-visible">
+        <div className="absolute inset-0 overflow-hidden rounded-full border border-white/15 bg-[#151b26]">
+          {avatarUrl ? <img src={resolveMediaUrl(avatarUrl)} alt="" className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center text-3xl font-bold text-white">{displayName.slice(0,1).toUpperCase()}</div>}
+        </div>
+        {data.equippedUrl && <img src={resolveMediaUrl(data.equippedUrl)} alt="" className="pointer-events-none absolute -inset-[14%] z-10 h-[128%] w-[128%] object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]"/>}
       </div>
       <div className="text-center"><p className="font-semibold text-white">{displayName || 'Your avatar'}</p><p className="text-xs text-white/45">{data.equippedUrl ? 'Decoration equipped' : 'No decoration equipped'}</p></div>
       {data.equippedUrl && <button onClick={() => void unequip()} disabled={!!busy} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-white/70 hover:bg-white/10 disabled:opacity-50">{busy === 'unequip' ? 'Removing…' : 'Remove decoration'}</button>}
@@ -131,9 +151,11 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
     {filtered.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       {filtered.map(item => <article key={item.id} className={`overflow-hidden rounded-2xl border bg-[#111923] ${item.equipped ? 'border-sky-300/50' : 'border-white/10'}`}>
         <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_45%,rgba(70,110,160,.18),transparent_65%)] p-4">
-          <div className="relative h-24 w-24 overflow-hidden rounded-full border border-white/10 bg-[#1a2230]">
-            {avatarUrl ? <img src={resolveMediaUrl(avatarUrl)} alt="" className="h-full w-full object-cover"/> : <div className="h-full w-full bg-[#1a2230]"/>}
-            <img src={resolveMediaUrl(item.imageUrl)} alt={item.name} className="pointer-events-none absolute inset-0 h-full w-full object-contain"/>
+          <div className="relative h-24 w-24 overflow-visible">
+            <div className="absolute inset-0 overflow-hidden rounded-full border border-white/10 bg-[#1a2230]">
+              {avatarUrl ? <img src={resolveMediaUrl(avatarUrl)} alt="" className="h-full w-full object-cover"/> : <div className="h-full w-full bg-[#1a2230]"/>}
+            </div>
+            <img src={resolveMediaUrl(item.imageUrl)} alt={item.name} className="pointer-events-none absolute -inset-[14%] z-10 h-[128%] w-[128%] object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]"/>
           </div>
           {item.equipped ? <span className="absolute right-2 top-2 rounded-full bg-sky-400/15 px-2 py-1 text-[10px] font-semibold text-sky-100">Equipped</span> : null}
           {item.owned ? <span className="absolute left-2 top-2 rounded-full bg-emerald-400/15 px-2 py-1 text-[10px] font-semibold text-emerald-200">Owned</span> : null}

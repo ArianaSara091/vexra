@@ -8,6 +8,8 @@ import path from 'path';
 import Stripe from 'stripe';
 import { GoogleGenAI } from '@google/genai';
 import { config } from './config';
+import { categorizeAvatarDecoration } from './avatar-decoration-categories';
+import { sanitizeProfileCss } from './profile-css';
 import {
   AccountStatus,
   AdminSettingsRow,
@@ -516,61 +518,6 @@ function normalizeReferrer(rawRef: unknown): string {
   }
 }
 
-function sanitizeProfileCss(input: unknown): string | null {
-  if (typeof input !== 'string' || input.length > 12000) return null;
-  const markers = [
-    '/* VEXRA_WINTER_WONDERLAND */',
-    '/* VEXRA_PROFILE_THEME_AURORA */',
-    '/* VEXRA_PROFILE_THEME_SUNSET */',
-    '/* VEXRA_PROFILE_THEME_MIDNIGHT */',
-    '/* VEXRA_PROFILE_THEME_CARBON */',
-    '/* VEXRA_PROFILE_THEME_HOLOGRAPHIC */',
-    '/* VEXRA_PROFILE_THEME_RUBY */',
-    '/* VEXRA_INTRO_WARNING */',
-    '/* VEXRA_LOOK_RAIN_OFF */',
-    '/* VEXRA_LOOK_BADGES_OFF */',
-    '/* VEXRA_LOOK_MUSIC_OFF */',
-    '/* VEXRA_LOOK_CRIMSON */',
-    '/* VEXRA_CARD_LAYOUT_POSTER */',
-    '/* VEXRA_CARD_LAYOUT_SPLIT */',
-    '/* VEXRA_CARD_LAYOUT_CENTERED */',
-    '/* VEXRA_CARD_LAYOUT_ADDRESS */',
-    '/* VEXRA_CARD_LAYOUT_MINIMAL */',
-    '/* VEXRA_CARD_LAYOUT_NEON */',
-    '/* VEXRA_CARD_LAYOUT_GLASS */',
-    '/* VEXRA_CARD_LAYOUT_WIDE */',
-    '/* VEXRA_CARD_LAYOUT_FOCUS */',
-    '/* VEXRA_CARD_LAYOUT_LUXURY */',
-    '/* VEXRA_CARD_LAYOUT_AURORA */',
-    '/* VEXRA_CARD_LAYOUT_SUNSET */',
-    '/* VEXRA_CARD_LAYOUT_MIDNIGHT */',
-    '/* VEXRA_CARD_LAYOUT_CARBON */',
-    '/* VEXRA_CARD_LAYOUT_HOLOGRAPHIC */',
-    '/* VEXRA_CARD_LAYOUT_RUBY */',
-  ];
-  let css = input.trim();
-  const enabledMarkers = markers.filter((marker) => css.includes(marker));
-  for (const marker of markers) css = css.replaceAll(marker, '');
-  css = css.trim();
-  if (!css) return enabledMarkers.join('\n');
-  if (/@|url\s*\(|expression\s*\(|javascript:|behavior\s*:|-moz-binding|\\|<\/?style/i.test(css)) return null;
-  const rules = css.match(/[^{}]+\{[^{}]*\}/g);
-  if (!rules || rules.join('').replace(/\s/g, '') !== css.replace(/\s/g, '')) return null;
-  const output: string[] = [];
-  for (const rule of rules) {
-    const parts = rule.match(/^([^{}]+)\{([^{}]*)\}$/);
-    if (!parts) return null;
-    const selectors = parts[1].split(',').map((s) => s.trim());
-    if (selectors.some((s) => !s || /(^|\s)(html|body|:root)(\b|$)|[<>]/i.test(s))) return null;
-    const declarations = parts[2].split(';').map((s) => s.trim()).filter(Boolean);
-    for (const declaration of declarations) {
-      const match = declaration.match(/^([a-z-]+)\s*:\s*([^;]+)$/i);
-      if (!match || /url\s*\(|expression\s*\(|javascript:|behavior\s*:|-moz-binding/i.test(match[2])) return null;
-    }
-    output.push(selectors.map((s) => '.vexra-profile-root ' + s).join(', ') + ' { ' + declarations.join('; ') + ' }');
-  }
-  return [...enabledMarkers, output.join('\n')].filter(Boolean).join('\n');
-}
 
 function serializeProfile(user: Pick<UserRow, 'username' | 'email_verified' | 'created_at'>, profile: ProfileRow) {
   return {
@@ -2152,13 +2099,53 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       if (!response.ok) throw new Error('The source catalog could not be reached.');
       const source = await response.text();
       const pattern = /\{\s*n:\s*"((?:\\.|[^"\\])*)",\s*d:\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'),\s*f:\s*"([a-zA-Z0-9_-]+)"\s*,?\s*\}/g;
-      const unique = new Map<string, { id: string; name: string; description: string }>();
-      for (const match of source.matchAll(pattern)) {
-        const decode = (value: string) => {
-          try { return JSON.parse('"' + value + '"') as string; } catch { return value; }
-        };
-        const id = match[4].toLowerCase();
-        unique.set(id, { id, name: decode(match[1]).slice(0, 80), description: decode(match[2] ?? match[3]).replace(/\\'/g, "'").slice(0, 500) });
+      const decode = (value: string) => {
+        try { return JSON.parse('"' + value + '"') as string; } catch { return value; }
+      };
+      const unique = new Map<string, { id: string; name: string; description: string; category: string }>();
+      const dataMarker = source.indexOf('data: [');
+      const arrayStart = dataMarker >= 0 ? source.indexOf('[', dataMarker) : -1;
+      if (arrayStart < 0) throw new Error('The source catalog structure could not be read.');
+      let cursor = arrayStart + 1;
+      while (cursor < source.length) {
+        while (cursor < source.length && /[\s,]/.test(source[cursor])) cursor += 1;
+        if (source[cursor] === ']') break;
+        if (source[cursor] !== '{') throw new Error('The source catalog structure changed.');
+        const start = cursor;
+        let depth = 0;
+        let quote = '';
+        let escaped = false;
+        let end = -1;
+        for (let index = start; index < source.length; index += 1) {
+          const char = source[index];
+          if (quote) {
+            if (escaped) escaped = false;
+            else if (char === '\\') escaped = true;
+            else if (char === quote) quote = '';
+            continue;
+          }
+          if (char === '"' || char === "'") { quote = char; continue; }
+          if (char === '{') depth += 1;
+          else if (char === '}') {
+            depth -= 1;
+            if (depth === 0) { end = index + 1; break; }
+          }
+        }
+        if (end < 0) throw new Error('The source catalog contains an incomplete collection.');
+        const collectionBlock = source.slice(start, end);
+        const collectionMatch = collectionBlock.match(/\bn:\s*"((?:\\.|[^"\\])*)"/);
+        const collection = collectionMatch ? decode(collectionMatch[1]) : 'Other';
+        for (const match of collectionBlock.matchAll(new RegExp(pattern.source, 'g'))) {
+          const id = match[4].toLowerCase();
+          const name = decode(match[1]).slice(0, 80);
+          const description = decode(match[2] ?? match[3]).replace(/\\'/g, "'").slice(0, 500);
+          const category = categorizeAvatarDecoration(collection, name, description);
+          const existing = unique.get(id);
+          if (!existing || (existing.category === 'Aesthetic & Vibe' && category !== 'Aesthetic & Vibe')) {
+            unique.set(id, { id, name, description, category });
+          }
+        }
+        cursor = end;
       }
       const items = Array.from(unique.values());
       if (items.length < 500) throw new Error('The source catalog format changed; no catalog items were imported.');
@@ -2170,11 +2157,11 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
           db.prepare(
             `INSERT INTO avatar_decoration_catalog
              (id, name, description, image_url, category, price_tokens, active, sort_order, source_url, created_at, updated_at)
-             VALUES (?, ?, ?, ?, 'decorations', 500, 1, ?, 'https://discord-decoration.art/', ?, ?)
+             VALUES (?, ?, ?, ?, ?, 500, 1, ?, 'https://discord-decoration.art/', ?, ?)
              ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
                image_url = excluded.image_url, category = excluded.category, active = 1,
                sort_order = excluded.sort_order, source_url = excluded.source_url, updated_at = excluded.updated_at`
-          ).run(item.id, item.name, item.description, imageUrl, index, now, now);
+          ).run(item.id, item.name, item.description, imageUrl, item.category, index, now, now);
         }
       })();
       res.json({ success: true, imported: items.length, defaultPriceTokens: 500 });
@@ -3856,6 +3843,19 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     if (target.rank >= actor.rank) { res.status(403).json({ error: 'You can only change the rank of members below your own rank.' }); return; }
     db.prepare('UPDATE clan_members SET rank = ?, role = ? WHERE clan_id = ? AND user_id = ?')
       .run(rank, rank === 5 ? 'co_leader' : 'member', req.params.id, req.params.userId);
+    res.json({ success: true });
+  });
+
+  app.post('/api/clans/:id/leave', requireAuth, (req: AuthedRequest, res) => {
+    const membership = db.prepare('SELECT rank FROM clan_members WHERE clan_id = ? AND user_id = ?')
+      .get(req.params.id, req.authUser!.id) as { rank: number } | undefined;
+    if (!membership) { res.status(404).json({ error: 'You are not a member of this clan.' }); return; }
+    if (membership.rank === 6) {
+      res.status(409).json({ error: 'The Clan Owner cannot leave before transferring ownership or deleting the clan.' });
+      return;
+    }
+    db.prepare('DELETE FROM clan_members WHERE clan_id = ? AND user_id = ?')
+      .run(req.params.id, req.authUser!.id);
     res.json({ success: true });
   });
 
@@ -6695,7 +6695,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     const title=typeof req.body?.title==='string'?req.body.title.trim().slice(0,60):'';
     const description=typeof req.body?.description==='string'?req.body.description.trim().slice(0,240):'';
     const customCss = sanitizeProfileCss(req.body?.customCss);
-    if (customCss === null) { res.status(400).json({error:'CSS is invalid or contains unsupported/external code.'}); return; }
+    if (customCss === null) { res.status(400).json({error:'CSS could not be accepted. Use profile-scoped CSS with normal rules, @media or @keyframes; external URLs, imports and scripts are blocked.'}); return; }
     if(!title){res.status(400).json({error:'A template title is required.'});return;}
     const userId=req.authUser!.id;
     const profile=db.prepare('SELECT * FROM profiles WHERE user_id=?').get(userId) as ProfileRow|undefined;
@@ -6718,6 +6718,8 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     const cursor=typeof snapshot.cursorPreset==='string'&&cursors.has(snapshot.cursorPreset)?snapshot.cursorPreset:current.cursor_preset;
     const color=typeof snapshot.accentColor==='string'&&/^#[0-9a-fA-F]{6}$/.test(snapshot.accentColor)?snapshot.accentColor:current.accent_color;
     const number=(key:string,min:number,max:number,fallback:number)=>{const n=Number(snapshot[key]);return Number.isFinite(n)?Math.min(max,Math.max(min,Math.round(n))):fallback;};
+    const templateCss = sanitizeProfileCss(typeof snapshot.customCss === 'string' ? snapshot.customCss : '');
+    if (templateCss === null) { res.status(400).json({ error: 'This template contains unsupported CSS. It was not applied.' }); return; }
     db.prepare(`UPDATE profiles SET font_family=?,profile_effect=?,cursor_preset=?,accent_color=?,background_type=?,background_blur=?,background_opacity=?,card_opacity=?,card_blur=?,card_radius=?,card_border_glow=?,layout_align=?,custom_css=?,updated_at=? WHERE user_id=?`).run(
       font,effect,cursor,color,
       snapshot.backgroundType==='image'||snapshot.backgroundType==='video'||snapshot.backgroundType==='none'?snapshot.backgroundType:current.background_type,
@@ -6725,7 +6727,7 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       number('cardOpacity',20,100,current.card_opacity),number('cardBlur',0,32,current.card_blur),number('cardRadius',0,28,current.card_radius),
       typeof snapshot.cardBorderGlow==='boolean'?(snapshot.cardBorderGlow?1:0):current.card_border_glow,
       snapshot.layoutAlign==='left'||snapshot.layoutAlign==='center'?snapshot.layoutAlign:current.layout_align,
-      sanitizeProfileCss(snapshot.customCss) || '',new Date().toISOString(),req.authUser!.id
+      templateCss,new Date().toISOString(),req.authUser!.id
     );
     res.json({success:true,message:'Template applied to your profile styling.'});
   });
