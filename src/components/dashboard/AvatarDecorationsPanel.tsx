@@ -20,6 +20,7 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
   const [showOwned, setShowOwned] = useState(false);
   const [importText, setImportText] = useState('');
   const [importOpen, setImportOpen] = useState(false);
+  const [rightsConfirmed, setRightsConfirmed] = useState(false);
 
   const refresh = async () => setData(await api.getAvatarDecorations());
   useEffect(() => {
@@ -64,6 +65,16 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
       setNotice('Avatar decoration removed.');
       await refresh();
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not remove decoration.'); }
+    finally { setBusy(''); }
+  };
+  const syncSourceCatalog = async () => {
+    if (!rightsConfirmed) { setNotice('Confirm that you have permission to use and commercially redistribute the source assets.'); return; }
+    setBusy('sync'); setNotice('');
+    try {
+      const result = await api.syncAvatarDecorationSource();
+      setNotice(`Synced ${result.imported} decorations. Default price: ${result.defaultPriceTokens.toLocaleString()} Tokens.`);
+      await refresh();
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'Source catalog sync failed.'); }
     finally { setBusy(''); }
   };
   const importCatalog = async () => {
@@ -138,7 +149,10 @@ export function AvatarDecorationsPanel({ avatarUrl, displayName, isOwner, onEqui
     {isOwner && <section className="rounded-2xl border border-white/10 bg-white/[.025] p-4">
       <button onClick={() => setImportOpen(v => !v)} className="flex w-full items-center justify-between text-left text-sm font-semibold text-white"><span className="flex items-center gap-2"><Crown size={16} className="text-amber-300"/> Owner · Import catalog</span>{importOpen ? <X size={16}/> : <Upload size={16}/>}</button>
       {importOpen && <div className="mt-4 space-y-3">
-        <p className="text-xs leading-relaxed text-white/45">Import a JSON array of licensed decoration records. Required fields: id, name, imageUrl, priceTokens. Optional: description, category, sortOrder, active, sourceUrl.</p>
+        <p className="text-xs leading-relaxed text-white/45">Sync the public source catalog into VEXRA. This imports decoration names and image references; each item starts at 500 Tokens. Existing purchases are preserved.</p>
+        <label className="flex items-start gap-2 text-xs text-white/60"><input type="checkbox" checked={rightsConfirmed} onChange={e => setRightsConfirmed(e.target.checked)} className="mt-0.5 accent-sky-400"/><span>I confirm I have permission to use and commercially redistribute these decoration assets.</span></label>
+        <button onClick={() => void syncSourceCatalog()} disabled={!!busy || !rightsConfirmed} className="rounded-xl bg-sky-400 px-4 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-40">{busy === 'sync' ? 'Syncing source catalog…' : 'Sync source catalog'}</button>
+        <div className="border-t border-white/10 pt-3"/><p className="text-xs leading-relaxed text-white/45">Or import a custom JSON array of licensed records. Required fields: id, name, imageUrl, priceTokens. Optional: description, category, sortOrder, active, sourceUrl.</p>
         <input type="file" accept=".json,application/json" onChange={e => void readImportFile(e.target.files?.[0])} className="block w-full text-xs text-white/55 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white"/>
         <textarea value={importText} onChange={e => setImportText(e.target.value)} rows={5} placeholder='[{"id":"decoration-id","name":"Decoration","imageUrl":"https://…","priceTokens":500}]' className="w-full rounded-xl border border-white/10 bg-black/20 p-3 font-mono text-xs text-white outline-none focus:border-sky-300/40"/>
         <button onClick={() => void importCatalog()} disabled={!!busy || !importText.trim()} className="rounded-xl bg-sky-400 px-4 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-40">{busy === 'import' ? 'Importing…' : 'Import decorations'}</button>
