@@ -318,6 +318,23 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 @media (prefers-reduced-motion: reduce) {
   .vexra-profile-root .vexra-profile-card { transition: none !important; }
 }
+/* Keep avatar silhouettes consistent across every profile-card layout. */
+.vexra-profile-root .vexra-profile-card .vexra-card-avatar {
+  aspect-ratio: 1 / 1 !important;
+  height: auto !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+}
+.vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-avatar { width: 112px !important; min-width: 112px !important; height: 112px !important; min-height: 112px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="address"] .vexra-card-avatar { width: 48px !important; min-width: 48px !important; height: 48px !important; min-height: 48px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="minimal"] .vexra-card-avatar { width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="centered"] .vexra-card-avatar { width: 88px !important; min-width: 88px !important; height: 88px !important; min-height: 88px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-avatar { width: 144px !important; min-width: 144px !important; height: 144px !important; min-height: 144px !important; }
+.vexra-profile-root .vexra-profile-card:not([data-card-layout="split"]):not([data-card-layout="address"]):not([data-card-layout="minimal"]):not([data-card-layout="centered"]):not([data-card-layout="focus"]) .vexra-card-avatar { width: 80px !important; min-width: 80px !important; height: 80px !important; min-height: 80px !important; }
+@media (max-width: 640px) {
+  .vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-avatar { width: 88px !important; min-width: 88px !important; height: 88px !important; min-height: 88px !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-avatar { width: 112px !important; min-width: 112px !important; height: 112px !important; min-height: 112px !important; }
+}
 `}</style>
       {showIntroWarning && (
         <div
