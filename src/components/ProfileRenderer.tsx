@@ -332,6 +332,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 .vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-avatar { width: 144px !important; min-width: 144px !important; height: 144px !important; min-height: 144px !important; }
 .vexra-profile-root .vexra-profile-card:not([data-card-layout="split"]):not([data-card-layout="address"]):not([data-card-layout="minimal"]):not([data-card-layout="centered"]):not([data-card-layout="focus"]) .vexra-card-avatar { width: 80px !important; min-width: 80px !important; height: 80px !important; min-height: 80px !important; }
 @media (max-width: 640px) {
+  .vexra-profile-root .vexra-profile-card .vexra-avatar-decoration-shell { width: 64px !important; min-width: 64px !important; height: 64px !important; min-height: 64px !important; flex: 0 0 64px !important; }
   .vexra-profile-root .vexra-profile-card .vexra-card-avatar { width: 64px !important; min-width: 64px !important; height: 64px !important; min-height: 64px !important; }
   .vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-avatar,
   .vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-avatar { width: 72px !important; min-width: 72px !important; height: 72px !important; min-height: 72px !important; }
