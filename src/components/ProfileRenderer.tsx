@@ -331,13 +331,31 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
 .vexra-profile-root .vexra-profile-card[data-card-layout="centered"] .vexra-card-avatar { width: 88px !important; min-width: 88px !important; height: 88px !important; min-height: 88px !important; }
 .vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-avatar { width: 144px !important; min-width: 144px !important; height: 144px !important; min-height: 144px !important; }
 .vexra-profile-root .vexra-profile-card:not([data-card-layout="split"]):not([data-card-layout="address"]):not([data-card-layout="minimal"]):not([data-card-layout="centered"]):not([data-card-layout="focus"]) .vexra-card-avatar { width: 80px !important; min-width: 80px !important; height: 80px !important; min-height: 80px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-avatar-decoration-shell,
+.vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-avatar { width: 148px !important; min-width: 148px !important; height: 148px !important; min-height: 148px !important; flex: 0 0 148px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="centered"] .vexra-avatar-decoration-shell,
+.vexra-profile-root .vexra-profile-card[data-card-layout="centered"] .vexra-card-avatar { width: 88px !important; min-width: 88px !important; height: 88px !important; min-height: 88px !important; flex: 0 0 88px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-avatar-decoration-shell,
+.vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-avatar { width: 144px !important; min-width: 144px !important; height: 144px !important; min-height: 144px !important; flex: 0 0 144px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="address"] .vexra-avatar-decoration-shell,
+.vexra-profile-root .vexra-profile-card[data-card-layout="address"] .vexra-card-avatar { width: 48px !important; min-width: 48px !important; height: 48px !important; min-height: 48px !important; flex: 0 0 48px !important; }
+.vexra-profile-root .vexra-profile-card[data-card-layout="minimal"] .vexra-avatar-decoration-shell,
+.vexra-profile-root .vexra-profile-card[data-card-layout="minimal"] .vexra-card-avatar { width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; flex: 0 0 44px !important; }
+.vexra-profile-root .vexra-profile-card:not([data-card-layout="split"]):not([data-card-layout="centered"]):not([data-card-layout="focus"]):not([data-card-layout="address"]):not([data-card-layout="minimal"]) .vexra-avatar-decoration-shell,
+.vexra-profile-root .vexra-profile-card:not([data-card-layout="split"]):not([data-card-layout="centered"]):not([data-card-layout="focus"]):not([data-card-layout="address"]):not([data-card-layout="minimal"]) .vexra-card-avatar { width: 80px !important; min-width: 80px !important; height: 80px !important; min-height: 80px !important; flex: 0 0 80px !important; }
 @media (max-width: 640px) {
-  .vexra-profile-root .vexra-profile-card .vexra-avatar-decoration-shell { width: 64px !important; min-width: 64px !important; height: 64px !important; min-height: 64px !important; flex: 0 0 64px !important; }
-  .vexra-profile-root .vexra-profile-card .vexra-card-avatar { width: 64px !important; min-width: 64px !important; height: 64px !important; min-height: 64px !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-avatar-decoration-shell,
   .vexra-profile-root .vexra-profile-card[data-card-layout="split"] .vexra-card-avatar,
-  .vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-avatar { width: 72px !important; min-width: 72px !important; height: 72px !important; min-height: 72px !important; }
-  .vexra-profile-root .vexra-profile-card[data-card-layout="address"] .vexra-card-avatar { width: 48px !important; min-width: 48px !important; height: 48px !important; min-height: 48px !important; }
-  .vexra-profile-root .vexra-profile-card[data-card-layout="minimal"] .vexra-card-avatar { width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-avatar-decoration-shell,
+  .vexra-profile-root .vexra-profile-card[data-card-layout="focus"] .vexra-card-avatar,
+  .vexra-profile-root .vexra-profile-card[data-card-layout="centered"] .vexra-avatar-decoration-shell,
+  .vexra-profile-root .vexra-profile-card[data-card-layout="centered"] .vexra-card-avatar { width: 72px !important; min-width: 72px !important; height: 72px !important; min-height: 72px !important; flex: 0 0 72px !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="address"] .vexra-avatar-decoration-shell,
+  .vexra-profile-root .vexra-profile-card[data-card-layout="address"] .vexra-card-avatar { width: 48px !important; min-width: 48px !important; height: 48px !important; min-height: 48px !important; flex: 0 0 48px !important; }
+  .vexra-profile-root .vexra-profile-card[data-card-layout="minimal"] .vexra-avatar-decoration-shell,
+  .vexra-profile-root .vexra-profile-card[data-card-layout="minimal"] .vexra-card-avatar { width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; flex: 0 0 44px !important; }
+  .vexra-profile-root .vexra-profile-card:not([data-card-layout="split"]):not([data-card-layout="centered"]):not([data-card-layout="focus"]):not([data-card-layout="address"]):not([data-card-layout="minimal"]) .vexra-avatar-decoration-shell,
+  .vexra-profile-root .vexra-profile-card:not([data-card-layout="split"]):not([data-card-layout="centered"]):not([data-card-layout="focus"]):not([data-card-layout="address"]):not([data-card-layout="minimal"]) .vexra-card-avatar { width: 64px !important; min-width: 64px !important; height: 64px !important; min-height: 64px !important; flex: 0 0 64px !important; }
 }
 `}</style>
       {showIntroWarning && (
@@ -557,7 +575,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                     </div>
                   )}
                 </div>
-                {safeAvatarDecorationUrl && <img src={safeAvatarDecorationUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer" className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[120%] w-[120%] -translate-x-1/2 -translate-y-1/2 object-contain object-center drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]" />}
+                {safeAvatarDecorationUrl && <img src={safeAvatarDecorationUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer" className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[106%] w-[106%] -translate-x-1/2 -translate-y-1/2 object-contain object-center drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]" />}
               </div>
 
               <div className={`vexra-card-details min-w-0 ${cardLayout === 'centered' ? 'w-full flex-none space-y-2' : 'flex-1 space-y-2'}`}>
