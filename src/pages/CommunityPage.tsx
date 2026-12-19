@@ -126,6 +126,7 @@ export function CommunityPage({ onNavigate }: { onNavigate: (path: string) => vo
   }, [showDMs, activeDM]);
 
   useEffect(() => {
+    if (showDMs) return;
     if (!activeChannel) { setMessages([]); return; }
     let cancelled = false;
     const loadMessages = () => {
@@ -137,7 +138,7 @@ export function CommunityPage({ onNavigate }: { onNavigate: (path: string) => vo
     // Lightweight polling keeps multiple signed-in clients in sync until realtime transport is added.
     const pollId = window.setInterval(loadMessages, 5000);
     return () => { cancelled = true; window.clearInterval(pollId); };
-  }, [activeChannel]);
+  }, [activeChannel, showDMs]);
 
   const server = servers.find(item => item.id === activeServer);
   const channel = channels.find(item => item.id === activeChannel);
