@@ -945,6 +945,15 @@ export function initDatabase(): Promise<void> {
         content TEXT NOT NULL,
         created_at TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS community_reactions (
+        id TEXT PRIMARY KEY,
+        message_id TEXT NOT NULL REFERENCES community_messages(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        emoji TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE(message_id, user_id, emoji)
+      );
+      CREATE INDEX IF NOT EXISTS idx_community_reactions_message ON community_reactions(message_id);
       CREATE INDEX IF NOT EXISTS idx_dm_messages_conversation ON dm_messages(conversation_id, created_at);
       CREATE INDEX IF NOT EXISTS idx_dm_conversations_a ON dm_conversations(participant_a_id, updated_at DESC);
       CREATE INDEX IF NOT EXISTS idx_dm_conversations_b ON dm_conversations(participant_b_id, updated_at DESC);
