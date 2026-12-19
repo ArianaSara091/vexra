@@ -83,6 +83,7 @@ export async function buildFrontend({minify = process.env.NODE_ENV !== 'developm
           return filename;
         }),
       cp(path.join(rootDir, 'src/assets'), path.join(stageDir, 'src/assets'), {recursive: true}),
+      cp(path.join(rootDir, 'public'), stageDir, {recursive: true}),
     ]);
 
     for (const task of tasks) {
