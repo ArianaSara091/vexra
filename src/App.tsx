@@ -25,7 +25,7 @@ function AppRouter() {
   const [pathname, setPathname] = useState<string>(() => window.location.pathname || '/');
   useEffect(() => { const onPopState = () => setPathname(window.location.pathname || '/'); window.addEventListener('popstate', onPopState); return () => window.removeEventListener('popstate', onPopState); }, []);
   const navigate = useCallback((target: string) => { window.history.pushState({}, '', target); setPathname(target.split('?')[0] || '/'); window.scrollTo(0, 0); }, []);
-  const normalized = pathname.replace(/\\/+$/, '') || '/';
+  const normalized = pathname.replace(/\/+$/, '') || '/';
   if (normalized === '/app') return <CommunityPage onNavigate={navigate} />;
   if (normalized === '/') return <LandingPage onNavigate={navigate} />;
   if (normalized === '/login') { if (!loading && user) return <DashboardPage onNavigate={navigate} />; return <AuthPages mode="login" onNavigate={navigate} />; }
