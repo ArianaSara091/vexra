@@ -553,7 +553,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                     </div>
                   )}
                 </div>
-                {safeAvatarDecorationUrl && <img src={safeAvatarDecorationUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer" className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[106%] w-[106%] -translate-x-1/2 -translate-y-1/2 object-contain object-center drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]" />}
+                {safeAvatarDecorationUrl && <img src={safeAvatarDecorationUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer" className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[120%] w-[120%] -translate-x-1/2 -translate-y-1/2 object-contain object-center drop-shadow-[0_3px_5px_rgba(0,0,0,0.42)]" />}
               </div>
 
               <div className={`vexra-card-details min-w-0 ${cardLayout === 'centered' ? 'w-full flex-none space-y-2' : 'flex-1 space-y-2'}`}>
@@ -580,7 +580,7 @@ export const ProfileRenderer: React.FC<ProfileRendererProps> = ({
                               style={{ color: badgeColor, ['--tw-ring-color' as string]: badgeColor }}
                             >
                               <BadgeIcon svgIcon={badge.svgIcon} name={badge.name} className="h-4 w-4" />
-                              <span className="inline md:hidden ml-1 text-[9px] font-semibold text-white/85">{badge.name}</span>
+                              
                             </button>
                             {isSelected && (
                               <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#17191f]/95 px-2.5 py-1 text-[10px] font-medium text-white shadow-xl backdrop-blur-md">
