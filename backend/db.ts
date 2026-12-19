@@ -918,6 +918,18 @@ export function initDatabase(): Promise<void> {
         content TEXT NOT NULL,
         created_at TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS community_invites (
+        id TEXT PRIMARY KEY,
+        server_id TEXT NOT NULL REFERENCES community_servers(id) ON DELETE CASCADE,
+        token_hash TEXT NOT NULL UNIQUE,
+        created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        expires_at TEXT NOT NULL,
+        max_uses INTEGER NOT NULL DEFAULT 100,
+        uses_count INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_community_invites_server ON community_invites(server_id);
+
       CREATE INDEX IF NOT EXISTS idx_community_members_user ON community_members(user_id);
       CREATE INDEX IF NOT EXISTS idx_community_channels_server ON community_channels(server_id, position);
       CREATE INDEX IF NOT EXISTS idx_community_messages_channel ON community_messages(channel_id, created_at);
