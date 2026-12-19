@@ -10,7 +10,6 @@ import { DashboardPage } from './pages/DashboardPage';
 import { AdminPage } from './pages/AdminPage';
 import { PublicProfilePage } from './pages/PublicProfilePage';
 import { CommunityPage } from './pages/CommunityPage';
-import './pages/community.css';
 
 function AdminRouteGuard({ user, loading, onNavigate }: { user: ReturnType<typeof useAuth>['user']; loading: boolean; onNavigate: (path: string) => void }) {
   const isOwnerOrAdmin = Boolean(user?.hasOwnerBadge);
