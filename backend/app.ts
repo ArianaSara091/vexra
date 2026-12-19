@@ -1492,6 +1492,39 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     }
   });
 
+  app.get('/api/community/servers/:serverId/members', requireAuth, (req: AuthedRequest, res) => {
+    const rows = db.prepare(
+      `SELECT u.id, u.username, m.role FROM community_members m
+       JOIN users u ON u.id = m.user_id WHERE m.server_id = ?
+       ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, u.username COLLATE NOCASE LIMIT 200`
+    ).all(req.params.serverId) as Array<{id:string;username:string;role:string}>;
+    if (!rows.length) {
+      const exists = db.prepare('SELECT 1 FROM community_members WHERE server_id = ? AND user_id = ?').get(req.params.serverId, req.authUser!.id);
+      if (!exists) { res.status(404).json({error:'Server not found.'}); return; }
+    }
+    res.json({members:rows});
+  });
+
+  app.post('/api/community/messages/:messageId/reactions', communityWriteLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const emoji = typeof req.body?.emoji === 'string' ? req.body.emoji : '';
+    if (!['❤️','😂','🔥','👍','👀','🎉'].includes(emoji)) { res.status(400).json({error:'Unsupported reaction.'}); return; }
+    const message = db.prepare(
+      `SELECT msg.id FROM community_messages msg
+       JOIN community_channels c ON c.id = msg.channel_id
+       JOIN community_members m ON m.server_id = c.server_id
+       WHERE msg.id = ? AND m.user_id = ?`
+    ).get(req.params.messageId, req.authUser!.id);
+    if (!message) { res.status(404).json({error:'Message not found.'}); return; }
+    const existing = db.prepare('SELECT id FROM community_reactions WHERE message_id = ? AND user_id = ? AND emoji = ?')
+      .get(req.params.messageId, req.authUser!.id, emoji) as {id:string} | undefined;
+    if (existing) db.prepare('DELETE FROM community_reactions WHERE id = ?').run(existing.id);
+    else db.prepare('INSERT INTO community_reactions (id,message_id,user_id,emoji,created_at) VALUES (?,?,?,?,?)')
+      .run(crypto.randomUUID(), req.params.messageId, req.authUser!.id, emoji, new Date().toISOString());
+    const reactions = db.prepare('SELECT emoji, COUNT(*) AS count FROM community_reactions WHERE message_id = ? GROUP BY emoji')
+      .all(req.params.messageId);
+    res.json({reactions});
+  });
+
   app.get('/api/community/channels/:channelId/messages', requireAuth, (req: AuthedRequest, res) => {
     const channel = db.prepare(
       `SELECT c.id, c.server_id FROM community_channels c
