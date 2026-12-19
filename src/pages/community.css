@@ -26,3 +26,64 @@
   .vxm-composer input { font-size: 14px; }
   .vxm-message p { overflow-wrap: anywhere; }
 }
+
+
+/* Discord-inspired mobile navigation: persistent server rail + full channel drawer */
+@media (max-width: 700px) {
+  .vexra-mobile { display:flex; flex-direction:row; background:#08090d; }
+  .vxm-servers {
+    display:flex !important;
+    flex:0 0 58px;
+    width:58px;
+    min-width:58px;
+    height:100%;
+    padding:12px 0 max(12px, env(safe-area-inset-bottom));
+    overflow-y:auto;
+    overflow-x:hidden;
+    background:#08090d;
+    border-right:1px solid #20212a;
+    gap:10px;
+  }
+  .vxm-server {
+    flex:0 0 42px;
+    width:42px;
+    height:42px;
+    border-radius:15px;
+    font-size:12px;
+  }
+  .vxm-server.active { border-radius:13px; background:#6250e8; color:#fff; }
+  .vxm-home { flex:0 0 46px; width:46px; height:46px; border-radius:16px; }
+  .vxm-main { flex:1 1 0%; width:0; min-width:0; }
+  .vxm-topbar { height:60px; min-height:60px; padding:0 12px; }
+  .vxm-topbar > div:first-child:before { display:none; }
+  .vxm-topbar strong { font-size:15px; }
+  .vxm-channels {
+    left:0;
+    width:min(300px, calc(100vw - 58px)) !important;
+    max-width:calc(100vw - 58px);
+    top:0;
+    bottom:0;
+    padding:14px 12px max(16px, env(safe-area-inset-bottom));
+    border-radius:0 18px 18px 0;
+    background:#111218;
+  }
+  .vxm-channels.vxm-channels-open { transform:translateX(0); }
+  .vxm-layout:has(.vxm-channels-open)::after {
+    content:"";
+    position:absolute;
+    z-index:25;
+    inset:0 0 0 min(300px, calc(100vw - 58px));
+    background:rgba(0,0,0,.52);
+    backdrop-filter:blur(2px);
+  }
+  .vxm-channels { z-index:30; }
+  .vxm-chat { background:#0b0c11; }
+  .vxm-chathead { background:#0c0d12; border-bottom:1px solid #24252e; }
+  .vxm-mobile-menu { background:#20212a; color:#e4e4eb; }
+  .vxm-channel { min-height:42px; border-radius:10px; }
+  .vxm-channel.selected { background:#292b35; color:#fff; }
+  .vxm-channel-head { color:#9295a1; padding-bottom:12px; }
+  .vxm-category { color:#9295a1; }
+  .vxm-composer { background:#1b1c23; border:1px solid #292a34; border-radius:16px; }
+  .vxm-composer .vxm-send { background:#5865f2; color:white; }
+}
