@@ -1505,6 +1505,21 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     res.json({members:rows});
   });
 
+  app.get('/api/community/channels/:channelId/reactions', requireAuth, (req: AuthedRequest, res) => {
+    const allowed = db.prepare(
+      `SELECT c.id FROM community_channels c JOIN community_members m ON m.server_id = c.server_id
+       WHERE c.id = ? AND m.user_id = ?`
+    ).get(req.params.channelId, req.authUser!.id);
+    if (!allowed) { res.status(404).json({error:'Channel not found.'}); return; }
+    const rows = db.prepare(
+      `SELECT r.message_id, r.emoji, COUNT(*) AS count,
+       MAX(CASE WHEN r.user_id = ? THEN 1 ELSE 0 END) AS mine
+       FROM community_reactions r JOIN community_messages msg ON msg.id = r.message_id
+       WHERE msg.channel_id = ? GROUP BY r.message_id, r.emoji`
+    ).all(req.authUser!.id, req.params.channelId);
+    res.json({reactions:rows});
+  });
+
   app.post('/api/community/messages/:messageId/reactions', communityWriteLimiter, requireAuth, (req: AuthedRequest, res) => {
     const emoji = typeof req.body?.emoji === 'string' ? req.body.emoji : '';
     if (!['❤️','😂','🔥','👍','👀','🎉'].includes(emoji)) { res.status(400).json({error:'Unsupported reaction.'}); return; }
