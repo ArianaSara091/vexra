@@ -82,10 +82,15 @@ export function CommunityPage({ onNavigate }: { onNavigate: (path: string) => vo
   useEffect(() => {
     if (!activeChannel) { setMessages([]); return; }
     let cancelled = false;
-    communityRequest<{messages: ChatMessage[]}>(`/api/community/channels/${activeChannel}/messages`)
-      .then(data => { if (!cancelled) setMessages(data.messages); })
-      .catch(error => { if (!cancelled) setNotice(error.message); });
-    return () => { cancelled = true; };
+    const loadMessages = () => {
+      communityRequest<{messages: ChatMessage[]}>(`/api/community/channels/${activeChannel}/messages`)
+        .then(data => { if (!cancelled) setMessages(data.messages); })
+        .catch(error => { if (!cancelled) setNotice(error.message); });
+    };
+    loadMessages();
+    // Lightweight polling keeps multiple signed-in clients in sync until realtime transport is added.
+    const pollId = window.setInterval(loadMessages, 5000);
+    return () => { cancelled = true; window.clearInterval(pollId); };
   }, [activeChannel]);
 
   const server = servers.find(item => item.id === activeServer);
