@@ -259,6 +259,11 @@ export function CommunityPage({ onNavigate }: { onNavigate: (path: string) => vo
       <header className="vxm-topbar"><div><div className="vxm-eyebrow">VEXRA COMMUNITY</div><strong>{showDMs ? (conversations.find(item => item.id === activeDM)?.user.username || 'Direct messages') : (server?.name || 'Your servers')}</strong></div><div className="flex items-center gap-2"><span className={`vxm-status ${connection}`}></span><button className="vxm-iconbtn" onClick={() => void createInvite()} disabled={!activeServer || inviteBusy} aria-label="Create invite link" title="Invite to server">↗</button><button className="vxm-iconbtn" onClick={install} aria-label="Install VEXRA">↓</button><button className="vxm-iconbtn" onClick={() => onNavigate('/dashboard')} aria-label="Open profile">☻</button></div></header>
       <div className="vxm-layout flex-1 min-h-0">
         <nav className={`vxm-channels ${showChannels ? 'vxm-channels-open' : ''}`}>
+          <div className="vxm-mobile-server-picker">
+            <div className="vxm-mobile-section-label">YOUR SERVERS</div>
+            {servers.map(item => <button key={item.id} className={`vxm-mobile-server ${activeServer === item.id && !showDMs ? 'selected' : ''}`} onClick={() => { setActiveServer(item.id); setShowDMs(false); setShowChannels(false); }}><span className="vxm-mobile-server-icon">{item.name.slice(0,1).toUpperCase()}</span><span>{item.name}</span></button>)}
+            <button className="vxm-mobile-server vxm-mobile-create" disabled={busy} onClick={createServer}><span className="vxm-mobile-server-icon">＋</span><span>Create server</span></button>
+          </div>
           <button className={`vxm-channel ${showDMs ? 'selected' : ''}`} onClick={() => { setShowDMs(true); setActiveDM(''); setMessages([]); }}>✉ <span>Direct messages</span></button>
           {showDMs && <><div className="vxm-channel-head"><span>MESSAGES</span><button disabled={dmBusy} onClick={startDM}>＋</button></div>
             {conversations.map(item => <button key={item.id} className={`vxm-channel ${activeDM === item.id ? 'selected' : ''}`} onClick={() => { setActiveDM(item.id); setMessages([]); setShowChannels(false); }}>@ <span>{item.user.username}</span></button>)}
