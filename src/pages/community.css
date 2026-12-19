@@ -87,3 +87,7 @@
   .vxm-composer { background:#1b1c23; border:1px solid #292a34; border-radius:16px; }
   .vxm-composer .vxm-send { background:#5865f2; color:white; }
 }
+
+/* Discord-like member list, message reactions and attachment affordances */
+.vxm-member-panel{position:absolute;z-index:18;right:0;top:58px;bottom:0;width:220px;overflow:auto;padding:16px;background:#111218;border-left:1px solid #292a34;box-shadow:-14px 0 35px #0008}.vxm-member-title{font-size:10px;font-weight:800;letter-spacing:1.6px;color:#9295a1;margin-bottom:14px}.vxm-member{display:flex;align-items:center;gap:9px;padding:8px 4px;color:#e3e3eb;font-size:12px}.vxm-member small{margin-left:auto;color:#8f91a0;font-size:10px}.vxm-member-avatar{width:29px;height:29px;display:grid;place-items:center;border-radius:10px;background:#343044;color:#d4c3ff;font-weight:800}.vxm-reactions{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.vxm-reactions button{padding:3px 7px;border-radius:8px;background:#20212a;border:1px solid #30313b;color:#e6e6ef;font-size:12px}.vxm-reactions button.mine{border-color:#8170f3;background:#302a55}.vxm-attach{flex:0 0 32px;width:32px;height:32px;border-radius:10px;background:#292a34;color:#d7c7ff;font-size:22px}
+@media(max-width:700px){.vxm-member-panel{top:0;width:min(250px,75vw);border-radius:16px 0 0 0}.vxm-attach{flex-basis:30px;width:30px}}
