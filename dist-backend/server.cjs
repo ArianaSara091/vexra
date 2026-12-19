@@ -54927,6 +54927,15 @@ function initDatabase() {
         content TEXT NOT NULL,
         created_at TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS community_reactions (
+        id TEXT PRIMARY KEY,
+        message_id TEXT NOT NULL REFERENCES community_messages(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        emoji TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE(message_id, user_id, emoji)
+      );
+      CREATE INDEX IF NOT EXISTS idx_community_reactions_message ON community_reactions(message_id);
       CREATE INDEX IF NOT EXISTS idx_dm_messages_conversation ON dm_messages(conversation_id, created_at);
       CREATE INDEX IF NOT EXISTS idx_dm_conversations_a ON dm_conversations(participant_a_id, updated_at DESC);
       CREATE INDEX IF NOT EXISTS idx_dm_conversations_b ON dm_conversations(participant_b_id, updated_at DESC);
@@ -56907,6 +56916,60 @@ function createBackendApp(options) {
     } catch {
       res.status(409).json({ error: "A channel with that name already exists." });
     }
+  });
+  app.get("/api/community/servers/:serverId/members", requireAuth, (req, res) => {
+    const rows = db.prepare(
+      `SELECT u.id, u.username, m.role FROM community_members m
+       JOIN users u ON u.id = m.user_id WHERE m.server_id = ?
+       ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, u.username COLLATE NOCASE LIMIT 200`
+    ).all(req.params.serverId);
+    if (!rows.length) {
+      const exists = db.prepare("SELECT 1 FROM community_members WHERE server_id = ? AND user_id = ?").get(req.params.serverId, req.authUser.id);
+      if (!exists) {
+        res.status(404).json({ error: "Server not found." });
+        return;
+      }
+    }
+    res.json({ members: rows });
+  });
+  app.get("/api/community/channels/:channelId/reactions", requireAuth, (req, res) => {
+    const allowed = db.prepare(
+      `SELECT c.id FROM community_channels c JOIN community_members m ON m.server_id = c.server_id
+       WHERE c.id = ? AND m.user_id = ?`
+    ).get(req.params.channelId, req.authUser.id);
+    if (!allowed) {
+      res.status(404).json({ error: "Channel not found." });
+      return;
+    }
+    const rows = db.prepare(
+      `SELECT r.message_id, r.emoji, COUNT(*) AS count,
+       MAX(CASE WHEN r.user_id = ? THEN 1 ELSE 0 END) AS mine
+       FROM community_reactions r JOIN community_messages msg ON msg.id = r.message_id
+       WHERE msg.channel_id = ? GROUP BY r.message_id, r.emoji`
+    ).all(req.authUser.id, req.params.channelId);
+    res.json({ reactions: rows });
+  });
+  app.post("/api/community/messages/:messageId/reactions", communityWriteLimiter, requireAuth, (req, res) => {
+    const emoji = typeof req.body?.emoji === "string" ? req.body.emoji : "";
+    if (!["\u2764\uFE0F", "\u{1F602}", "\u{1F525}", "\u{1F44D}", "\u{1F440}", "\u{1F389}"].includes(emoji)) {
+      res.status(400).json({ error: "Unsupported reaction." });
+      return;
+    }
+    const message = db.prepare(
+      `SELECT msg.id FROM community_messages msg
+       JOIN community_channels c ON c.id = msg.channel_id
+       JOIN community_members m ON m.server_id = c.server_id
+       WHERE msg.id = ? AND m.user_id = ?`
+    ).get(req.params.messageId, req.authUser.id);
+    if (!message) {
+      res.status(404).json({ error: "Message not found." });
+      return;
+    }
+    const existing = db.prepare("SELECT id FROM community_reactions WHERE message_id = ? AND user_id = ? AND emoji = ?").get(req.params.messageId, req.authUser.id, emoji);
+    if (existing) db.prepare("DELETE FROM community_reactions WHERE id = ?").run(existing.id);
+    else db.prepare("INSERT INTO community_reactions (id,message_id,user_id,emoji,created_at) VALUES (?,?,?,?,?)").run(import_crypto4.default.randomUUID(), req.params.messageId, req.authUser.id, emoji, (/* @__PURE__ */ new Date()).toISOString());
+    const reactions = db.prepare("SELECT emoji, COUNT(*) AS count FROM community_reactions WHERE message_id = ? GROUP BY emoji").all(req.params.messageId);
+    res.json({ reactions });
   });
   app.get("/api/community/channels/:channelId/messages", requireAuth, (req, res) => {
     const channel = db.prepare(
