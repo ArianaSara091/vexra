@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../lib/authContext';
-import { apiRequest } from '../lib/api';
 import { AuthPages } from './AuthPages';
 
 type ChatMessage = { id: string; author: string; text: string; time: string; mine?: boolean };
