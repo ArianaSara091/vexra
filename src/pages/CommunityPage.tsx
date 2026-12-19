@@ -264,10 +264,12 @@ export function CommunityPage({ onNavigate }: { onNavigate: (path: string) => vo
             {conversations.map(item => <button key={item.id} className={`vxm-channel ${activeDM === item.id ? 'selected' : ''}`} onClick={() => { setActiveDM(item.id); setMessages([]); setShowChannels(false); }}>@ <span>{item.user.username}</span></button>)}
             {!conversations.length && <div className="vxm-empty">Start a private conversation with ＋.</div>}
           </>}
-          {!showDMs && <div className="vxm-channel-head"><span>CHANNELS</span><button disabled={!activeServer || busy} onClick={createChannel}>＋</button></div>
-          <div className="vxm-category">TEXT CHANNELS</div>
-          {channels.map(item => <button key={item.id} className={`vxm-channel ${activeChannel === item.id ? 'selected' : ''}`} onClick={() => { setActiveChannel(item.id); setShowChannels(false); }}># <span>{item.name}</span></button>)}
-          {!servers.length && <div className="vxm-empty">Create your first server with the + button.</div>}
+          {!showDMs && <>
+            <div className="vxm-channel-head"><span>CHANNELS</span><button disabled={!activeServer || busy} onClick={createChannel}>＋</button></div>
+            <div className="vxm-category">TEXT CHANNELS</div>
+            {channels.map(item => <button key={item.id} className={`vxm-channel ${activeChannel === item.id ? 'selected' : ''}`} onClick={() => { setActiveChannel(item.id); setShowChannels(false); }}># <span>{item.name}</span></button>)}
+            {!servers.length && <div className="vxm-empty">Create your first server with the + button.</div>}
+          </>}
           <div className="vxm-user"><div className="vxm-avatar">{(user.username || 'V').slice(0,1).toUpperCase()}</div><div className="min-w-0"><b>{user.username}</b><small>Online</small></div><button onClick={() => onNavigate('/dashboard')}>⚙</button></div>
         </nav>
         <section className="vxm-chat min-w-0 flex flex-col"><div className="vxm-chathead"><button className="vxm-mobile-menu" onClick={() => setShowChannels(!showChannels)}>☰</button>{showDMs ? <><span className="vxm-hash">@</span><b>{conversations.find(item => item.id === activeDM)?.user.username || 'Select a conversation'}</b><span className="vxm-chat-sub">Private message</span></> : <><span className="vxm-hash">#</span><b>{title}</b><span className="vxm-chat-sub">Community chat</span></>}</div>
