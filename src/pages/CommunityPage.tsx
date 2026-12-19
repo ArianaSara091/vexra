@@ -37,6 +37,7 @@ export function CommunityPage({ onNavigate }: { onNavigate: (path: string) => vo
   const [showChannels, setShowChannels] = useState(false);
   const [connection, setConnection] = useState<'checking' | 'online' | 'offline'>('checking');
   const [busy, setBusy] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
 
   useEffect(() => {
     const update = () => setConnection(navigator.onLine ? 'online' : 'offline');
@@ -52,6 +53,26 @@ export function CommunityPage({ onNavigate }: { onNavigate: (path: string) => vo
       window.removeEventListener('beforeinstallprompt', handler);
     };
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const params = new URLSearchParams(window.location.search);
+    const inviteCode = params.get('invite');
+    if (!inviteCode) return;
+    let cancelled = false;
+    communityRequest<{server: CommunityServer}>(`/api/community/invites/${encodeURIComponent(inviteCode)}/redeem`, { method: 'POST' })
+      .then(data => {
+        if (cancelled) return;
+        setServers(current => current.some(item => item.id === data.server.id) ? current : [...current, data.server]);
+        setActiveServer(data.server.id);
+        setNotice(`You joined ${data.server.name}.`);
+        params.delete('invite');
+        const next = params.toString();
+        window.history.replaceState({}, '', window.location.pathname + (next ? `?${next}` : '') + window.location.hash);
+      })
+      .catch(error => { if (!cancelled) setNotice(error instanceof Error ? error.message : 'Invite could not be used.'); });
+    return () => { cancelled = true; };
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -115,6 +136,24 @@ export function CommunityPage({ onNavigate }: { onNavigate: (path: string) => vo
     } finally { setBusy(false); }
   };
 
+  const createInvite = async () => {
+    if (!activeServer || inviteBusy) return;
+    setInviteBusy(true);
+    try {
+      const data = await communityRequest<{invite:{code:string;expiresAt:string}}> (`/api/community/servers/${activeServer}/invites`, { method: 'POST' });
+      const link = `${window.location.origin}/app?invite=${encodeURIComponent(data.invite.code)}`;
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(link);
+        setNotice('Invite link copied. It expires in 7 days and allows up to 100 joins.');
+      } else {
+        window.prompt('Copy this VEXRA invite link:', link);
+        setNotice('Invite link created. It expires in 7 days.');
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not create invite.');
+    } finally { setInviteBusy(false); }
+  };
+
   const createChannel = async () => {
     if (!activeServer) return;
     const name = window.prompt('New text channel name');
@@ -163,7 +202,7 @@ export function CommunityPage({ onNavigate }: { onNavigate: (path: string) => vo
       <button className="vxm-server vxm-add" title="Create server" disabled={busy} onClick={createServer}>+</button>
     </aside>
     <section className="vxm-main flex-1 min-w-0 flex flex-col">
-      <header className="vxm-topbar"><div><div className="vxm-eyebrow">VEXRA COMMUNITY</div><strong>{server?.name || 'Your servers'}</strong></div><div className="flex items-center gap-2"><span className={`vxm-status ${connection}`}></span><button className="vxm-iconbtn" onClick={install} aria-label="Install VEXRA">↓</button><button className="vxm-iconbtn" onClick={() => onNavigate('/dashboard')} aria-label="Open profile">☻</button></div></header>
+      <header className="vxm-topbar"><div><div className="vxm-eyebrow">VEXRA COMMUNITY</div><strong>{server?.name || 'Your servers'}</strong></div><div className="flex items-center gap-2"><span className={`vxm-status ${connection}`}></span><button className="vxm-iconbtn" onClick={() => void createInvite()} disabled={!activeServer || inviteBusy} aria-label="Create invite link" title="Invite to server">↗</button><button className="vxm-iconbtn" onClick={install} aria-label="Install VEXRA">↓</button><button className="vxm-iconbtn" onClick={() => onNavigate('/dashboard')} aria-label="Open profile">☻</button></div></header>
       <div className="vxm-layout flex-1 min-h-0">
         <nav className={`vxm-channels ${showChannels ? 'vxm-channels-open' : ''}`}>
           <div className="vxm-channel-head"><span>CHANNELS</span><button disabled={!activeServer || busy} onClick={createChannel}>＋</button></div>
