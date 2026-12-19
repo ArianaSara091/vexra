@@ -1295,6 +1295,72 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     message: { error: 'You are sending requests too quickly. Please wait a moment.' },
   });
 
+  // Private VEXRA direct messages. Only the two participants can access a conversation.
+  app.get('/api/community/dms', requireAuth, (req: AuthedRequest, res) => {
+    const rows = db.prepare(
+      `SELECT c.id, c.updated_at,
+              CASE WHEN c.participant_a_id = ? THEN ub.id ELSE ua.id END AS other_id,
+              CASE WHEN c.participant_a_id = ? THEN ub.username ELSE ua.username END AS other_username,
+              (SELECT content FROM dm_messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_message
+       FROM dm_conversations c
+       JOIN users ua ON ua.id = c.participant_a_id
+       JOIN users ub ON ub.id = c.participant_b_id
+       WHERE c.participant_a_id = ? OR c.participant_b_id = ?
+       ORDER BY c.updated_at DESC LIMIT 100`
+    ).all(req.authUser!.id, req.authUser!.id, req.authUser!.id, req.authUser!.id) as Array<{id:string;updated_at:string;other_id:string;other_username:string;last_message:string|null}>;
+    res.json({ conversations: rows.map(row => ({ id:row.id, updatedAt:row.updated_at, user:{id:row.other_id,username:row.other_username}, lastMessage:row.last_message || '' })) });
+  });
+
+  app.post('/api/community/dms', communityWriteLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    const check = validateUsername(username);
+    if (!check.valid) { res.status(400).json({ error:'Enter a valid VEXRA username.' }); return; }
+    const target = db.prepare("SELECT id, username FROM users WHERE username = ? AND account_status = 'active'")
+      .get(check.normalized) as {id:string;username:string} | undefined;
+    if (!target) { res.status(404).json({ error:'That VEXRA user was not found.' }); return; }
+    if (target.id === req.authUser!.id) { res.status(400).json({ error:'You cannot start a DM with yourself.' }); return; }
+    const [a,b] = [req.authUser!.id,target.id].sort();
+    const existing = db.prepare('SELECT id FROM dm_conversations WHERE participant_a_id = ? AND participant_b_id = ?')
+      .get(a,b) as {id:string} | undefined;
+    const id = existing?.id || crypto.randomUUID();
+    const now = new Date().toISOString();
+    if (!existing) {
+      db.prepare('INSERT INTO dm_conversations (id, participant_a_id, participant_b_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+        .run(id,a,b,now,now);
+    }
+    res.status(existing ? 200 : 201).json({ conversation:{id, user:{id:target.id,username:target.username}, updatedAt:now, lastMessage:''} });
+  });
+
+  app.get('/api/community/dms/:conversationId/messages', requireAuth, (req: AuthedRequest, res) => {
+    const conversation = db.prepare(
+      'SELECT id FROM dm_conversations WHERE id = ? AND (participant_a_id = ? OR participant_b_id = ?)'
+    ).get(req.params.conversationId, req.authUser!.id, req.authUser!.id) as {id:string} | undefined;
+    if (!conversation) { res.status(404).json({error:'Conversation not found.'}); return; }
+    const rows = db.prepare(
+      `SELECT m.id, m.content, m.created_at, u.id AS author_id, u.username
+       FROM dm_messages m JOIN users u ON u.id = m.author_user_id
+       WHERE m.conversation_id = ? ORDER BY m.created_at DESC LIMIT 100`
+    ).all(conversation.id) as Array<{id:string;content:string;created_at:string;author_id:string;username:string}>;
+    res.json({ messages:rows.reverse().map(row => ({id:row.id,content:row.content,createdAt:row.created_at,author:{id:row.author_id,username:row.username}})) });
+  });
+
+  app.post('/api/community/dms/:conversationId/messages', communityWriteLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+    if (!content || content.length > 2000) { res.status(400).json({error:'Messages must contain between 1 and 2,000 characters.'}); return; }
+    const conversation = db.prepare(
+      'SELECT id FROM dm_conversations WHERE id = ? AND (participant_a_id = ? OR participant_b_id = ?)'
+    ).get(req.params.conversationId, req.authUser!.id, req.authUser!.id) as {id:string} | undefined;
+    if (!conversation) { res.status(404).json({error:'Conversation not found.'}); return; }
+    const id = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    db.transaction(() => {
+      db.prepare('INSERT INTO dm_messages (id, conversation_id, author_user_id, content, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(id, conversation.id, req.authUser!.id, content, createdAt);
+      db.prepare('UPDATE dm_conversations SET updated_at = ? WHERE id = ?').run(createdAt, conversation.id);
+    })();
+    res.status(201).json({message:{id,content,createdAt,author:{id:req.authUser!.id,username:req.authUser!.username}}});
+  });
+
   app.get('/api/community/servers', requireAuth, (req: AuthedRequest, res) => {
     const rows = db.prepare(
       `SELECT s.id, s.name, s.description, s.owner_user_id, m.role, s.created_at
@@ -1333,6 +1399,62 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
       server: { id: serverId, name, description, ownerUserId: req.authUser!.id, role: 'owner', createdAt: now },
       channels: [{ id: channelId, name: 'general', type: 'text', position: 0 }],
     });
+  });
+
+  app.post('/api/community/servers/:serverId/invites', communityWriteLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const membership = db.prepare('SELECT role FROM community_members WHERE server_id = ? AND user_id = ?')
+      .get(req.params.serverId, req.authUser!.id) as {role:string} | undefined;
+    if (!membership) { res.status(404).json({ error: 'Server not found.' }); return; }
+    if (membership.role !== 'owner' && membership.role !== 'admin') {
+      res.status(403).json({ error: 'Only server owners and admins can create invite links.' }); return;
+    }
+    const server = db.prepare('SELECT id FROM community_servers WHERE id = ?').get(req.params.serverId);
+    if (!server) { res.status(404).json({ error: 'Server not found.' }); return; }
+    const token = generateOpaqueToken();
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    db.prepare(
+      'INSERT INTO community_invites (id, server_id, token_hash, created_by, expires_at, max_uses, uses_count, created_at) VALUES (?, ?, ?, ?, ?, 100, 0, ?)'
+    ).run(crypto.randomUUID(), req.params.serverId, hashOpaqueToken(token), req.authUser!.id, expiresAt, now.toISOString());
+    res.status(201).json({ invite: { code: token, expiresAt, maxUses: 100 } });
+  });
+
+  app.post('/api/community/invites/:token/redeem', communityWriteLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const token = req.params.token;
+    if (typeof token !== 'string' || token.length < 20 || token.length > 200) {
+      res.status(400).json({ error: 'Invalid invite link.' }); return;
+    }
+    const invite = db.prepare(
+      `SELECT i.id, i.server_id, i.expires_at, i.max_uses, i.uses_count, s.name, s.description, s.owner_user_id
+       FROM community_invites i JOIN community_servers s ON s.id = i.server_id
+       WHERE i.token_hash = ?`
+    ).get(hashOpaqueToken(token)) as {id:string;server_id:string;expires_at:string;max_uses:number;uses_count:number;name:string;description:string;owner_user_id:string} | undefined;
+    if (!invite || Date.parse(invite.expires_at) <= Date.now() || invite.uses_count >= invite.max_uses) {
+      res.status(404).json({ error: 'This invite is invalid, expired, or has reached its use limit.' }); return;
+    }
+    const alreadyMember = db.prepare('SELECT 1 FROM community_members WHERE server_id = ? AND user_id = ?')
+      .get(invite.server_id, req.authUser!.id);
+    if (!alreadyMember) {
+      const joinedAt = new Date().toISOString();
+      try {
+        db.transaction(() => {
+          const current = db.prepare('SELECT uses_count, max_uses, expires_at FROM community_invites WHERE id = ?')
+            .get(invite.id) as {uses_count:number;max_uses:number;expires_at:string} | undefined;
+          if (!current || Date.parse(current.expires_at) <= Date.now() || current.uses_count >= current.max_uses) {
+            throw new Error('INVITE_UNAVAILABLE');
+          }
+          db.prepare("INSERT INTO community_members (server_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)")
+            .run(invite.server_id, req.authUser!.id, joinedAt);
+          db.prepare('UPDATE community_invites SET uses_count = uses_count + 1 WHERE id = ?').run(invite.id);
+        })();
+      } catch (error) {
+        if (error instanceof Error && error.message === 'INVITE_UNAVAILABLE') {
+          res.status(404).json({ error: 'This invite is invalid, expired, or has reached its use limit.' }); return;
+        }
+        throw error;
+      }
+    }
+    res.json({ server: { id:invite.server_id, name:invite.name, description:invite.description, ownerUserId:invite.owner_user_id, role:alreadyMember ? 'member' : 'member' } });
   });
 
   app.get('/api/community/servers/:serverId/channels', requireAuth, (req: AuthedRequest, res) => {
