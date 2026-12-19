@@ -1335,6 +1335,62 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     });
   });
 
+  app.post('/api/community/servers/:serverId/invites', communityWriteLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const membership = db.prepare('SELECT role FROM community_members WHERE server_id = ? AND user_id = ?')
+      .get(req.params.serverId, req.authUser!.id) as {role:string} | undefined;
+    if (!membership) { res.status(404).json({ error: 'Server not found.' }); return; }
+    if (membership.role !== 'owner' && membership.role !== 'admin') {
+      res.status(403).json({ error: 'Only server owners and admins can create invite links.' }); return;
+    }
+    const server = db.prepare('SELECT id FROM community_servers WHERE id = ?').get(req.params.serverId);
+    if (!server) { res.status(404).json({ error: 'Server not found.' }); return; }
+    const token = generateOpaqueToken();
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    db.prepare(
+      'INSERT INTO community_invites (id, server_id, token_hash, created_by, expires_at, max_uses, uses_count, created_at) VALUES (?, ?, ?, ?, ?, 100, 0, ?)'
+    ).run(crypto.randomUUID(), req.params.serverId, hashOpaqueToken(token), req.authUser!.id, expiresAt, now.toISOString());
+    res.status(201).json({ invite: { code: token, expiresAt, maxUses: 100 } });
+  });
+
+  app.post('/api/community/invites/:token/redeem', communityWriteLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const token = req.params.token;
+    if (typeof token !== 'string' || token.length < 20 || token.length > 200) {
+      res.status(400).json({ error: 'Invalid invite link.' }); return;
+    }
+    const invite = db.prepare(
+      `SELECT i.id, i.server_id, i.expires_at, i.max_uses, i.uses_count, s.name, s.description, s.owner_user_id
+       FROM community_invites i JOIN community_servers s ON s.id = i.server_id
+       WHERE i.token_hash = ?`
+    ).get(hashOpaqueToken(token)) as {id:string;server_id:string;expires_at:string;max_uses:number;uses_count:number;name:string;description:string;owner_user_id:string} | undefined;
+    if (!invite || Date.parse(invite.expires_at) <= Date.now() || invite.uses_count >= invite.max_uses) {
+      res.status(404).json({ error: 'This invite is invalid, expired, or has reached its use limit.' }); return;
+    }
+    const alreadyMember = db.prepare('SELECT 1 FROM community_members WHERE server_id = ? AND user_id = ?')
+      .get(invite.server_id, req.authUser!.id);
+    if (!alreadyMember) {
+      const joinedAt = new Date().toISOString();
+      try {
+        db.transaction(() => {
+          const current = db.prepare('SELECT uses_count, max_uses, expires_at FROM community_invites WHERE id = ?')
+            .get(invite.id) as {uses_count:number;max_uses:number;expires_at:string} | undefined;
+          if (!current || Date.parse(current.expires_at) <= Date.now() || current.uses_count >= current.max_uses) {
+            throw new Error('INVITE_UNAVAILABLE');
+          }
+          db.prepare("INSERT INTO community_members (server_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)")
+            .run(invite.server_id, req.authUser!.id, joinedAt);
+          db.prepare('UPDATE community_invites SET uses_count = uses_count + 1 WHERE id = ?').run(invite.id);
+        })();
+      } catch (error) {
+        if (error instanceof Error && error.message === 'INVITE_UNAVAILABLE') {
+          res.status(404).json({ error: 'This invite is invalid, expired, or has reached its use limit.' }); return;
+        }
+        throw error;
+      }
+    }
+    res.json({ server: { id:invite.server_id, name:invite.name, description:invite.description, ownerUserId:invite.owner_user_id, role:alreadyMember ? 'member' : 'member' } });
+  });
+
   app.get('/api/community/servers/:serverId/channels', requireAuth, (req: AuthedRequest, res) => {
     const membership = db.prepare('SELECT role FROM community_members WHERE server_id = ? AND user_id = ?')
       .get(req.params.serverId, req.authUser!.id) as {role:string} | undefined;
