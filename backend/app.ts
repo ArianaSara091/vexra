@@ -1285,6 +1285,133 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     legacyHeaders: false,
   });
 
+
+  // Authenticated VEXRA Community API. All data is scoped to the caller's membership.
+  const communityWriteLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'You are sending requests too quickly. Please wait a moment.' },
+  });
+
+  app.get('/api/community/servers', requireAuth, (req: AuthedRequest, res) => {
+    const rows = db.prepare(
+      `SELECT s.id, s.name, s.description, s.owner_user_id, m.role, s.created_at
+       FROM community_servers s
+       JOIN community_members m ON m.server_id = s.id
+       WHERE m.user_id = ?
+       ORDER BY s.created_at ASC`
+    ).all(req.authUser!.id) as Array<{id:string;name:string;description:string;owner_user_id:string;role:string;created_at:string}>;
+    res.json({ servers: rows.map(row => ({
+      id: row.id, name: row.name, description: row.description,
+      ownerUserId: row.owner_user_id, role: row.role, createdAt: row.created_at,
+    })) });
+  });
+
+  app.post('/api/community/servers', communityWriteLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+    if (name.length < 2 || name.length > 48) {
+      res.status(400).json({ error: 'Server name must be between 2 and 48 characters.' }); return;
+    }
+    if (description.length > 240) {
+      res.status(400).json({ error: 'Server description must be 240 characters or fewer.' }); return;
+    }
+    const now = new Date().toISOString();
+    const serverId = crypto.randomUUID();
+    const channelId = crypto.randomUUID();
+    db.transaction(() => {
+      db.prepare('INSERT INTO community_servers (id, name, description, owner_user_id, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(serverId, name, description, req.authUser!.id, now);
+      db.prepare("INSERT INTO community_members (server_id, user_id, role, joined_at) VALUES (?, ?, 'owner', ?)")
+        .run(serverId, req.authUser!.id, now);
+      db.prepare("INSERT INTO community_channels (id, server_id, name, channel_type, position, created_at) VALUES (?, ?, 'general', 'text', 0, ?)")
+        .run(channelId, serverId, now);
+    })();
+    res.status(201).json({
+      server: { id: serverId, name, description, ownerUserId: req.authUser!.id, role: 'owner', createdAt: now },
+      channels: [{ id: channelId, name: 'general', type: 'text', position: 0 }],
+    });
+  });
+
+  app.get('/api/community/servers/:serverId/channels', requireAuth, (req: AuthedRequest, res) => {
+    const membership = db.prepare('SELECT role FROM community_members WHERE server_id = ? AND user_id = ?')
+      .get(req.params.serverId, req.authUser!.id) as {role:string} | undefined;
+    if (!membership) { res.status(404).json({ error: 'Server not found.' }); return; }
+    const rows = db.prepare(
+      'SELECT id, name, channel_type, position FROM community_channels WHERE server_id = ? ORDER BY position ASC, created_at ASC'
+    ).all(req.params.serverId) as Array<{id:string;name:string;channel_type:string;position:number}>;
+    res.json({ channels: rows.map(row => ({ id:row.id, name:row.name, type:row.channel_type, position:row.position })) });
+  });
+
+  app.post('/api/community/servers/:serverId/channels', communityWriteLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const membership = db.prepare('SELECT role FROM community_members WHERE server_id = ? AND user_id = ?')
+      .get(req.params.serverId, req.authUser!.id) as {role:string} | undefined;
+    if (!membership) { res.status(404).json({ error: 'Server not found.' }); return; }
+    if (membership.role !== 'owner' && membership.role !== 'admin') {
+      res.status(403).json({ error: 'Only server owners and admins can create channels.' }); return;
+    }
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim().toLowerCase() : '';
+    if (!/^[a-z0-9][a-z0-9-]{1,31}$/.test(name)) {
+      res.status(400).json({ error: 'Channel names must be 2–32 characters using letters, numbers and hyphens.' }); return;
+    }
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    try {
+      const positionRow = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next_position FROM community_channels WHERE server_id = ?')
+        .get(req.params.serverId) as {next_position:number};
+      const position = Number(positionRow.next_position);
+      db.prepare("INSERT INTO community_channels (id, server_id, name, channel_type, position, created_at) VALUES (?, ?, ?, 'text', ?, ?)")
+        .run(id, req.params.serverId, name, position, now);
+      res.status(201).json({ channel: { id, name, type:'text', position } });
+    } catch {
+      res.status(409).json({ error: 'A channel with that name already exists.' });
+    }
+  });
+
+  app.get('/api/community/channels/:channelId/messages', requireAuth, (req: AuthedRequest, res) => {
+    const channel = db.prepare(
+      `SELECT c.id, c.server_id FROM community_channels c
+       JOIN community_members m ON m.server_id = c.server_id
+       WHERE c.id = ? AND m.user_id = ?`
+    ).get(req.params.channelId, req.authUser!.id) as {id:string;server_id:string} | undefined;
+    if (!channel) { res.status(404).json({ error: 'Channel not found.' }); return; }
+    const rows = db.prepare(
+      `SELECT msg.id, msg.content, msg.created_at, u.id AS author_id, u.username
+       FROM community_messages msg
+       JOIN users u ON u.id = msg.author_user_id
+       WHERE msg.channel_id = ?
+       ORDER BY msg.created_at DESC
+       LIMIT 100`
+    ).all(channel.id) as Array<{id:string;content:string;created_at:string;author_id:string;username:string}>;
+    res.json({ messages: rows.reverse().map(row => ({
+      id:row.id, content:row.content, createdAt:row.created_at,
+      author:{ id:row.author_id, username:row.username },
+    })) });
+  });
+
+  app.post('/api/community/channels/:channelId/messages', communityWriteLimiter, requireAuth, (req: AuthedRequest, res) => {
+    const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+    if (!content || content.length > 2000) {
+      res.status(400).json({ error: 'Messages must contain between 1 and 2,000 characters.' }); return;
+    }
+    const channel = db.prepare(
+      `SELECT c.id FROM community_channels c
+       JOIN community_members m ON m.server_id = c.server_id
+       WHERE c.id = ? AND m.user_id = ?`
+    ).get(req.params.channelId, req.authUser!.id) as {id:string} | undefined;
+    if (!channel) { res.status(404).json({ error: 'Channel not found.' }); return; }
+    const id = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    db.prepare('INSERT INTO community_messages (id, channel_id, author_user_id, content, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(id, channel.id, req.authUser!.id, content, createdAt);
+    res.status(201).json({ message: {
+      id, content, createdAt,
+      author: { id:req.authUser!.id, username:req.authUser!.username },
+    } });
+  });
+
   // Serve uploaded media safely with path confinement
   app.get('/uploads/:category/:filename', (req, res) => {
     const { category, filename } = req.params;

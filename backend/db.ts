@@ -886,6 +886,43 @@ export function initDatabase(): Promise<void> {
     rawDb.exec('PRAGMA journal_mode = DELETE;');
     rawDb.exec(SCHEMA_SQL);
 
+    // VEXRA Community: persistent servers, memberships, text channels and messages.
+    rawDb.exec(`
+      CREATE TABLE IF NOT EXISTS community_servers (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS community_members (
+        server_id TEXT NOT NULL REFERENCES community_servers(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner', 'admin', 'member')),
+        joined_at TEXT NOT NULL,
+        PRIMARY KEY (server_id, user_id)
+      );
+      CREATE TABLE IF NOT EXISTS community_channels (
+        id TEXT PRIMARY KEY,
+        server_id TEXT NOT NULL REFERENCES community_servers(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        channel_type TEXT NOT NULL DEFAULT 'text' CHECK (channel_type = 'text'),
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        UNIQUE (server_id, name)
+      );
+      CREATE TABLE IF NOT EXISTS community_messages (
+        id TEXT PRIMARY KEY,
+        channel_id TEXT NOT NULL REFERENCES community_channels(id) ON DELETE CASCADE,
+        author_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        content TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_community_members_user ON community_members(user_id);
+      CREATE INDEX IF NOT EXISTS idx_community_channels_server ON community_channels(server_id, position);
+      CREATE INDEX IF NOT EXISTS idx_community_messages_channel ON community_messages(channel_id, created_at);
+    `);
+
     // Seed the manually awarded OG community badge without overwriting existing badge data.
     rawDb.exec(`
       INSERT OR IGNORE INTO badges
