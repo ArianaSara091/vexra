@@ -2312,6 +2312,27 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     res.json({ products });
   });
 
+  // Authenticated user's own shop order history for the mobile client.
+  app.get('/api/shop/orders/history', requireAuth, (req: AuthedRequest, res) => {
+    const orders = db.prepare(
+      `SELECT id, product_id AS productId, product_name AS productName, reward_type AS category,
+              payment_method AS paymentMethod, amount_paid AS amountPaid, currency, status,
+              created_at AS createdAt
+       FROM shop_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 100`
+    ).all(req.authUser!.id) as Array<{
+      id: string; productId: string | null; productName: string; category: string;
+      paymentMethod: 'stripe' | 'tokens'; amountPaid: number; currency: string;
+      status: string; createdAt: string;
+    }>;
+    res.json({ orders: orders.map(order => ({
+      ...order,
+      amountDisplay: order.paymentMethod === 'tokens'
+        ? `${order.amountPaid.toLocaleString('en-US')} Tokens`
+        : new Intl.NumberFormat('en-GB', { style: 'currency', currency: (order.currency || 'eur').toUpperCase() }).format(order.amountPaid / 100),
+      status: order.status === 'completed' || order.status === 'paid' ? 'completed' : 'pending',
+    })) });
+  });
+
   // VEXRA Avatar Decorations: catalog, Tokens purchases, and equipped profile overlay.
   app.get('/api/avatar-decorations', requireAuth, (req: AuthedRequest, res) => {
     const userId = req.authUser!.id;
