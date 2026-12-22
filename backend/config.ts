@@ -163,6 +163,9 @@ export const config = {
         'http://localhost:3000',
         'http://localhost:5173',
         'http://127.0.0.1:3000',
+        'capacitor://localhost',
+        'http://localhost',
+        'https://localhost',
       ]
         .filter((v): v is string => Boolean(v))
         .map((v) => v.replace(/\/+$/, ''))
