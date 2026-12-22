@@ -1918,6 +1918,29 @@ export function createBackendApp(options?: { serveFrontend?: boolean }): express
     res.json({ success: true });
   });
 
+  // Session management for the authenticated account.
+  app.get('/api/auth/sessions', requireAuth, (req: AuthedRequest, res) => {
+    const sessions = db.prepare(
+      'SELECT id, user_agent AS userAgent, created_at AS createdAt, expires_at AS expiresAt FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC'
+    ).all(req.authUser!.id, new Date().toISOString()) as Array<{id:string;userAgent:string;createdAt:string;expiresAt:string}>;
+    res.json({ sessions: sessions.map(session => ({
+      id: session.id,
+      device: session.userAgent || 'Unknown device',
+      location: 'Unavailable',
+      createdAt: session.createdAt,
+      lastActiveAt: session.createdAt,
+      current: session.id === req.authUser!.sessionId,
+    })) });
+  });
+
+  app.delete('/api/auth/sessions/:sessionId', requireAuth, (req: AuthedRequest, res) => {
+    const result = db.prepare('DELETE FROM sessions WHERE id = ? AND user_id = ?').run(req.params.sessionId, req.authUser!.id);
+    if (!result.changes) { res.status(404).json({ error: 'Session not found.' }); return; }
+    const revokedCurrent = req.params.sessionId === req.authUser!.sessionId;
+    if (revokedCurrent) clearSessionCookie(res, req);
+    res.json({ ok: true, revokedCurrent });
+  });
+
   // Resend email verification
   app.post('/api/auth/resend-verification', authLimiter, requireAuth, async (req: AuthedRequest, res) => {
     const user = req.authUser!;
