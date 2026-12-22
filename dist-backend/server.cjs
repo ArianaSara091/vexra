@@ -53844,7 +53844,10 @@ var config = {
         "https://www.vexra.wtf",
         "http://localhost:3000",
         "http://localhost:5173",
-        "http://127.0.0.1:3000"
+        "http://127.0.0.1:3000",
+        "capacitor://localhost",
+        "http://localhost",
+        "https://localhost"
       ].filter((v) => Boolean(v)).map((v) => v.replace(/\/+$/, ""))
     )
   )
@@ -57289,6 +57292,29 @@ function createBackendApp(options) {
     clearSessionCookie(res, req);
     res.json({ success: true });
   });
+  app.get("/api/auth/sessions", requireAuth, (req, res) => {
+    const sessions = db.prepare(
+      "SELECT id, user_agent AS userAgent, created_at AS createdAt, expires_at AS expiresAt FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC"
+    ).all(req.authUser.id, (/* @__PURE__ */ new Date()).toISOString());
+    res.json({ sessions: sessions.map((session) => ({
+      id: session.id,
+      device: session.userAgent || "Unknown device",
+      location: "Unavailable",
+      createdAt: session.createdAt,
+      lastActiveAt: session.createdAt,
+      current: session.id === req.authUser.sessionId
+    })) });
+  });
+  app.delete("/api/auth/sessions/:sessionId", requireAuth, (req, res) => {
+    const result = db.prepare("DELETE FROM sessions WHERE id = ? AND user_id = ?").run(req.params.sessionId, req.authUser.id);
+    if (!result.changes) {
+      res.status(404).json({ error: "Session not found." });
+      return;
+    }
+    const revokedCurrent = req.params.sessionId === req.authUser.sessionId;
+    if (revokedCurrent) clearSessionCookie(res, req);
+    res.json({ ok: true, revokedCurrent });
+  });
   app.post("/api/auth/resend-verification", authLimiter, requireAuth, async (req, res) => {
     const user = req.authUser;
     if (user.emailVerified) {
@@ -57643,6 +57669,19 @@ function createBackendApp(options) {
        FROM shop_products WHERE active = 1 ORDER BY created_at DESC`
     ).all();
     res.json({ products });
+  });
+  app.get("/api/shop/orders/history", requireAuth, (req, res) => {
+    const orders = db.prepare(
+      `SELECT id, product_id AS productId, product_name AS productName, reward_type AS category,
+              payment_method AS paymentMethod, amount_paid AS amountPaid, currency, status,
+              created_at AS createdAt
+       FROM shop_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 100`
+    ).all(req.authUser.id);
+    res.json({ orders: orders.map((order) => ({
+      ...order,
+      amountDisplay: order.paymentMethod === "tokens" ? `${order.amountPaid.toLocaleString("en-US")} Tokens` : new Intl.NumberFormat("en-GB", { style: "currency", currency: (order.currency || "eur").toUpperCase() }).format(order.amountPaid / 100),
+      status: order.status === "completed" || order.status === "paid" ? "completed" : "pending"
+    })) });
   });
   app.get("/api/avatar-decorations", requireAuth, (req, res) => {
     const userId = req.authUser.id;
