@@ -56823,6 +56823,45 @@ function createBackendApp(options) {
       channels: [{ id: channelId, name: "general", type: "text", position: 0 }]
     });
   });
+  app.patch("/api/community/servers/:serverId", communityWriteLimiter, requireAuth, (req, res) => {
+    const membership = db.prepare("SELECT role FROM community_members WHERE server_id = ? AND user_id = ?").get(req.params.serverId, req.authUser.id);
+    if (!membership) {
+      res.status(404).json({ error: "Server not found." });
+      return;
+    }
+    if (membership.role !== "owner" && membership.role !== "admin") {
+      res.status(403).json({ error: "Only server owners and admins can update server settings." });
+      return;
+    }
+    const current = db.prepare("SELECT id, name, description, owner_user_id FROM community_servers WHERE id = ?").get(req.params.serverId);
+    if (!current) {
+      res.status(404).json({ error: "Server not found." });
+      return;
+    }
+    const name = req.body?.name === void 0 ? current.name : typeof req.body.name === "string" ? req.body.name.trim() : "";
+    const description = req.body?.description === void 0 ? current.description : typeof req.body.description === "string" ? req.body.description.trim() : "";
+    if (name.length < 2 || name.length > 48) {
+      res.status(400).json({ error: "Server name must be between 2 and 48 characters." });
+      return;
+    }
+    if (description.length > 240) {
+      res.status(400).json({ error: "Server description must be 240 characters or fewer." });
+      return;
+    }
+    db.prepare("UPDATE community_servers SET name = ?, description = ? WHERE id = ?").run(name, description, req.params.serverId);
+    let invite = null;
+    if (req.body?.regenerateInvite === true) {
+      const token = generateOpaqueToken();
+      const now = /* @__PURE__ */ new Date();
+      const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1e3).toISOString();
+      db.prepare("INSERT INTO community_invites (id, server_id, token_hash, created_by, expires_at, max_uses, uses_count, created_at) VALUES (?, ?, ?, ?, ?, 100, 0, ?)").run(import_crypto4.default.randomUUID(), req.params.serverId, hashOpaqueToken(token), req.authUser.id, expiresAt, now.toISOString());
+      invite = { code: token, expiresAt, maxUses: 100 };
+    }
+    res.json({
+      server: { id: current.id, name, description, ownerUserId: current.owner_user_id, role: membership.role },
+      invite
+    });
+  });
   app.post("/api/community/servers/:serverId/invites", communityWriteLimiter, requireAuth, (req, res) => {
     const membership = db.prepare("SELECT role FROM community_members WHERE server_id = ? AND user_id = ?").get(req.params.serverId, req.authUser.id);
     if (!membership) {
