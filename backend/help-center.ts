@@ -19,7 +19,7 @@ function cookies(header: string | undefined): Record<string, string> {
 
 function requireHelpAdmin(req: HelpRequest, res: Response, next: NextFunction) {
   const bearer = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7).trim() : '';
-  const token = bearer || cookies(req.headers.cookie).vexra_session || '';
+  if (!bearer && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.get('x-requested-with') !== 'vexra-client') {\n    res.status(403).json({ error: 'Origin verification failed.' }); return;\n  }\n  const token = bearer || cookies(req.headers.cookie).vexra_session || '';
   const payload = token ? verifySessionJwt(token) : null;
   if (!payload) { res.status(401).json({ error: 'Authentication required.' }); return; }
   const session = db.prepare(
