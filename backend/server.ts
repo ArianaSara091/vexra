@@ -2,6 +2,7 @@ import { createBackendApp } from './app';
 import { validateEnvironment } from './config';
 import { db, initDatabase } from './db';
 import { getSmtpStatus } from './mailer';
+import { createHelpCenterRouter } from './help-center';
 
 async function startBackend() {
   if ((process.env.JWT_SECRET || '').trim().length < 32) {
@@ -18,6 +19,7 @@ async function startBackend() {
   await initDatabase();
 
   const app = createBackendApp();
+  app.use('/api/help', createHelpCenterRouter());
   const port = Number(process.env.PORT || 8080);
 
   const server = app.listen(port, '0.0.0.0', () => {
