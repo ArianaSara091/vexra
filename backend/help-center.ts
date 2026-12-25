@@ -60,7 +60,29 @@ export function createHelpCenterRouter() {
       updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_help_articles_public ON help_articles(published, featured, updated_at DESC);
+    CREATE TABLE IF NOT EXISTS help_center_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
+
+  // Seed starter documentation once, only when no articles exist. Never replace owner content.
+  const seedMarker = db.prepare("SELECT value FROM help_center_meta WHERE key = 'starter_articles_v1'").get() as { value: string } | undefined;
+  if (!seedMarker) {
+    const articleCount = db.prepare('SELECT COUNT(*) AS count FROM help_articles').get() as { count: number };
+    if (articleCount.count === 0) {
+      const now = new Date().toISOString();
+      const insertArticle = db.prepare(`INSERT INTO help_articles
+        (id, slug, title, summary, category, content, featured, published, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`);
+      const starterArticles = [
+        { id: 'help-starter-welcome', slug: 'welcome-to-vexra', title: 'Welcome to VEXRA', summary: 'An introduction to the VEXRA Help Center and the guides available here.', category: 'Getting started', content: 'Welcome to the VEXRA Help Center. This is the place to find official guides and useful information about using VEXRA.\n\nBrowse the available categories or use the search field to find an article by its title or topic.\n\nIf you cannot find the information you need, contact the VEXRA support team using the Contact support link.', featured: 1 },
+        { id: 'help-starter-search', slug: 'finding-help-articles', title: 'Finding help articles', summary: 'Learn how to browse categories and search the VEXRA documentation.', category: 'Getting started', content: 'You can browse all published articles in the Help Center. Choose a category to narrow the list, or enter a word or phrase in the search field.\n\nOpen an article to read its full information. Use the All articles link to return to the documentation list.\n\nThe Help Center only displays articles that have been published by a VEXRA Owner.', featured: 0 },
+        { id: 'help-starter-support', slug: 'contacting-vexra-support', title: 'Contacting VEXRA Support', summary: 'How to reach the VEXRA support team when you need more help.', category: 'Support', content: 'If the Help Center does not answer your question, contact the VEXRA support team.\n\nUse the Contact support link on this page or send an email to support@vexra.wtf. Include a short explanation of the issue so the team can understand what you need help with.\n\nDo not include your password or other private sign-in details in a support message.', featured: 0 },
+      ];
+      for (const article of starterArticles) {
+        insertArticle.run(article.id, article.slug, article.title, article.summary, article.category, article.content, article.featured, now, now);
+      }
+    }
+    db.prepare("INSERT INTO help_center_meta (key, value) VALUES ('starter_articles_v1', '1')").run();
+  }
 
   const router = Router();
   router.get('/articles', (_req, res) => {
