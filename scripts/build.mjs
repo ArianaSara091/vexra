@@ -49,33 +49,38 @@ export async function buildFrontend({minify = process.env.NODE_ENV !== 'developm
         `@import "${resolveBuildDependency('tailwindcss/index.css')}";`,
       );
     }
+
+    // esbuild extracts CSS imported by TS/TSX entry points into a separate
+    // output file. Include that output in the main stylesheet instead of
+    // silently discarding it (which left standalone pages unstyled).
+    const bundleResult = await bundle({
+      entryPoints: [{in: path.join(rootDir, 'src/main.tsx'), out: 'app'}],
+      bundle: true,
+      outdir: path.join(stageDir, 'assets'),
+      entryNames: '[name]-[hash]',
+      platform: 'browser',
+      format: 'esm',
+      target: 'es2022',
+      jsx: 'automatic',
+      minify,
+      nodePaths: process.env.VEXRA_BUILD_TOOLS_DIR
+        ? [path.join(path.resolve(process.env.VEXRA_BUILD_TOOLS_DIR), 'node_modules')]
+        : undefined,
+      define: {
+        __VEXRA_API_URL__: JSON.stringify(process.env.VEXRA_API_URL || ''),
+      },
+      write: false,
+    });
+    const jsOutput = bundleResult.outputFiles.find((file) => file.path.endsWith('.js'));
+    if (!jsOutput) throw new Error('esbuild did not produce the frontend JavaScript bundle.');
+    const componentCssOutput = bundleResult.outputFiles.find((file) => file.path.endsWith('.css'));
+    const componentCss = componentCssOutput ? componentCssOutput.text : '';
+    const jsFilename = path.basename(jsOutput.path);
+    await writeFile(path.join(stageDir, 'assets', jsFilename), jsOutput.contents);
+
     const tasks = await Promise.allSettled([
-      bundle({
-        entryPoints: [{in: path.join(rootDir, 'src/main.tsx'), out: 'app'}],
-        bundle: true,
-        outdir: path.join(stageDir, 'assets'),
-        entryNames: '[name]-[hash]',
-        platform: 'browser',
-        format: 'esm',
-        target: 'es2022',
-        jsx: 'automatic',
-        minify,
-        nodePaths: process.env.VEXRA_BUILD_TOOLS_DIR
-          ? [path.join(path.resolve(process.env.VEXRA_BUILD_TOOLS_DIR), 'node_modules')]
-          : undefined,
-        define: {
-          __VEXRA_API_URL__: JSON.stringify(process.env.VEXRA_API_URL || ''),
-        },
-        write: false,
-      }).then(async (result) => {
-        const output = result.outputFiles.find((file) => file.path.endsWith('.js'));
-        if (!output) throw new Error('esbuild did not produce the frontend JavaScript bundle.');
-        const filename = path.basename(output.path);
-        await writeFile(path.join(stageDir, 'assets', filename), output.contents);
-        return filename;
-      }),
       postcss([tailwindcss({base: rootDir, optimize: minify})])
-        .process(css, {from: cssInput, to: cssOutput})
+        .process(`${css}\n\n/* CSS imported by application components */\n${componentCss}`, {from: cssInput, to: cssOutput})
         .then(async (result) => {
           const hash = createHash('sha256').update(result.css).digest('hex').slice(0, 12);
           const filename = `app-${hash}.css`;
@@ -90,8 +95,7 @@ export async function buildFrontend({minify = process.env.NODE_ENV !== 'developm
       if (task.status === 'rejected') throw task.reason;
     }
 
-    const jsFilename = tasks[0].value;
-    const cssFilename = tasks[1].value;
+    const cssFilename = tasks[0].value;
     const html = await readFile(path.join(rootDir, 'index.html'), 'utf8');
     const cssReference = 'href="/assets/app.css"';
     const jsReference = 'src="/assets/app.js"';
